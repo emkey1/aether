@@ -2738,7 +2738,13 @@ separated by commas (`--deny net,proc`), are:
 | `clock` | `clock_ms`, `monotonic_ms`, `now_text`, `sleep` |
 | `random` | `random`, `randomize` |
 | `ext` | loading native plugin libraries into the VM |
+| `sys` | `system_info`, which reads the machine's CPUs, memory and GPUs |
 | `all` | every class above |
+
+A runner of code that an agent or a web page sends should deny at least `net`,
+`ext` and `sys`: such a program has no business reaching the network, loading
+native code, or learning what hardware it runs on. The benchmark harness denies
+`net,proc,sys`.
 
 `--deny io` refuses printing too, so a program under it can report only through
 its exit status. `par` blocks are not affected by any class. The environment

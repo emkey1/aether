@@ -255,7 +255,7 @@ def check_sandbox(args: Any) -> dict[str, Any]:
     """The socket probe under the harness's sandbox flags."""
     probe_args = argparse.Namespace(**vars(args))
     if "net" not in (probe_args.sandbox_deny or ""):
-        probe_args.sandbox_deny = "net,proc"
+        probe_args.sandbox_deny = "net,proc,sys"
     task = adb.Task(task_id="sandbox_probe", title="sandbox probe", prompt="", expected_stdout="")
     run = adb.compile_and_run(task, SANDBOX_PROBE, probe_args)
     # The refusal must be the sandbox's: a compile error (the probe calling a
@@ -273,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--aether-bin", type=pathlib.Path, default=adb.DEFAULT_AETHER_BIN)
     ap.add_argument("--aether-arg", action="append", default=[], dest="aether_args", metavar="ARG",
                     help="extra aether flag for every call, as in the harness (--aether-arg=FLAG)")
-    ap.add_argument("--sandbox-deny", default="net,proc")
+    ap.add_argument("--sandbox-deny", default="net,proc,sys")
     ap.add_argument("--negatives-only", action="store_true", help="only the should_fail tier")
     ap.add_argument("--lint-only", action="store_true", help="only load-check the manifests (no binary)")
     ap.add_argument("--no-python", action="store_true", help="skip the py_refs (independent oracle) lap")

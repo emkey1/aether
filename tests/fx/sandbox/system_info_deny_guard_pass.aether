@@ -1,0 +1,13 @@
+// Under --deny sys, has_builtin answers false for system_info (D80), so a program
+// that checks first plans without the hardware instead of stopping. --deny proc
+// does not cover it: it was class proc until 2026-12-17-2.
+fn main() -> Void {
+    fx {
+        if has_builtin("system", "system_info") {
+            println("cores: ", system_info("cpu.logical"));
+        } else {
+            println("hardware unknown: one worker");
+        }
+    }
+    ret;
+}

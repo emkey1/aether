@@ -1,0 +1,119 @@
+#!/usr/bin/env aether
+// system_info() describes the machine so a program can size its work to it.
+//
+// system_info() returns every fact as key=value lines; system_info(key) returns
+// one value as Text, or "" for a key this machine does not have (a second GPU,
+// a CPU model the system does not name). The keys are listed in pscal-core's
+// docs/pscal_vm_builtins.md. It is fx: it reads the machine.
+//
+// This program prints what it found, then the plan a parallel job would make
+// from it: how many workers, how much memory each may take, whether to use the
+// GPU, and how to place the workers on NUMA nodes.
+//
+// Under `--deny sys`, the default for code run by an agent, system_info is
+// refused, and has_builtin("hardware", "system_info") answers false. This
+// program checks first and falls back to a plan that assumes nothing.
+
+// A value as an Int; 0 when the key is missing.
+fn num(key: Text) -> Int {
+    let v: Text = "";
+    fx {
+        v = system_info(key);
+    }
+    if v == "" {
+        ret 0;
+    }
+    ret parse_int(v);
+}
+
+fn info(key: Text) -> Text {
+    let v: Text = "";
+    fx {
+        v = system_info(key);
+    }
+    ret v;
+}
+
+// key("cpu.type.", 2, "cores") is "cpu.type.2.cores"
+fn key(prefix: Text, i: Int, field: Text) -> Text {
+    ret prefix + int_to_text(i) + "." + field;
+}
+
+fn main() -> Void {
+    let allowed: Bool = false;
+    fx {
+        allowed = has_builtin("hardware", "system_info");
+    }
+    if !allowed {
+        fx {
+            println("system_info is not allowed in this run: planning for one worker");
+        }
+        ret;
+    }
+
+    fx {
+        println("Machine");
+        println("  system   : ", info("os"), " on ", info("arch"));
+        if info("cpu.model") != "" {
+            println("  CPU      : ", info("cpu.model"));
+        }
+        println("  cores    : ", num("cpu.physical"), " (", num("cpu.logical"), " threads)");
+        loop i in 0..num("cpu.types") {
+            println("             ", num(key("cpu.type.", i, "cores")), " ", info(key("cpu.type.", i, "name")),
+                    " (", info(key("cpu.type.", i, "class")), ")");
+        }
+        println("  memory   : ", num("memory.mb"), " MB, ", num("memory.available.mb"), " MB free");
+        loop i in 0..num("gpu.count") {
+            let shared: Text = "";
+            if info(key("gpu.", i, "unified")) == "1" {
+                shared = " shared with the CPU";
+            }
+            println("  GPU ", i, "    : ", info(key("gpu.", i, "name")), ", ", num(key("gpu.", i, "cores")),
+                    " cores, ", num(key("gpu.", i, "memory.mb")), " MB", shared);
+        }
+        println("  NUMA     : ", num("numa.nodes"), " node(s)");
+    }
+
+    // One worker per performance core. Efficiency cores are slower, so work
+    // split evenly would wait on them; leave them to the rest of the system. A
+    // machine that names no kinds of core counts all of them.
+    let workers: Int = num("cpu.performance");
+    if workers < 1 {
+        workers = num("cpu.logical");
+    }
+    if workers < 1 {
+        workers = 1;
+    }
+
+    // Take at most half of the memory free now, shared among the workers.
+    // memory.available.mb is read again at every call, so ask just before
+    // allocating.
+    let perWorkerMb: Int = num("memory.available.mb") / 2 / workers;
+    let nodes: Int = num("numa.nodes");
+
+    fx {
+        println("");
+        println("Plan");
+        println("  workers  : ", workers, ", one per performance core");
+        if num("cpu.efficiency") > 0 {
+            println("  leave    : ", num("cpu.efficiency"), " efficiency cores for the rest of the system");
+        }
+        println("  memory   : up to ", perWorkerMb, " MB per worker");
+        if num("gpu.count") > 0 && num("gpu.0.cores") > 0 {
+            println("  GPU      : offload the heavy loops to ", info("gpu.0.name"));
+        } else {
+            println("  GPU      : none found, everything on the CPU");
+        }
+        if nodes > 1 {
+            // Memory on another node is slower to reach: keep each group of
+            // workers on its own node's CPUs and allocate from there.
+            loop i in 0..nodes {
+                println("  node ", i, "   : workers on CPUs ", info(key("numa.", i, "cpus")), ", ",
+                        num(key("numa.", i, "memory.mb")), " MB local");
+            }
+        } else {
+            println("  NUMA     : one node, no placement needed");
+        }
+    }
+    ret;
+}

@@ -1422,7 +1422,7 @@ def test_oracle_check_passes_on_the_real_binary():
     lap = _oracle_lap()
     proc, report = lap["proc"], lap["report"]
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert report["references_passed"] == report["references_total"] == 204
+    assert report["references_passed"] == report["references_total"] == 328
     assert report["python_references_passed"] == report["python_references_total"] == PY_CHECKED
     assert report["board_agreement"]["agreeing"] == report["board_agreement"]["tasks"] == 114
     assert sum(n["ok"] for n in report["negatives"]) == len(report["negatives"]) == 4
@@ -1467,8 +1467,9 @@ def test_harness_preflight_aborts_on_a_broken_reference():
 
 # Python references run once per manifest that carries the task id: the 114
 # board tasks, the traps, and the ids tasks.json / tasks_v2*.json / tasks_hard /
-# smoke share (identical tasks) -- the default lap skips the scale suite.
-PY_CHECKED = 210
+# smoke share (identical tasks), and the 1.1/1.2 feature suite -- the default
+# lap skips the scale suite.
+PY_CHECKED = 334
 
 
 def test_every_board_task_has_both_references():
@@ -1533,6 +1534,22 @@ def test_trap_python_references_match_without_a_compiler():
         results = oracle_check.check_python_references(adb.load_tasks(TRAPS))
     assert len(results) == 24 and all(r["ok"] for r in results.values()), \
         {k: v["detail"] for k, v in results.items() if not v["ok"]}
+
+
+def test_sandbox_sys_dropped_for_an_older_binary():
+    # An aether older than the sys class refuses the whole --deny list, so the
+    # harness leaves sys out for it; a current one keeps it.
+    with workdir() as tmp:
+        old = pathlib.Path(tmp) / "old_aether"
+        old.write_text("#!/bin/sh\necho \"Error: --deny: unrecognized token in 'sys' (expected io,net).\" >&2\nexit 1\n")
+        new = pathlib.Path(tmp) / "new_aether"
+        new.write_text("#!/bin/sh\necho 'Aether Compiler Version: x'\n")
+        old.chmod(0o755)
+        new.chmod(0o755)
+        args = adb.argparse.Namespace(sandbox_deny="net,proc,sys", aether_args=[], aether_bin=old)
+        assert adb.aether_flags(args) == ["--deny", "net,proc"]
+        args.aether_bin = new
+        assert adb.aether_flags(args) == ["--deny", "net,proc,sys"]
 
 
 def test_sandbox_allow_narrows_only_its_own_task():
