@@ -779,27 +779,29 @@ Found and reproduced on language `2026-11-24-2`; none is new since `1.0`.
 Found by `tests/campaign/` on language `2026-12-16-1`. Each is wrong under the docs and has run so since `1.0`,
 so making it an error or a stop is D75's single exception and needs its own decision row.
 On 2026-12-17 the owner accepted the campaign's pick for each bullet that names a row (D127 to D150);
-those rows say what ships and what evidence it needs. The bullets that name no row still wait.
+those rows say what ships and what evidence it needs. They are in language `2026-12-17-2` and ship
+with 1.21 (D151); the evidence is `results/decisions/campaign_d127_d150_2026-12-17.md`. The bullets
+that name no row still wait.
 
-- **`0x` with no hex digits reads as 0.** *Decided as D127 (2026-12-17); not shipped.* Since `2026-12-16-1` it is a SYN-001 *warning*; the proposed row makes it
+- **`0x` with no hex digits reads as 0.** *Decided as D127 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* Since `2026-12-16-1` it is a SYN-001 *warning*; the proposed row makes it
   the error the other malformed literals already are (`0b`, `1e`, `1__0`).
-- **`ret value;` in a `-> Void` function drops the value.** *Decided as D128 (2026-12-17); not shipped.* Since `2026-12-16-1` it is a FLOW-002 *warning*, beside
+- **`ret value;` in a `-> Void` function drops the value.** *Decided as D128 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* Since `2026-12-16-1` it is a FLOW-002 *warning*, beside
   FLOW-002's error for the mirror case (`ret;` in a non-Void function); the proposed row makes it an error.
-- **A Void function's `@post` is skipped when it returns through `ret;`.** *Decided as D139 (2026-12-17); not shipped.* It is checked only at the closing
+- **A Void function's `@post` is skipped when it returns through `ret;`.** *Decided as D139 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* It is checked only at the closing
   brace, so `@post self.v < 10` on a method that ends with `ret;` lets any `v` through. A value-returning function
   checks it at every `ret`. The fix (the guard before each bare `ret;` of such a function, as the closing brace
   has it) is ready; it turns a run that ends normally into a CON-001 stop. Probe `tests/backlog/void_post_early_ret`.
-- **`/` between two Ints in a `const` keeps the Int part.** *Decided as D140 (2026-12-17); not shipped.* `const H: Real = 10 / 4;` is 2, where `/` on two Ints
+- **`/` between two Ints in a `const` keeps the Int part.** *Decided as D140 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* `const H: Real = 10 / 4;` is 2, where `/` on two Ints
   is a Real everywhere else (D4). Since `2026-12-16-1` it is a TYPE-001 *warning*; the proposed row folds it as a
   Real, as a `let` does.
-- **An array held in a map, passed to a function that writes its array parameter, goes in as a copy.** *Decided as D141 (2026-12-17); not shipped.*
+- **An array held in a map, passed to a function that writes its array parameter, goes in as a copy.** *Decided as D141 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*
   `setFirst(m["k"], 3)` leaves `m["k"]` as it was (D122 makes the caller's array the parameter for a name, an
   element or a field). Since `2026-12-16-1` it is an ARR-001 *warning*; the proposed row writes the copy back
   after the call, `m["k"] = temp`.
-- **A compound assignment skips the operand check.** *Decided as D129 (2026-12-17); not shipped.* `n += "a"` on an Int leaves `1a` in it, `b += 1` on a Bool
+- **A compound assignment skips the operand check.** *Decided as D129 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* `n += "a"` on an Int leaves `1a` in it, `b += 1` on a Bool
   runs, where `n = n + "a"` is TYPE-001. Since `2026-12-16-1` a TYPE-001 *warning* for a name or element target
   (a field target is not checked yet); the proposed row makes it the error `x = x + v` is.
-- **A Bool index, and records compared with a scalar or ordered.** *Decided as D130 and D131 (2026-12-17); not shipped.* `word[flag]` indexes 0 or 1; `p == 0` with a
+- **A Bool index, and records compared with a scalar or ordered.** *Decided as D130 and D131 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* `word[flag]` indexes 0 or 1; `p == 0` with a
   record and `a < b` between records stop with an uncoded back-end error when they run. Since `2026-12-16-1`
   TYPE-001 *warnings*; the proposed row makes them errors.
 - **A method's arity and an element receiver's unknown method are checked only at run time** (`a.add(1, 2)`,
@@ -813,27 +815,27 @@ those rows say what ships and what evidence it needs. The bullets that name no r
   placed there fired on quantifier programs at random (the campaign, 2026-12-16; it moved to the parser). The
   Real-bound check of D18 reads the same registry.
 - **A nested fn may be called before its declaration** (the guide says after); it runs correctly.
-- **`mkdir` of an existing regular file returns 0** *Decided as D142 (2026-12-17); not shipped.* (the guide: 0 for success or a directory that exists):
+- **`mkdir` of an existing regular file returns 0** *Decided as D142 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* (the guide: 0 for success or a directory that exists):
   `vmBuiltinDosMkdir` treats any EEXIST as success. The fix changes a result a program reads (D75).
-- **stdin drops the rest of a line after a lone `\r`** *Decided as D143 (2026-12-17); not shipped.*: `read_line()` of `10%\r100%\n` gives `10%`, and
+- **stdin drops the rest of a line after a lone `\r`** *Decided as D143 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*: `read_line()` of `10%\r100%\n` gives `10%`, and
   `read_all_stdin` of `abc\rdef\n` gives `abc\n` (`strcspn(line, "\r")` in `vmReadLineInterruptible`).
   `read_lines` on a file keeps a lone `\r`. Data loss; the fix changes output (D75).
-- **A const `-0.0` and the literal `0.0` share one constant** *Decided as D144 (2026-12-17); not shipped.*: the pool dedups Reals with `==`
+- **A const `-0.0` and the literal `0.0` share one constant** *Decided as D144 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*: the pool dedups Reals with `==`
   (pscal-core `compiler/bytecode.c`), so whichever comes first prints for both. The fix changes output (D75).
-- **`min`, `max` and `clamp` of Bools print `1`/`0`** *Decided as D145 (2026-12-17); not shipped.* where a `Bool` binding of the result prints `true`.
+- **`min`, `max` and `clamp` of Bools print `1`/`0`** *Decided as D145 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* where a `Bool` binding of the result prints `true`.
 - **An array or map holding NaN equals itself only by name**: `xs == xs` is true, `[nan] == [nan]` and
   `zs == xs` after `let zs = xs` are false.
-- **Wrong arity on the math helpers D96 left out** *Decided as D137 (2026-12-17); not shipped.* (`atan2(y)`, `odd(1, 2)`, `sinh`, `factorial()`, ...) is a
+- **Wrong arity on the math helpers D96 left out** *Decided as D137 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* (`atan2(y)`, `odd(1, 2)`, `sinh`, `factorial()`, ...) is a
   BUILT-002 *warning* since `2026-12-16-1`; the proposed row extends D96 to them. `int`, `real` and `bool` are
   not covered.
 - **Domain errors differ by builtin**: `ln(0.0)` stops (LN-DOMAIN), `log10(0.0)` is `-inf`, `log10(-1.0)` and
   `arcsin(2.0)` are `nan`, `pow(0, -1)` is `inf`; no guide names LN-DOMAIN or SQRT-NEGATIVE.
-- **TOON handles pass as Ints** *Decided as D138 (2026-12-17); not shipped.*: `count = root;`, a ToonNode to an `Int` parameter, `[root, 5]` as an `Int[]`,
+- **TOON handles pass as Ints** *Decided as D138 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*: `count = root;`, a ToonNode to an `Int` parameter, `[root, 5]` as an `Int[]`,
   `root == 0` and `println(root)` compile (the last prints the handle's number), while `let n: Int =
   toon_root(doc)` is TOON-001. `toon_encode(node)` is a TOON-001 *warning* since `2026-12-16-1`.
 - **`toon_encode` of a tuple compiles** and stops at run time with a hint ("give the value a declared type")
   that a declared tuple already meets.
-- **Empty dotted-path segments are dropped** *Decided as D146 (2026-12-17); not shipped.*: `"a..b"`, `".x"` and `"x."` read as `a.b`, `x` and `x`
+- **Empty dotted-path segments are dropped** *Decided as D146 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*: `"a..b"`, `".x"` and `"x."` read as `a.b`, `x` and `x`
   (`strtok_r` in `jsonResolveKeyPath`); the guide says a dot always separates segments. Output change (D75).
 - **A TOON call wrapped over lines inside a quantifier** (`any r in rows: toon_has_key(r,` newline `"q")`) is
   SYN-001 "this line is a sentence"; unwrapped, or over a Text[], it compiles.
@@ -841,7 +843,7 @@ those rows say what ships and what evidence it needs. The bullets that name no r
   slot and document scans); a freed handle's slot is reused, so a read after `toon_free` sees the next node;
   `toon_encode` writes Reals in another form than `println` (`1e+15`), and inf/NaN as `null`, undocumented;
   `toon_at(n, "1")` names `YyjsonGetIndex`.
-- **Const Int arithmetic wraps** *Decided as D133 (2026-12-17); not shipped.*: `const NEG: Int = -LO;` with LO the minimum, `4611686018427387904 * 2` and
+- **Const Int arithmetic wraps** *Decided as D133 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*: `const NEG: Int = -LO;` with LO the minimum, `4611686018427387904 * 2` and
   `3037000500 * 3037000500` fold to wrapped values, where the same expression in a `let` stops with
   AETH-RUNTIME-INT-OVERFLOW. A TYPE-001 warning since `2026-12-16-1`; a stop (an error) needs a row (D75).
 - **ARR-003 wording**: an index into a nested `Int[][]` says "in dimension 1 of 1" (each row is its own 1-D
@@ -852,15 +854,15 @@ those rows say what ships and what evidence it needs. The bullets that name no r
   then stops with INT-OVERFLOW computing the counter past the end instead of ending.
 - **Stacked contract lines are one condition**: two `@pre` lines fail as `(a) && (b)`, not the clause that broke
   (`appendContractExprText`); the manual says so since 2026-12-16. One guard per clause would name it.
-- **`for` skipped the loop-variable NAME-001 check** *Decided as D134 (2026-12-17); not shipped.*: `for Count in 0..3` beside `let count` compiled and
+- **`for` skipped the loop-variable NAME-001 check** *Decided as D134 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*: `for Count in 0..3` beside `let count` compiled and
   `count` read the loop's value; `for i` beside `let i`, a parameter or a const compiled too. `loop` is NAME-001.
   A NAME-001 *warning* for `for` since `2026-12-16-1`; an error, as for `loop`, needs a row (D75).
-- **`not` is accepted as a parameter or `let` name** *Decided as D135 (2026-12-17); not shipped.* (only reading it fails); `xor`, `div` and `mod` are
+- **`not` is accepted as a parameter or `let` name** *Decided as D135 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* (only reading it fails); `xor`, `div` and `mod` are
   SYN-001. A SYN-001 warning since `2026-12-16-1`; an error needs a row.
 - **Type and field names of 255 characters or more** cannot be read (FIELD-002 naming the same field, SCOPE-001,
   an uncoded "Method ... defined for unknown class"): the engine's `MAX_SYMBOL_LENGTH` keeps 254. A SYN-001
   warning at the declaration since `2026-12-16-1`; a longer limit is engine work.
-- **A map literal of 128 or more entries loses entries** *Decided as D147 (2026-12-17); not shipped.*: the builder gets the entries as one call's 2n+1
+- **A map literal of 128 or more entries loses entries** *Decided as D147 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*: the builder gets the entries as one call's 2n+1
   values and a call carries 255, so only the last `n mod 128` are kept (an Int-keyed one of 200 also prints an
   uncoded "makeValueForType called with unhandled type"). A SYN-001 warning since `2026-12-16-1`. The fix (build
   the map in chunks) changes what such a program prints: a row beside D103 (list literals).
@@ -870,17 +872,17 @@ those rows say what ships and what evidence it needs. The bullets that name no r
 - **Compile time grows quadratically with distinct constants**: a 10k-entry Text literal takes 1 s, 66k over 30
   s; a 70k-statement `main` did not compile in 120 s. One-line `@pure fn`s in a 400-fn file take 45 s before
   the ANN-001 appears.
-- **A par loop's body may write a global** *Decided as D136 (2026-12-17); not shipped.*: its workers race on it (8 workers adding 1,000 each to one Int keep a
+- **A par loop's body may write a global** *Decided as D136 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*: its workers race on it (8 workers adding 1,000 each to one Int keep a
   fraction; appending to a global list stops with a spurious ARR-003), where a `par { }` block that does it is
   PAR-001. A PAR-001 *warning* since the campaign's group 6 (2026-12-17); an error, as for the block, needs a row.
-- **`[v; n]` past 2,000,000 says "more than an array may hold"** *Decided as D148 (2026-12-17); not shipped.*, though an array grown by `+` holds more. The
+- **`[v; n]` past 2,000,000 says "more than an array may hold"** *Decided as D148 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*, though an array grown by `+` holds more. The
   guide and manual give the limit since 2026-12-17; the message's wording is engine text a fixture quotes, so it
   changes with a pin. Raising the limit (and `read_lines`'s, also 2,000,000) is the owner's call.
-- **An extension method takes extra arguments without a word** *Decided as D149 (2026-12-17); not shipped.*: `c.f(2, 3)` for `fn f(self: T, by: Int)` compiles
+- **An extension method takes extra arguments without a word** *Decided as D149 (2026-12-17); in `2026-12-17-2`, ships with 1.21.*: `c.f(2, 3)` for `fn f(self: T, by: Int)` compiles
   and runs with a wrong `by`; a missing one is the uncoded "Function 'c.t.f' expects 2 arguments, got 0." An
   in-type method's wrong count is AETH-RUNTIME-ARG-COUNT when reached; a compile-time error would refuse a
   program that runs (D75), a warning would not.
-- **An if-expression is accepted as an operand** *Decided as D150 (2026-12-17); not shipped.* (`if c { a } else { b } == x`, `... + 10`), where the spec's
+- **An if-expression is accepted as an operand** *Decided as D150 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* (`if c { a } else { b } == x`, `... + 10`), where the spec's
   grammar (`Expr = IfExpr | OrExpr`) does not make it one. It reads as `(if ...) op x`; the spec should say so
   or a row should refuse it (D75).
 - **Diagnostics wording (campaign group 6)**: `xs.len = 5;` is "missing operator or `=` between `len` and `=`"
@@ -891,7 +893,7 @@ those rows say what ships and what evidence it needs. The bullets that name no r
   length) in memory (5,000 deep with 5,000 elements: 424 MB).
 - **The exit status is kept modulo 256** (the manual says so since `2026-12-16-1`): a status that counts
   failures reads as success at 256.
-- **A literal map key written twice in another form** *Decided as D132 (2026-12-17); not shipped.* (`{-1: a, -1: b}`, `{0xff: a, 255: b}`) compiled, the last
+- **A literal map key written twice in another form** *Decided as D132 (2026-12-17); in `2026-12-17-2`, ships with 1.21.* (`{-1: a, -1: b}`, `{0xff: a, 255: b}`) compiled, the last
   value winning; the same key written the same way is NAME-001. Since `2026-12-16-1` a NAME-001 *warning*.
 
 ### `@cost` is decorative — *decided 2026-07-01: documented as non-binding*
