@@ -41,7 +41,8 @@ and D140, D141, D144, D145 and D147 change what a program that compiled prints.
   is 2.5, where it was 2; a const typed `Int` keeps the Int part, as a `let` does (`const_int_slash_pass`).
 - A map's element passed to a function that writes its array parameter is written back after the statement
   (D141, extending D122): `setFirst(m["k"], 3)` and `setFirst(r.m["k"], 3)` change the map, which kept its old
-  array. A deeper path (`m["k"][1]`, `m["k"].f`) keeps the ARR-001 warning (`map_element_array_write_back_pass`,
+  array. An element of the map's array, `setFirst(m["k"][1], 3)`, keeps the ARR-001 warning; a record's field,
+  `m["k"].xs`, was already written, a record being shared (`map_element_array_write_back_pass`,
   `map_element_array_param_warn_pass`).
 - A map literal of 128 or more entries keeps every entry (D147): it kept only the last `n mod 128`, and an
   Int-keyed one of 200 stopped with the uncoded "makeValueForType called with unhandled type"; the SYN-001 warning
@@ -56,6 +57,16 @@ and D140, D141, D144, D145 and D147 change what a program that compiled prints.
   of Bools print `true` and `false`, where they printed 1 and 0 (D145, `minmax_bool_pass`); an empty segment in a
   TOON path names the empty key, so `"a..b"` no longer reads `"a.b"` (D146, `toon_empty_path_segment_pass`).
 - Kept (D148): `[v; n]` makes at most 2,000,000 values and `read_lines` reads at most 2,000,000 lines.
+- Engine (with the 1.21 pins), the campaign's fixes of `2026-12-16-1` that waited for the pin, now with their
+  fixtures: `chr` of a surrogate is U+FFFD as a value, so `chr(55296) == "\uFFFD"` (`chr_surrogate_value_pass`);
+  `int_to_hex` and `int_to_bin` pad past 64 digits (`int_to_radix_wide_pad_pass`); a cached run of a type with a
+  method kept each field's own type, where an Int field read back as a Real (`cached_method_record_field_pass`);
+  `const D: Real = RATE * 2;` with an Int beside a Real folds as a Real, where it was the uncoded "Mixing real and
+  integer in constant expression." (`const_real_int_mixed_pass`); `1 << 3` and `6 & 3` fold in a const
+  (`const_bitwise_pass`); "too many constants" is printed once per compile; and the `2026-12-16-1` engine lines
+  above, with `extension_method_declared_late_pass`, `toon_encode_record_chain_pass`, `toon_parse_file_bad_fail`,
+  `exit_text_arg_fail`, `read_lines_too_many_fail`, `text_slice_huge_start_pass`, `toon_len_scalar_fail` and
+  `write_file_directory_hint_fail`.
 - Spec: an if-expression may be the left operand of a binary operator, `if c { a } else { b } + 10` is
   `(if c { a } else { b }) + 10` (D150, `G.IfExpr.3`). Docs: the full guide's FLOW-002 line; the spec's `0x`,
   const `/`, `min`/`max` of Bools and map-element write-back; the manual's `mkdir`, `read_line`, TOON path,

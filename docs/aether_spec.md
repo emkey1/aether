@@ -950,8 +950,9 @@ would write the worker's copy of that row, and is PAR-001.
 
 Outside `par`, a map's element given to such a parameter, `setFirst(m[k], 3)`
 or `setFirst(r.m[k], 3)`, is written back after the statement (D141), as
-`let t = m[k]; setFirst(t, 3); m[k] = t;` would. A deeper path, `m[k][i]` or
-`m[k].f`, still passes a copy, with an ARR-001 warning.
+`let t = m[k]; setFirst(t, 3); m[k] = t;` would. An element of the map's array,
+`m[k][i]`, still passes a copy, with an ARR-001 warning; a record's field,
+`m[k].f`, is the record's own array, as a record is shared.
 
 An expression statement must do something: a call, or an assignment. One that
 only computes a value is SYN-001 "this expression has no effect" (in a non-Void

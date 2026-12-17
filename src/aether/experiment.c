@@ -1710,7 +1710,7 @@ static void refHoistIn(RefCtx *c, AST *n, AST **out, int *nout, int maxOut, int 
                          * element went in as a copy and the write was lost (the
                          * campaign, 2026-12-16). D141: `f(m[k])` writes the temp
                          * back after the statement, `aether_map_set(m, k, temp)`.
-                         * A deeper path (`m[k][i]`, `m[k].f`) or a key that is not
+                         * An element of the map's array (`m[k][i]`) or a key that is not
                          * a literal or a name keeps the warning. */
                         if (refIsMapGet(arg) && arg->child_count >= 2 && refPureKey(arg->children[1]) &&
                             refMapLvalue(arg->children[0]) && refCallIsStatementValue(c->stmt, n) &&
