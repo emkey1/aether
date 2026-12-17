@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-17-1
+
+One builtin, over pscal-core's new `SystemInfo`:
+
+- `system_info() -> Text` and `system_info(key: Text) -> Text`: the machine's CPUs, memory, NUMA nodes and
+  GPUs as `key=value` lines (`cpu.logical`, `cpu.physical`, `cpu.performance`, `cpu.efficiency`, each kind of
+  core, `memory.mb`, `memory.available.mb`, each NUMA node's CPUs and memory, and each GPU's name, vendor,
+  cores, memory and node), or with a key that value alone and `""` for an unknown key. For sizing work, such as one `par` worker per performance core. An effect of class `proc`, so it
+  belongs in `fx` (FX-001). The run-together `systeminfo` is refused with SCOPE-001 naming it (D72).
+  pscal-core's `docs/pscal_vm_builtins.md` lists the keys.
+
 ## 2026-12-12-1
 
 The front end on `1.21-dev`, over pscal-core `49e5fbb` and rea `b28bf96`; the language for Aether 1.2.1, bundled with PSCAL build

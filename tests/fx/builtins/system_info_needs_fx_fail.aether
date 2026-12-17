@@ -1,0 +1,6 @@
+// system_info reads the machine: it belongs in an fx block.
+fn main() -> Void {
+    let s: Text = system_info();
+    fx { println(s); }
+    ret;
+}

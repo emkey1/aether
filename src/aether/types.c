@@ -599,6 +599,7 @@ static const BuiltinRet kBuiltinReturns[] = {
     {"realtostr", AETHER_T_TEXT, NULL}, {"stringofchar", AETHER_T_TEXT, NULL},
     {"getenv", AETHER_T_TEXT, NULL}, {"paramstr", AETHER_T_TEXT, NULL},
     {"getcurrentdir", AETHER_T_TEXT, NULL}, {"mstreambuffer", AETHER_T_TEXT, NULL},
+    {"systeminfo", AETHER_T_TEXT, NULL},
     {"yyjsongetstring", AETHER_T_TEXT, NULL}, {"yyjsongetstringor", AETHER_T_TEXT, NULL}, {"yyjsongettype", AETHER_T_TEXT, NULL},
     {"aetherbuiltinsjson", AETHER_T_TEXT, NULL}, {"aetherbuiltininfo", AETHER_T_TEXT, NULL},
     {"openaichatcompletions", AETHER_T_TEXT, NULL}, {"threadstatsjson", AETHER_T_TEXT, NULL},

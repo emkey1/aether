@@ -1,0 +1,31 @@
+// system_info(): the machine's CPUs, memory and GPUs as key=value lines, and
+// system_info(key) one value. The values are the machine's, so this checks how they
+// fit together: every line's value is what its key returns, and the core counts agree.
+fn main() -> Void {
+    fx {
+        let all: Text = system_info();
+        let lines: Text[] = split(all, "\n");
+        let agree: Bool = true;
+        loop line in lines {
+            let eq: Int = index_of(line, "=");
+            if eq > 0 {
+                let key: Text = line[0..eq];
+                // The free memory changes from one call to the next.
+                if key != "memory.available.mb" && system_info(key) != line[eq + 1..length(line)] {
+                    agree = false;
+                }
+            }
+        }
+        let logical: Int = parse_int(system_info("cpu.logical"));
+        let physical: Int = parse_int(system_info("cpu.physical"));
+        let perf: Int = parse_int(system_info("cpu.performance"));
+        let eff: Int = parse_int(system_info("cpu.efficiency"));
+        println("values agree: ", agree);
+        println("cores: ", logical >= physical, " ", physical >= 1, " ", perf >= 1, " ", perf + eff == physical);
+        let mem: Int = parse_int(system_info("memory.mb"));
+        let avail: Int = parse_int(system_info("memory.available.mb"));
+        println("memory: ", mem >= 1, " ", avail <= mem, " ", parse_int(system_info("numa.nodes")) >= 1);
+        println("missing key: [", system_info("no.such.key"), "]");
+    }
+    ret;
+}
