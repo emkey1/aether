@@ -1349,6 +1349,25 @@ static char *appendContractExprText(char *existing, const char *expr) {
 /* Parser state (AetherParser is in ast_internal.h)                   */
 /* ------------------------------------------------------------------ */
 
+/* `sum + value`, with the terms of an array `+` chain in `value` joined to
+ * `sum` one by one: `head + (ys + [9])` becomes `head + ys + [9]`. */
+static AST *aetherAppendArrayPlusChain(AST *sum, AST *value, int line, VarType vt) {
+    if (value && value->type == AST_BINARY_OP && value->token && value->token->type == TOKEN_PLUS &&
+        value->left && value->right) {
+        AST *l = value->left, *r = value->right;
+        value->left = NULL;
+        value->right = NULL;
+        freeAST(value);
+        sum = aetherAppendArrayPlusChain(sum, l, line, vt);
+        return aetherAppendArrayPlusChain(sum, r, line, vt);
+    }
+    AST *n = newASTNode(AST_BINARY_OP, newToken(TOKEN_PLUS, "+", line, 0));
+    setLeft(n, sum);
+    setRight(n, value);
+    setTypeAST(n, vt);
+    return n;
+}
+
 /* Raw next token straight from the rea lexer (no `..` synthesis), honoring the
  * small FIFO buffer used to queue synthesized/look-ahead tokens. */
 /* The shared Rea lexer reserves about 48 words. Aether uses fewer than half
@@ -5969,10 +5988,27 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                                                 openLine);
                     if (!head) { freeAST(node); freeAST(value); if (hi) freeAST(hi); return NULL; }
                     VarType vt = head->var_type != TYPE_UNKNOWN ? head->var_type : TYPE_ARRAY;
-                    AST *sum = newASTNode(AST_BINARY_OP, newToken(TOKEN_PLUS, "+", op.line, 0));
-                    setLeft(sum, head);
-                    setRight(sum, value);
-                    setTypeAST(sum, vt);
+                    /* `a[1..2] = ys + [9];`: the value's own array `+` was a
+                     * `+` inside another expression, TYPE-001 twice, naming an
+                     * `xs` the program did not have (the campaign, 2026-12-17).
+                     * Its terms join the chain: X[..lo] + ys + [9] + X[hi..]. */
+                    const AST *leaf = value;
+                    while (leaf->type == AST_BINARY_OP && leaf->token && leaf->token->type == TOKEN_PLUS &&
+                           leaf->left)
+                        leaf = leaf->left;
+                    bool flatten = false;
+                    if (leaf != value) {
+                        char *leafType = leaf->type == AST_ARRAY_LITERAL ? NULL : inferLetTypeName(p, (AST *)leaf);
+                        flatten = leaf->type == AST_ARRAY_LITERAL || (leafType && aetherTypeNameIsArray(leafType));
+                        free(leafType);
+                    }
+                    AST *sum = flatten ? aetherAppendArrayPlusChain(head, value, op.line, vt) : NULL;
+                    if (!sum) {
+                        sum = newASTNode(AST_BINARY_OP, newToken(TOKEN_PLUS, "+", op.line, 0));
+                        setLeft(sum, head);
+                        setRight(sum, value);
+                        setTypeAST(sum, vt);
+                    }
                     if (hi) {
                         AST *tail = buildArraySlice(p, copyAST(node), hi, NULL, openLine);
                         if (!tail) { freeAST(node); freeAST(sum); return NULL; }
@@ -9695,6 +9731,60 @@ static AST *parseExprFromText(AetherParser *p, const char *text, int line,
  * not parse at all is reported, as before, by the authoritative guard parse) and
  * report ANN-001 at the directive line when text is left over. One trailing `;`
  * is allowed. Returns true when it reported. */
+/* Whether `text` parses as one whole expression in a muted sub-parse; when it
+ * stops early, `*restOut` is the text it stopped at. */
+static bool aetherContractTextParses(AetherParser *p, const char *text, const char **restOut) {
+    AetherParser sub;
+    aetherParserInit(&sub, text, p->bindings);
+    sub.currentClassName = p->currentClassName;
+    sub.funcReturns = p->funcReturns;
+    sub.fieldTypes = p->fieldTypes;
+    sub.tuples = p->tuples;
+    sub.nextTupleTypeId = p->nextTupleTypeId;
+    sub.classFields = p->classFields;
+    sub.detachedText = true;
+    int diagCount = g_aetherAstDiagCount;
+    int saved = aetherMuteStderr();
+    aetherAdvance(&sub);
+    AST *expr = parseExpr(&sub);
+    aetherUnmuteStderr(saved);
+    g_aetherAstDiagCount = diagCount;
+    bool parsed = expr && !sub.hadError;
+    if (expr) freeAST(expr);
+    if (restOut) *restOut = NULL;
+    if (!parsed) return false;
+    if (sub.current.type == REA_TOKEN_SEMICOLON) aetherAdvance(&sub);
+    if (sub.current.type == REA_TOKEN_EOF) return true;
+    if (restOut) *restOut = sub.current.start;
+    return false;
+}
+
+/* `@pre k in m`, `@pre k not in m`, `@post result in m`: a membership test
+ * parses inside parentheses but not as a contract's whole expression, so it
+ * was ANN-001 "unexpected 'in' ...; `in` tests a map's keys only", with `m` a
+ * map (the campaign, 2026-12-17). Returns the text in parentheses, else NULL. */
+static char *aetherContractWrapMembership(AetherParser *p, const char *text) {
+    if (!text || !*text || p->forwardScan) return NULL;
+    const char *rest = NULL;
+    if (aetherContractTextParses(p, text, &rest) || !rest) return NULL;
+    const char *r = rest;
+    if (strncmp(r, "not", 3) == 0 && isspace((unsigned char)r[3])) {
+        r += 3;
+        while (isspace((unsigned char)*r)) r++;
+    }
+    if (strncmp(r, "in", 2) != 0 || !isspace((unsigned char)r[2])) return NULL;
+    if (strstr(r, "..")) return NULL; /* `x in 0..10`: its own hint below */
+    size_t n = strlen(text);
+    while (n > 0 && (isspace((unsigned char)text[n - 1]) || text[n - 1] == ';')) n--;
+    char *wrapped = (char *)malloc(n + 3);
+    if (!wrapped) return NULL;
+    /* Not trial-parsed: the parameters are not bound yet, and `k in m` with
+     * `m` of no known type does not parse. The guard parse in the function
+     * reports a wrapped clause that is still wrong. */
+    snprintf(wrapped, n + 3, "(%.*s)", (int)n, text);
+    return wrapped;
+}
+
 static bool aetherCheckContractClauseEnd(AetherParser *p, const char *kind,
                                          const char *text, int line) {
     if (!text || !*text || p->forwardScan) return false;
@@ -22823,12 +22913,16 @@ static void collectPendingAnnotations(AetherParser *p) {
         if (dlen == 4 && strncmp(d, "post", 4) == 0 && p->pending.postLine == 0)
             p->pending.postLine = p->current.line;
         if (dlen == 3 && strncmp(d, "pre", 3) == 0) {
+            char *wrappedIn = aetherContractWrapMembership(p, exprText);
+            if (wrappedIn) { free(exprText); exprText = wrappedIn; }
             if (aetherCheckContractClauseEnd(p, "pre", exprText, p->current.line)) {
                 free(exprText);
                 return;
             }
             p->pending.preExpr = appendContractExprText(p->pending.preExpr, exprText);
         } else if (dlen == 4 && strncmp(d, "post", 4) == 0) {
+            char *wrappedIn = aetherContractWrapMembership(p, exprText);
+            if (wrappedIn) { free(exprText); exprText = wrappedIn; }
             if (aetherCheckContractClauseEnd(p, "post", exprText, p->current.line)) {
                 free(exprText);
                 return;

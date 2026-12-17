@@ -1,0 +1,60 @@
+// campaign: area=combo oracle=twin doc=full:1488,1525 full:1420,1433,1412
+// note: a Map[Int, Emp] of records: keys at the Int limits, 0 and negatives;
+// note: overwrite keeps the key's place, remove + re-insert moves it last;
+// note: walked in insertion order, by sorted(keys(m)), by sorted_desc, and
+// note: its values() sorted_by an Int, a Real and a Text field (stable ties,
+// note: code-point order), plus a two-key order; a record read via m[k].field
+// note: and written through m[k].field = v
+type Emp {
+    name: Text;
+    age: Int;
+    pay: Real;
+}
+
+fn mk(name: Text, age: Int, pay: Real) -> Emp {
+    ret new Emp { name: name, age: age, pay: pay };
+}
+
+fn names(es: Emp[]) -> Text {
+    let parts: Text[] = [];
+    loop e in es { parts = parts + [e.name]; }
+    ret join(parts, ",");
+}
+
+fn main() -> Void {
+    let staff: Map[Int, Emp] = {};
+    staff[30] = mk("cy", 41, 3.5);
+    staff[-5] = mk("Bo", 29, -1.25);
+    staff[0] = mk("al", 41, 10.0);
+    staff[9223372036854775807] = mk("dee", 29, 3.5);
+    staff[-9223372036854775807 - 1] = mk("Eve", 35, 0.0);
+    staff[7] = mk("fay", 41, 2.75);
+    staff[30] = mk("cyd", 52, 3.5);
+    remove(staff, -5);
+    staff[-5] = mk("Bob", 29, -1.25);
+    staff[7].pay = staff[7].pay * 2.0;
+    let ks: Int[] = keys(staff);
+    fx {
+        loop k in staff { print(k, ":", staff[k].name, " "); }
+        println("");
+        loop k in sorted(ks) { print(k, " "); }
+        println("");
+        loop k in sorted_desc(ks) { print(staff[k].age, " "); }
+        println("");
+        println(length(staff), " ", 0 in staff, " ", 1 in staff, " ", -5 not in staff, " ", get(staff, 99, mk("none", 0, 0.0)).name);
+    }
+    let es: Emp[] = values(staff);
+    let byAge: Emp[] = sorted_by(es, "age");
+    let byPay: Emp[] = sorted_by_desc(es, "pay");
+    let byName: Emp[] = sorted_by(es, "name");
+    let byAgeThenName: Emp[] = sorted_by_desc(sorted_by(es, "name"), "age");
+    byAge[0].age = 30;
+    fx {
+        println(names(es));
+        println(names(byAge));
+        println(names(byPay));
+        println(names(byName));
+        println(names(byAgeThenName));
+        println(staff[-5].age, " ", es[length(es) - 1].age, " ", staff[9223372036854775807].age, " ", es[2].age);
+    }
+}

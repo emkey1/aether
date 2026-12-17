@@ -1,0 +1,24 @@
+q0=false 1 0
+q1=0
+q2=two
+q3=
+q4=
+q5=0
+q6=
+q9=
+q10=false 1 0
+q11=ü
+q12=false true
+q13=false
+{"-999": "one"}
+q17=false
+q18=2
+q19=false
+q20=false 2 2
+{"-999": "one", "-1": "one", "1000": "ü"}
+q23=false 3 3
+q24=false true
+q25=<one><one><ü>
+q28=4 4
+q29=4 4
+{"-999": "z", "-1": "", "1000": "ü", "3": "z"}

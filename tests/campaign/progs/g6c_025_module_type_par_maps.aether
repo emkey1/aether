@@ -1,0 +1,39 @@
+// campaign: area=combo oracle=out doc=full:1727,1759 full:1881,1902,1533,619
+// note: a module's exported record type with a Map field, methods and a
+// note: contract, filled concurrently: a par block whose branches are a local
+// note: fn, a qualified module call (Tally.fillFrom) and a plain imported one,
+// note: each with its own Bucket; a par loop passing rows[i] and texts[i];
+// note: after the joins, a module fn merges two buckets' maps (a copy: the
+// note: bucket's own map is unchanged); split of "" gives one empty piece
+use "tally";
+
+fn fillLocal(b: Bucket, text: Text, upto: Int) -> Void {
+    let ws: Text[] = split(text, " ");
+    loop i in 0..min(upto, length(ws)) { b.add(ws[i]); }
+}
+
+fn main() -> Void {
+    let a: Bucket = bucket("a");
+    let b: Bucket = Tally.bucket("b");
+    let c: Bucket = bucket("c");
+    par {
+        fillLocal(a, "The cat the DOG  the", 99);
+        Tally.fillFrom(b, "dog Dog cat");
+        fillFrom(c, "");
+    }
+    let m: Map[Text, Int] = merged(a, b);
+    fx {
+        println(m);
+        println(a.counts);
+        println(a.seen, " ", b.seen, " ", c.seen, " ", a.top(), " ", b.top(), " ", c.top(), " ", a.countOf("THE"), " ", c.countOf(Unknown), " ", b.countOf("x"));
+    }
+    let texts: Text[] = ["x y x", "", "Z z z", "a b c d"];
+    let rows: Bucket[] = [];
+    loop i in 0..length(texts) { rows = rows + [bucket("r" + int_to_text(i))]; }
+    par i in 0..length(rows) {
+        fillLocal(rows[i], texts[i], i + 1);
+    }
+    fx {
+        loop r in rows { println(r.label, " ", r.seen, " ", r.top(), " ", length(r.counts)); }
+    }
+}

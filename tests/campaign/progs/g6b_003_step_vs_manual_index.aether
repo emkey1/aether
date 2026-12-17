@@ -1,0 +1,62 @@
+// campaign: area=twoways oracle=twin doc=full:781,822,827,830 spec:935 manual:1218
+// `loop i in a..b step k` against a hand-stepped condition loop over the same
+// (a, b, k): literal and computed steps, positive and negative, empty ranges in
+// both directions, a step longer than the range, a step that is 0 at run time
+// (zero passes, no message), `continue` (which still applies the step), a bound
+// changed in the body (evaluated once) and a counter bumped in the body.
+fn stepped(a: Int, b: Int, k: Int) -> Text {
+    let out: Text = "";
+    loop i in a..b step k { out = out + int_to_text(i) + " "; }
+    ret "<" + out + ">";
+}
+
+fn manual(a: Int, b: Int, k: Int) -> Text {
+    let out: Text = "";
+    if k == 0 { ret "<>"; }
+    let i: Int = a;
+    if k > 0 {
+        loop i < b { out = out + int_to_text(i) + " "; i = i + k; }
+    } else {
+        loop i > b { out = out + int_to_text(i) + " "; i = i + k; }
+    }
+    ret "<" + out + ">";
+}
+
+fn main() -> Void {
+    let cases: Int[] = [0, 10, 3,  0, 9, 3,  10, 0, -3,  5, 5, 1,  5, 5, -1,  0, 1, 100,
+                        -5, 5, 4,  3, 0, 1,  0, 3, -1,  7, 0, 0,  -1, -10, -4,  100, 99, -1];
+    fx {
+        loop c in 0..length(cases) div 3 {
+            let a: Int = cases[3 * c];
+            let b: Int = cases[3 * c + 1];
+            let k: Int = cases[3 * c + 2];
+            println(a, " ", b, " ", k, ": ", stepped(a, b, k), " ", manual(a, b, k));
+        }
+    }
+    let lit1: Text = "";
+    loop i in 20..-1 step -7 { lit1 = lit1 + int_to_text(i) + " "; }
+    let skip1: Text = "";
+    loop i in 0..20 step 3 {
+        if i % 2 == 0 { continue; }
+        skip1 = skip1 + int_to_text(i) + " ";
+    }
+    let skip2: Text = "";
+    let j: Int = 0;
+    loop j < 20 {
+        if j % 2 == 0 { j = j + 3; continue; }
+        skip2 = skip2 + int_to_text(j) + " ";
+        j = j + 3;
+    }
+    let n: Int = 6;
+    let s: Int = 2;
+    let runs: Int = 0;
+    loop i in 0..n step s { n = n + 10; s = 1; runs = runs + 1; }
+    let bump1: Text = "";
+    loop i in 0..20 step 3 { bump1 = bump1 + int_to_text(i) + " "; i = i + 1; }
+    fx {
+        println(lit1, "| ", manual(20, -1, -7));
+        println(skip1, "| ", skip2);
+        println(runs, " ", n, " ", s);
+        println(bump1);
+    }
+}

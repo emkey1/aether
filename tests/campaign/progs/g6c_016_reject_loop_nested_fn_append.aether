@@ -1,0 +1,15 @@
+// campaign: area=combo oracle=reject expect=reject=LOOP-001 doc=spec:2278,2282 full:833
+// note: a foreach over an enclosing array whose body calls a nested fn that
+// note: appends to that same array (its capture): LOOP-001 per decision D86
+fn grow(seed: Int[]) -> Int {
+    let xs: Int[] = seed;
+    fn push(v: Int) -> Void { xs = xs + [v]; }
+    loop x in xs {
+        if x < 3 { push(x + 1); }
+    }
+    ret length(xs);
+}
+
+fn main() -> Void {
+    fx { println(grow([1, 5])); }
+}

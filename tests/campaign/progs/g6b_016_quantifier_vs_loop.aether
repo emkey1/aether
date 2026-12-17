@@ -1,0 +1,91 @@
+// campaign: area=twoways oracle=twin doc=full:841,843,847,871 spec:1520 manual:1237
+// `all` / `any` against the flag-and-break loops they replace, over arrays
+// (empty included), Text (empty included), stepped ranges in both directions
+// and a TOON array; nested quantifiers (a subset test); a condition that runs
+// to the end of the expression; and the stop at the first deciding element,
+// counted through a record the condition's call bumps.
+type Probe {
+    calls: Int = 0;
+}
+
+fn over(p: Probe, x: Int, limit: Int) -> Bool {
+    p.calls = p.calls + 1;
+    ret x > limit;
+}
+
+fn allLoop(xs: Int[], lo: Int, hi: Int) -> Bool {
+    let ok: Bool = true;
+    loop x in xs {
+        if !(x > lo && x < hi) { ok = false; break; }
+    }
+    ret ok;
+}
+
+fn anyLoop(xs: Int[], v: Int) -> Bool {
+    loop x in xs {
+        if x == v { ret true; }
+    }
+    ret false;
+}
+
+fn main() -> Void {
+    let sets: Int[][] = [[], [5], [1, 9, 3], [0, 10], [2, 4, 6, 8], [-1, 5]];
+    fx {
+        loop xs in sets {
+            print(all x in xs: x > 0 && x < 10, allLoop(xs, 0, 10), any x in xs: x == 5, anyLoop(xs, 5), " ");
+        }
+        println("");
+    }
+    let small: Int[] = [2, 4];
+    let big: Int[] = [8, 6, 4, 2];
+    let empty: Int[] = [];
+    fx {
+        println(all x in small: any y in big: x == y, " ", all x in big: any y in small: x == y, " ", all x in empty: any y in empty: x == y, " ", any x in empty: true);
+        println((all x in big: x % 2 == 0) && length(big) > 3, " ", (any x in big: x > 7) || false);
+    }
+    let words: Text[] = ["", "abc", "a1c", "ZZ", "   "];
+    fx {
+        loop w in words {
+            let flag: Bool = true;
+            loop c in w { if !is_alpha(c) { flag = false; } }
+            let has1: Bool = false;
+            loop c in w { if c == "1" { has1 = true; } }
+            print(all c in w: is_alpha(c), flag, any c in w: c == "1", has1, " ");
+        }
+        println("");
+    }
+    let ranges: Int[] = [0, 10, 3,  10, 0, -3,  5, 5, 1,  -6, 6, 4,  6, -6, -5];
+    fx {
+        loop r in 0..length(ranges) div 3 {
+            let a: Int = ranges[3 * r];
+            let b: Int = ranges[3 * r + 1];
+            let s: Int = ranges[3 * r + 2];
+            let manualAll: Bool = true;
+            let manualAny: Bool = false;
+            loop i in a..b step s {
+                if i % 3 != 0 { manualAll = false; }
+                if i < 0 { manualAny = true; }
+            }
+            print(all i in a..b step s: i % 3 == 0, manualAll, any i in a..b step s: i < 0, manualAny, " ");
+        }
+        println("");
+    }
+    let doc: ToonDoc = toon_parse("[3, 7, -1, 12]");
+    let arr: ToonNode = toon_root(doc);
+    let tAll: Bool = all n in arr: toon_int_value(n) > -5;
+    let tAny: Bool = any n in arr: toon_int_value(n) > 10;
+    let mAll: Bool = true;
+    let mAny: Bool = false;
+    loop i in 0..toon_len(arr) {
+        let v: Int = toon_int_value(toon_at(arr, i));
+        if !(v > -5) { mAll = false; }
+        if v > 10 { mAny = true; }
+    }
+    toon_close(doc);
+    let p1: Probe = new Probe();
+    let p2: Probe = new Probe();
+    let seq: Int[] = [1, 2, 30, 4, 50];
+    let q1: Bool = any x in seq: over(p1, x, 10);
+    let q2: Bool = all x in seq: over(p2, x, 1);
+    fx { println(tAll, mAll, tAny, mAny, " ", q1, p1.calls, " ", q2, p2.calls); }
+}

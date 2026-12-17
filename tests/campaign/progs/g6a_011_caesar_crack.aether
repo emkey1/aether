@@ -1,0 +1,59 @@
+// campaign: area=programs oracle=twin doc=full:334,237,238,1149,1329,1408
+// note: a Caesar codec that keeps case and leaves non-letters (digits, punctuation,
+// note: accented letters) alone; shifts 0, 3, -1, 26, 29, -27, 260 and MIN-ish
+// note: values wrapped with (k % 26 + 26) % 26; round trips; then a frequency
+// note: cracker scoring all 26 shifts with an Int weight table from [0; 26] and
+// note: max_of, ties broken by the smallest shift.
+fn shiftChar(c: Text, k: Int) -> Text {
+    let o: Int = ord(c);
+    let kk: Int = (k % 26 + 26) % 26;
+    if o >= ord("a") && o <= ord("z") {
+        ret chr((o - ord("a") + kk) % 26 + ord("a"));
+    }
+    if o >= ord("A") && o <= ord("Z") {
+        ret chr((o - ord("A") + kk) % 26 + ord("A"));
+    }
+    ret c;
+}
+
+fn caesar(s: Text, k: Int) -> Text {
+    let out: Text[] = [];
+    loop c in s { out = out + [shiftChar(c, k)]; }
+    ret join(out, "");
+}
+
+fn score(s: Text, weights: Int[]) -> Int {
+    let total: Int = 0;
+    loop c in lower(s) {
+        if is_alpha(c) { total = total + weights[ord(c) - ord("a")]; }
+    }
+    ret total;
+}
+
+fn main() -> Void {
+    let weights: Int[] = [0; 26];
+    let common: Text = "etaoinshrdlu";
+    loop i in 0..length(common) {
+        weights[ord(common[i]) - ord("a")] = 12 - i;
+    }
+    let plain: Text = "Attack at Dawn! Meet me near the old mill, 23:59 sharp; café noir.";
+    let shifts: Int[] = [0, 3, -1, 26, 29, -27, 260, -9223372036854775807, 9223372036854775807];
+    let trips: Int = 0;
+    fx {
+        loop k in shifts {
+            let enc: Text = caesar(plain, k);
+            let dec: Text = caesar(enc, -k);
+            if dec == plain { trips = trips + 1; }
+            println(k:21, " ", (k % 26 + 26) % 26:2, " ", enc);
+        }
+        println("round trips ", trips, " of ", length(shifts));
+        let secrets: Text[] = ["Wkh txlfn eurzq ira mxpsv ryhu wkh odcb grj", "", "1234 !?", "Gur frperg vf va gur ervtugf",
+            "zzzz", "Xlmw mw e xiwx sj xli iqivkirgc fvsehgewx wcwxiq"];
+        loop s in secrets {
+            let scores: Int[] = [];
+            loop k in 0..26 { scores = scores + [score(caesar(s, -k), weights)]; }
+            let best: Int = index_of(scores, max_of(scores));
+            println("shift ", best:2, " score ", scores[best]:4, " | ", caesar(s, -best));
+        }
+    }
+}

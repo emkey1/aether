@@ -1,0 +1,16 @@
+// campaign: area=twoways oracle=reject expect=reject=TUP-001 doc=full:46,460,462,509 spec:918 manual:897
+// A tuple is read either by destructuring a direct call or by binding it and
+// reading `.0`/`.1`. Mixing the two, destructuring a variable that holds the
+// tuple, is outside both: "destructuring must be a direct call" (full:460),
+// TUP-001 (full:507). The valid forms beside it compile.
+fn span(n: Int) -> (Int, Int) {
+    ret (n - 1, n + 1);
+}
+
+fn main() -> Void {
+    let (lo, hi) = span(5);
+    let t = span(9);
+    let first: Int = t.0;
+    let (a, b) = t;
+    fx { println(lo, " ", hi, " ", first, " ", a + b); }
+}

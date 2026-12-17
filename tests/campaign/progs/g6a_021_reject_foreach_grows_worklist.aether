@@ -1,0 +1,37 @@
+// campaign: area=programs expect=reject=LOOP-001 doc=full:831,2330,spec:2276
+// note: a dependency resolver that grows its worklist while walking it with
+// note: `loop dep in queue` (the append is inside an if inside a nested loop and
+// note: goes through a field-free local); the guide says a foreach body may not
+// note: change the collection it walks: LOOP-001, walk it by index instead.
+type Pkg {
+    name: Text;
+    deps: Text[] = [];
+}
+
+fn findPkg(all: Pkg[], name: Text) -> Int {
+    loop i in 0..length(all) {
+        if all[i].name == name { ret i; }
+    }
+    ret -1;
+}
+
+fn main() -> Void {
+    let all: Pkg[] = [new Pkg { name: "app", deps: ["web", "db"] },
+                      new Pkg { name: "web", deps: ["http", "log"] },
+                      new Pkg { name: "db", deps: ["log"] },
+                      new Pkg { name: "http" },
+                      new Pkg { name: "log" }];
+    let queue: Text[] = ["app"];
+    let seen: Map[Text, Bool] = {"app": true};
+    loop dep in queue {
+        let at: Int = findPkg(all, dep);
+        if at < 0 { continue; }
+        loop d in all[at].deps {
+            if !has(seen, d) {
+                seen[d] = true;
+                queue = queue + [d];
+            }
+        }
+    }
+    fx { println(join(queue, " -> ")); }
+}

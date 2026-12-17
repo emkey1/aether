@@ -1,0 +1,17 @@
+// A tuple method destructured off a receiver that is not a plain name
+// (`cs[1].pair()`, `m["a"].pair()`, `o.c.pair()`, `mk().pair()`) was TUP-001
+// (the campaign, 2026-12-17).
+type C { v: Int;
+  fn pair() -> (Int, Text) { ret (self.v, "c" + int_to_text(self.v)); } }
+type O { c: C; }
+fn mk() -> C { ret new C { v: 3 }; }
+fn main() -> Void {
+    let cs: C[] = [new C { v: 10 }, new C { v: 20 }];
+    let m: Map[Text, C] = {"a": new C { v: 7 }};
+    let o: O = new O { c: new C { v: 5 } };
+    let (p, q) = cs[1].pair();
+    let (r, s) = m["a"].pair();
+    let (t, u) = o.c.pair();
+    let (w, x) = mk().pair();
+    fx { println(p, q, " ", r, s, " ", t, u, " ", w, x); }
+}

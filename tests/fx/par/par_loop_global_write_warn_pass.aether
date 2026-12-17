@@ -1,0 +1,9 @@
+// A par loop whose body writes a global was not checked (a par block's is
+// PAR-001), and its workers lost updates: a PAR-001 warning (D75; the
+// campaign, 2026-12-17).
+let hits: Int = 0;
+fn work(i: Int) -> Void { loop k in 0..1000 { hits = hits + 1; } }
+fn main() -> Void {
+    par i in 0..4 { work(i); }
+    fx { println(hits > 0); }
+}

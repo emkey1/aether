@@ -1,0 +1,47 @@
+// campaign: area=combo oracle=twin doc=full:460,511 full:55,802
+// note: a tuple-returning method destructured straight off its receiver when
+// note: the receiver is an array element (rows[i].bounds()), a map value
+// note: (byName[k].bounds()) and a field (o.best.bounds()): each is a direct
+// note: call to a method of the same file (full:509), as v.split() is; the
+// note: rows are filled by a par loop whose workers destructure s.bounds()
+type Stats {
+    xs: Int[] = [];
+
+    fn bounds() -> (Int, Int) {
+        if length(self.xs) == 0 { ret (0, -1); }
+        ret (min_of(self.xs), max_of(self.xs));
+    }
+}
+
+type Holder {
+    best: Stats;
+}
+
+fn fill(s: Stats, i: Int) -> Void {
+    loop k in 0..i { s.xs = s.xs + [(k * 37 + i) % 11 - 5]; }
+    let (lo, hi) = s.bounds();
+    if lo > hi { s.xs = s.xs + [0]; }
+}
+
+fn main() -> Void {
+    let rows: Stats[] = [new Stats(), new Stats(), new Stats(), new Stats()];
+    par i in 0..length(rows) {
+        fill(rows[i], i * 3);
+    }
+    let byName: Map[Text, Stats] = {};
+    byName["first"] = rows[0];
+    byName["last"] = rows[3];
+    let o: Holder = new Holder { best: rows[2] };
+    fx {
+        loop i in 0..length(rows) {
+            let (lo, hi) = rows[i].bounds();
+            println(i, ": ", lo, " ", hi, " ", length(rows[i].xs));
+        }
+        loop k in byName {
+            let (lo, hi) = byName[k].bounds();
+            println(k, ": ", lo, " ", hi);
+        }
+        let (blo, bhi) = o.best.bounds();
+        println("best: ", blo, " ", bhi);
+    }
+}

@@ -1,0 +1,27 @@
+// campaign: area=programs expect=reject=FIELD-002 doc=full:1430,1431,1432,2250
+// note: a leaderboard that sorts its records with sorted_by_desc(rows, "points")
+// note: when the field is named `score`; the guide says the compiler checks the
+// note: literal names an Int, Real or Text field (FIELD-002 otherwise), so the
+// note: typo never reaches run time. The second call names a Bool field, which
+// note: is not sortable either.
+type Entry {
+    name: Text;
+    score: Int;
+    active: Bool;
+}
+
+fn main() -> Void {
+    let rows: Entry[] = [];
+    let raw: Text[] = ["ann:40", "bob:75", "cy:75", "dee:12"];
+    loop r in raw {
+        let p: Text[] = split(r, ":");
+        rows = rows + [new Entry { name: p[0], score: parse_int(p[1]), active: true }];
+    }
+    let board: Entry[] = sorted_by_desc(rows, "points");
+    let flagged: Entry[] = sorted_by(rows, "active");
+    fx {
+        loop i in 0..length(board) {
+            println(i + 1, ". ", board[i].name, " ", board[i].score, " ", flagged[i].name);
+        }
+    }
+}

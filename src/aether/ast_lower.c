@@ -2270,6 +2270,83 @@ AST *parseLetTupleDestructure(AetherParser *p, int kwLine) {
             }
         }
     }
+    /* `let (p, q) = cs[0].pair();`, `m["a"].pair()`, `o.c.pair()`,
+     * `mk().pair()`: a tuple method on a receiver that is not a plain name was
+     * TUP-001 "not a known tuple-return function", though `let t =
+     * cs[0].pair();` and `cs[0].pair().1` worked (the campaign, 2026-12-17).
+     * When the statement's value ends in a method call, parse it and take the
+     * tuple from its type. */
+    AST *preParsed = NULL;
+    if (!sig && nameCount > 0) {
+        const char *q = p->current.start + p->current.length;
+        const char *end = q;
+        int depth = 0;
+        while (*end && *end != '\n' && !(*end == ';' && depth == 0)) {
+            if (*end == '(' || *end == '[') depth++;
+            else if (*end == ')' || *end == ']') depth--;
+            end++;
+        }
+        const char *last = end;
+        while (last > q && isspace((unsigned char)last[-1])) last--;
+        bool endsInCall = last > q && last[-1] == ')';
+        bool complexReceiver = *q == '[' || *q == '(' || *q == '.';
+        /* Only when some type has a tuple method of the last call's name, so
+         * `e.split(":")` and `get(m, k, 0)` keep their own hints below. */
+        bool knownMethod = false;
+        if (endsInCall && complexReceiver && p->tuples) {
+            const char *c = last - 1;
+            int d = 0;
+            while (c >= q) {
+                if (*c == ')' || *c == ']') d++;
+                else if (*c == '(' || *c == '[') { if (--d == 0) break; }
+                c--;
+            }
+            const char *ne = c;
+            while (ne > q && isspace((unsigned char)ne[-1])) ne--;
+            const char *ns = ne;
+            while (ns > q && (isalnum((unsigned char)ns[-1]) || ns[-1] == '_')) ns--;
+            const char *dot = ns;
+            while (dot > q && isspace((unsigned char)dot[-1])) dot--;
+            if (c >= q && ne > ns && dot > q && dot[-1] == '.') {
+                size_t nl = (size_t)(ne - ns);
+                for (size_t i = 0; i < p->tuples->count && !knownMethod; i++) {
+                    const char *fn = p->tuples->items[i].functionName;
+                    const char *fd = fn ? strrchr(fn, '.') : NULL;
+                    knownMethod = fd && strlen(fd + 1) == nl && strncmp(fd + 1, ns, nl) == 0;
+                }
+            }
+        }
+        if (endsInCall && complexReceiver && knownMethod) {
+            AST *expr = parseExpr(p);
+            const AetherTupleSig *es = expr && !p->hadError ? aetherTupleSigOfExpr(p, expr) : NULL;
+            /* A method call keeps its bare name with the receiver on the
+             * left: the tuple is registered as `Type.method`. */
+            if (!es && expr && !p->hadError && expr->type == AST_PROCEDURE_CALL && expr->left &&
+                expr->token && expr->token->value && !strchr(expr->token->value, '.')) {
+                char *rt = inferLetTypeName(p, expr->left);
+                if (!rt) rt = aetherInferSliceBaseTypeName(p, expr->left);
+                char key[192];
+                if (rt && (size_t)snprintf(key, sizeof(key), "%s.%s", rt, expr->token->value) < sizeof(key))
+                    es = tupleTableGet(p->tuples, key, strlen(key));
+                free(rt);
+            }
+            if (es) {
+                sig = es;
+                preParsed = expr;
+                snprintf(calleeName, sizeof(calleeName), "%s", "the method");
+            } else {
+                if (expr) freeAST(expr);
+                if (!p->hadError)
+                    reportAetherAstError(aetherSemanticGetSourcePath(), kwLine, "tuple",
+                                         "tuple destructuring target is not a known tuple-return function.",
+                                         "destructure a call of a function or method that returns a tuple: "
+                                         "`let (a, b) = f(x);` or `let (a, b) = v.split();`.");
+                p->hadError = true;
+                for (size_t i = 0; i < nameCount; i++) free(names[i]);
+                return NULL;
+            }
+        }
+    }
     if (!sig) {
         char hint[480];
         const char *calleeAt = p->current.start;
@@ -2337,7 +2414,7 @@ AST *parseLetTupleDestructure(AetherParser *p, int kwLine) {
     }
     /* Parse the call as a full expression (handles args), yielding a
      * PROCEDURE_CALL we use as a statement. */
-    AST *call = parseExpr(p);
+    AST *call = preParsed ? preParsed : parseExpr(p);
     if (p->current.type == REA_TOKEN_SEMICOLON) aetherAdvance(p);
     if (!call) {
         p->hadError = true;
@@ -3325,14 +3402,22 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                 const char *iterCall = coll->type == AST_ARRAY_LITERAL ? NULL : coll->token->value;
                 char *elem = aetherArrayLiteralElementHint(p, iterCall ? coll->children[0] : coll);
                 char hint[520];
-                snprintf(detail, sizeof(detail),
-                         "cannot infer the type of the array literal in `loop %s in [...]`.",
-                         name);
                 /* the literal as written, when the line holds it whole: a
                  * model that took `[...]` as written lost the values (the
                  * benchmark's archived first attempts, walked 2026-12-08) */
                 const char *src = aetherGetLastSource();
                 const char *ls = src ? hintLineAt(src, line) : NULL;
+                /* `for x in [3, 4]` was quoted as `loop x in [...]` (the
+                 * campaign, 2026-12-17): the keyword as written. */
+                const char *kw = "loop";
+                if (ls) {
+                    const char *k = ls;
+                    while (*k == ' ' || *k == '\t') k++;
+                    if (!strncmp(k, "for ", 4)) kw = "for";
+                }
+                snprintf(detail, sizeof(detail),
+                         "cannot infer the type of the array literal in `%s %s in [...]`.",
+                         kw, name);
                 const char *lit0 = NULL, *lit1 = NULL;
                 if (ls) {
                     const char *le = strchr(ls, '\n');

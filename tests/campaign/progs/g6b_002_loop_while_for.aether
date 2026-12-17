@@ -1,0 +1,96 @@
+// campaign: area=twoways oracle=twin doc=full:219,768 spec:938 manual:1232
+// Each loop written with `loop` and again with its accepted synonym (`while`,
+// `for`): condition loops that run zero times, empty and reversed ranges, a
+// negative step, foreach over arrays, Text and map keys, break/continue, and
+// `loop { }` against `while true { }`. Both columns must agree.
+fn condLoop(n: Int) -> Int {
+    let i: Int = 0;
+    let acc: Int = 0;
+    loop i < n { acc = acc * 3 + i; i = i + 1; }
+    ret acc;
+}
+
+fn condWhile(n: Int) -> Int {
+    let i: Int = 0;
+    let acc: Int = 0;
+    while i < n { acc = acc * 3 + i; i = i + 1; }
+    ret acc;
+}
+
+fn rangeLoop(a: Int, b: Int) -> Text {
+    let out: Text = "";
+    loop i in a..b { out = out + int_to_text(i) + ","; }
+    ret "[" + out + "]";
+}
+
+fn rangeFor(a: Int, b: Int) -> Text {
+    let out: Text = "";
+    for i in a..b { out = out + int_to_text(i) + ","; }
+    ret "[" + out + "]";
+}
+
+fn skipLoop(xs: Int[]) -> Int {
+    let acc: Int = 0;
+    loop x in xs {
+        if x % 3 == 0 { continue; }
+        if x > 20 { break; }
+        acc = acc + x;
+    }
+    ret acc;
+}
+
+fn skipFor(xs: Int[]) -> Int {
+    let acc: Int = 0;
+    for x in xs {
+        if x % 3 == 0 { continue; }
+        if x > 20 { break; }
+        acc = acc + x;
+    }
+    ret acc;
+}
+
+fn main() -> Void {
+    let bounds: Int[] = [0, 1, 2, 5, -1];
+    fx {
+        loop n in bounds { print(condLoop(n), "/", condWhile(n), " "); }
+        println("");
+    }
+    let pairs: Int[] = [3, 3, 5, 2, -3, 2, 0, 1, -1, 0];
+    fx {
+        loop k in 0..length(pairs) div 2 {
+            println(rangeLoop(pairs[2 * k], pairs[2 * k + 1]), " ", rangeFor(pairs[2 * k], pairs[2 * k + 1]));
+        }
+    }
+    let xs: Int[] = [1, 2, 3, 4, 5, 6, 7, 30, 8];
+    let empty: Int[] = [];
+    fx { println(skipLoop(xs), " ", skipFor(xs), " ", skipLoop(empty), " ", skipFor(empty)); }
+    let down1: Text = "";
+    let down2: Text = "";
+    loop i in 10..0 step -3 { down1 = down1 + int_to_text(i) + " "; }
+    for i in 10..0 step -3 { down2 = down2 + int_to_text(i) + " "; }
+    let word: Text = "hé!";
+    let c1: Text = "";
+    let c2: Text = "";
+    loop c in word { c1 = c + c1; }
+    for c in word { c2 = c + c2; }
+    let m: Map[Text, Int] = {"z": 1, "a": 2, "m": 3};
+    let k1: Text = "";
+    let k2: Text = "";
+    loop k in m { k1 = k1 + k; }
+    for k in m { k2 = k2 + k; }
+    let n1: Int = 0;
+    let n2: Int = 0;
+    loop { n1 = n1 + 7; if n1 > 50 { break; } }
+    while true { n2 = n2 + 7; if n2 > 50 { break; } }
+    let grid1: Int = 0;
+    let grid2: Int = 0;
+    let r: Int = 0;
+    loop r < 4 { loop c in 0..r { grid1 = grid1 + r * 10 + c; } r = r + 1; }
+    r = 0;
+    while r < 4 { for c in 0..r { grid2 = grid2 + r * 10 + c; } r = r + 1; }
+    fx {
+        println(down1, "| ", down2);
+        println(c1, " ", c2, " ", k1, " ", k2);
+        println(n1, " ", n2, " ", grid1, " ", grid2);
+    }
+}

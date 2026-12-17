@@ -78,6 +78,21 @@ silent readings now warn. No program that compiled before changes what it prints
 - Docs: the recursion limit counts `main` (full guide); stacked contract lines fail as one `&&` condition,
   a script that calls `main();` exits 0, and the run-time error codes (manual); identifiers are ASCII and a
   leading byte-order mark is skipped (spec).
+- Group 6 of the campaign: `xs[1..2] = ys + [9]` and other slice writes whose value is a chain of array `+`
+  compile (they were TYPE-001 "array `+` makes a new array only as the whole value ...")
+  (`slice_assign_array_plus_pass`); `@pre k in m`, `@pre k not in m` and `@post result in m` are contracts (they
+  were ANN-001 "unexpected 'in' after the @pre expression `k`"; `(k in m)` worked) (`contract_in_map_fail`);
+  `let (p, q) = cs[1].pair();`, `m["a"].pair()`, `o.c.pair()` and `mk().pair()` destructure a tuple method (they
+  were TUP-001 "not a known tuple-return function") (`tuple_method_receiver_destructure_pass`). A par loop whose
+  body writes a global is a PAR-001 warning, as a `par { }` block's is an error: its workers lost updates
+  (`par_loop_global_write_warn_pass`). `for x in [3, 4]` is told about `for x in [...]`, not `loop`
+  (`for_array_literal_fail`).
+- Engine (with the next pin): `read_lines` of a file over 2,000,000 lines stops with AETH-RUNTIME-TOO-LARGE (it had
+  no code); an extension method (`fn f(self: T, ...)`) called above its definition compiles (it was the uncoded
+  "Function 'c.t.f' expects 0 arguments, got 2.", rea).
+- Docs: `[v; n]` makes at most 2,000,000 values and `read_lines` reads at most 2,000,000 lines, past which
+  `try_read_lines` gives `([], false)`; `Type(x: 3, y: 4)` is read only as a typed `let`'s whole value (full
+  guide).
 - `toon_encode` of a TOON handle is a TOON-001 warning: it wrote the handle's number
   (`toon_encode_handle_warn_pass`). A wrong argument count on `atan2`, `arctan`, `arcsin`, `arccos`, `cotan`,
   `sinh`, `cosh`, `tanh`, `odd`, `factorial` and `fibonacci` is a BUILT-002 warning (`math_arity_warn_pass`).

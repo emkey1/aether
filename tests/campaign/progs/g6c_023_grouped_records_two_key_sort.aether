@@ -1,0 +1,51 @@
+// campaign: area=combo oracle=twin doc=full:1433,1436 full:1506,1420,1339
+// note: records grouped into a Map[Text, Rec[]] (a group created on first
+// note: sight with [], grown with + [r]); each group sorted by two keys through
+// note: two stable sorts (minor key first), by a Real field with negatives,
+// note: -0.0 and ties, and by a Text field in code-point order (upper case
+// note: before lower, "é" after "z"); a group written back changes the map
+// note: but the records are shared, so a field write shows in every group view;
+// note: a local named `all` and a loop variable named like the fn `line`
+// note: are ordinary names (spec:154, fn/value pairs are not collisions)
+type Run {
+    who: Text;
+    lane: Text;
+    secs: Real;
+    place: Int;
+}
+
+fn line(rs: Run[]) -> Text {
+    let parts: Text[] = [];
+    loop r in rs { parts = parts + [r.who + "@" + real_to_text(r.secs) + "#" + int_to_text(r.place)]; }
+    ret join(parts, " ");
+}
+
+fn main() -> Void {
+    let raw: Text[] = ["ann,A,9.5,2", "bob,B,-1.0,1", "Cy,A,9.5,1", "dee,B,0.0,3", "éva,A,3.25,2",
+                       "zed,B,-0.0,3", "Al,A,9.5,2", "bo,C,7.0,1"];
+    let groups: Map[Text, Run[]] = {};
+    let all: Run[] = [];
+    loop line in raw {
+        let f: Text[] = split(line, ",");
+        let r: Run = new Run { who: f[0], lane: f[1], secs: parse_float(f[2]), place: parse_int(f[3]) };
+        if !has(groups, r.lane) { groups[r.lane] = []; }
+        groups[r.lane] = groups[r.lane] + [r];
+        all = all + [r];
+    }
+    fx {
+        loop k in groups {
+            let byPlaceThenTime: Run[] = sorted_by(sorted_by_desc(groups[k], "secs"), "place");
+            println(k, ": ", line(byPlaceThenTime));
+        }
+        println(line(sorted_by(all, "who")));
+        println(line(sorted_by_desc(sorted_by(all, "who"), "secs")));
+        println(line(sorted_by(sorted_by(all, "secs"), "lane")));
+    }
+    groups["A"] = sorted_by(groups["A"], "who");
+    groups["A"][0].place = 9;
+    let firstA: Run = groups["A"][0];
+    fx {
+        println(firstA.who, " ", all[6].place, " ", line(groups["A"]));
+        println(length(groups), " ", length(groups["C"]), " ", line(sorted_by_desc(groups["C"], "place")));
+    }
+}

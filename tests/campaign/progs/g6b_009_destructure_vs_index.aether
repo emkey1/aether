@@ -1,0 +1,62 @@
+// campaign: area=twoways oracle=twin doc=full:46,446,467,483,487,503 spec:1048,1067,1858 manual:876,901
+// Each tuple read three documented ways that must agree: destructured with
+// `let (a, b, c) = f();`, bound and read with `.0`/`.1`/`.2` (with and without
+// the tuple type written), and read straight off the call. Covers a 3-tuple of
+// mixed types, a forwarding `ret g(...)`, a recursive tuple function, a method
+// returning a tuple, and try_parse_int's pair on edge inputs.
+type Span {
+    lo: Int;
+    hi: Int;
+    fn bounds() -> (Int, Int) { ret (self.lo, self.hi); }
+    fn width() -> Int {
+        let (a, b) = self.bounds();
+        ret b - a;
+    }
+}
+
+fn parts(n: Int) -> (Int, Text, Bool) {
+    ret (n div 10, int_to_text(n % 10), n < 0);
+}
+
+fn forward(n: Int) -> (Int, Text, Bool) {
+    ret parts(n * 3);
+}
+
+fn fibPair(n: Int) -> (Int, Int) {
+    if n == 0 { ret (0, 1); }
+    let (a, b) = fibPair(n - 1);
+    ret (b, a + b);
+}
+
+fn main() -> Void {
+    let ns: Int[] = [0, 7, -7, 42, -105, 9223372036854775807];
+    fx {
+        loop n in ns {
+            let (q, r, neg) = parts(n);
+            let t = parts(n);
+            let u: (Int, Text, Bool) = forward(n div 3);
+            println(q, r, neg, " ", t.0, t.1, t.2, " ", parts(n).0, parts(n).1, parts(n).2, " ", u.0 == forward(n div 3).0, u.1, u.2);
+        }
+    }
+    let total1: Int = 0;
+    let total2: Int = 0;
+    loop k in 0..60 {
+        let (a, b) = fibPair(k);
+        let p = fibPair(k);
+        total1 = (total1 + a * 3 + b) % 1000000007;
+        total2 = (total2 + p.0 * 3 + p.1) % 1000000007;
+    }
+    let f90 = fibPair(90);
+    fx { println(total1, " ", total2, " ", f90.0, " ", fibPair(90).1 - f90.1); }
+    let s: Span = new Span { lo: -4, hi: 11 };
+    let (lo, hi) = s.bounds();
+    let sb = s.bounds();
+    fx { println(lo, " ", hi, " ", sb.0, " ", sb.1, " ", s.bounds().1, " ", s.width(), " ", hi - lo); }
+    let raws: Text[] = ["42", " -12 ", "12x", "", "9223372036854775807", "-9223372036854775808", "9223372036854775808", "+5"];
+    fx {
+        loop raw in raws {
+            let (v, ok) = try_parse_int(raw);
+            println("[", raw, "] ", v, " ", ok);
+        }
+    }
+}

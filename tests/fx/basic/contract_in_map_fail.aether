@@ -1,0 +1,13 @@
+// `@pre k in m`, `k not in m` and `@post result in m` were ANN-001 "unexpected
+// 'in'" (the campaign, 2026-12-17); `(k in m)` worked.
+@pre k in m
+@pre k not in bad
+fn at(m: Map[Text, Int], bad: Map[Text, Int], k: Text) -> Int { ret m[k]; }
+@post result in m
+fn pick(m: Map[Text, Int]) -> Text { ret "a"; }
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1};
+    let bad: Map[Text, Int] = {"z": 0};
+    fx { println(at(m, bad, "a"), " ", pick(m)); }
+    fx { println(at(m, bad, "z")); }
+}

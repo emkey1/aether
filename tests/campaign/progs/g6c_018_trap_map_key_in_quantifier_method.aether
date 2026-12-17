@@ -1,0 +1,27 @@
+// campaign: area=combo oracle=out expect=trap=AETH-RUNTIME-MAP-KEY doc=full:1520 manual:1761
+// note: a method reads its Map field with m[k] inside a quantifier over an
+// note: order's items; `all` checks items in order and stops at the first
+// note: false, so the first order passes, and the second reaches a key that is
+// note: not in the map: AETH-RUNTIME-MAP-KEY, not a silent 0 or false
+type Shop {
+    prices: Map[Text, Int];
+
+    fn price(k: Text) -> Int { ret self.prices[k]; }
+
+    fn affordable(items: Text[], cap: Int) -> Bool {
+        ret all it in items: self.price(it) <= cap;
+    }
+}
+
+fn main() -> Void {
+    let s: Shop = new Shop();
+    s.prices["tea"] = 3;
+    s.prices["cake"] = 9;
+    let first: Text[] = ["tea", "cake", "scone"];
+    let second: Text[] = ["tea", "scone", "cake"];
+    fx {
+        println(s.affordable(first, 5));
+        println(s.affordable(second, 5));
+        println("unreachable");
+    }
+}

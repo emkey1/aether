@@ -1,0 +1,20 @@
+// A slice write whose value is an array `+` was TYPE-001 twice, naming an `xs`
+// the program did not have (the campaign, 2026-12-17).
+type B { items: Int[] = []; }
+fn main() -> Void {
+    let ys: Int[] = [7, 8];
+    let a: Int[] = [1, 2, 3];
+    a[1..2] = ys + [9];
+    let c: Int[] = [5, 6];
+    c[0..0] = c + c;
+    let d: Int[] = [1, 2, 3, 4];
+    d[3..] = [4] + ys;
+    let b: B = new B { items: [0, 0] };
+    b.items[0..1] = ys + [9];
+    fx {
+        loop x in a { print(x, " "); } println("|");
+        loop x in c { print(x, " "); } println("|");
+        loop x in d { print(x, " "); } println("|");
+        loop x in b.items { print(x, " "); } println("|");
+    }
+}

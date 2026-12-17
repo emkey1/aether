@@ -1,0 +1,99 @@
+// campaign: area=programs oracle=twin doc=full:1333,1483,1486,334,333,1205
+// note: a small stack-machine interpreter: a program read from stdin, labels
+// note: ("name:") resolved first into a Map[Text, Int], comments after ';',
+// note: push/pop/dup/swap/over/add/sub/mul/div/mod/jz/jmp/print/halt; stack popped
+// note: with slices; several programs separated by "---" (factorial, gcd, a
+// note: countdown, an underflow, an unknown label, a step limit, div by zero).
+type Vm {
+    stack: Int[] = [];
+    err: Text = "";
+
+    fn pop() -> Int {
+        if length(self.stack) == 0 {
+            self.err = "stack underflow";
+            ret 0;
+        }
+        let v: Int = self.stack[length(self.stack) - 1];
+        self.stack = self.stack[..length(self.stack) - 1];
+        ret v;
+    }
+
+    fn push(v: Int) -> Void {
+        self.stack = self.stack + [v];
+    }
+}
+
+fn run(src: Text[], id: Int) -> Void {
+    let code: Text[][] = [];
+    let labels: Map[Text, Int] = {};
+    loop raw in src {
+        let line: Text = raw;
+        let semi: Int = index_of(line, ";");
+        if semi >= 0 { line = line[..semi]; }
+        line = trim(line);
+        if line == "" { continue; }
+        if ends_with(line, ":") {
+            labels[line[..length(line) - 1]] = length(code);
+        } else {
+            let parts: Text[] = [];
+            loop p in split(line, " ") { if p != "" { parts = parts + [p]; } }
+            code = code + [parts];
+        }
+    }
+    let vm: Vm = new Vm();
+    let out: Text[] = [];
+    let pc: Int = 0;
+    let steps: Int = 0;
+    loop pc < length(code) && vm.err == "" {
+        steps = steps + 1;
+        if steps > 5000 { vm.err = "step limit"; break; }
+        let ins: Text[] = code[pc];
+        let op: Text = ins[0];
+        pc = pc + 1;
+        if op == "push" { vm.push(parse_int(ins[1])); }
+        else if op == "pop" { let gone: Int = vm.pop(); }
+        else if op == "dup" { let v: Int = vm.pop(); if vm.err == "" { vm.push(v); vm.push(v); } }
+        else if op == "swap" { let b: Int = vm.pop(); let a: Int = vm.pop(); vm.push(b); vm.push(a); }
+        else if op == "over" { let b: Int = vm.pop(); let a: Int = vm.pop(); vm.push(a); vm.push(b); vm.push(a); }
+        else if op == "print" { out = out + [int_to_text(vm.pop())]; }
+        else if op == "halt" { break; }
+        else if op == "jmp" || op == "jz" {
+            if !has(labels, ins[1]) { vm.err = "unknown label " + ins[1]; }
+            else if op == "jmp" || vm.pop() == 0 { pc = labels[ins[1]]; }
+        } else {
+            let b: Int = vm.pop();
+            let a: Int = vm.pop();
+            if vm.err != "" { break; }
+            if op == "add" { vm.push(a + b); }
+            else if op == "sub" { vm.push(a - b); }
+            else if op == "mul" { vm.push(a * b); }
+            else if (op == "div" || op == "mod") && b == 0 { vm.err = "division by zero"; }
+            else if op == "div" { vm.push(a div b); }
+            else if op == "mod" { vm.push(a % b); }
+            else { vm.err = "bad op " + op; }
+        }
+    }
+    fx {
+        print("prog ", id, ": out [", join(out, " "), "] depth ", length(vm.stack), " steps ", steps);
+        if vm.err != "" { print(" error: ", vm.err, " at ", pc - 1); }
+        println("");
+    }
+}
+
+fn main() -> Void {
+    let block: Text[] = [];
+    let id: Int = 0;
+    let all: Text[] = [];
+    fx { all = split(read_all_stdin(), "\n"); }
+    loop line in all {
+        if trim(line) == "---" {
+            id = id + 1;
+            run(block, id);
+            block = [];
+        } else {
+            block = block + [line];
+        }
+    }
+    id = id + 1;
+    run(block, id);
+}

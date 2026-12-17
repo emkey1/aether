@@ -1,0 +1,81 @@
+// campaign: area=programs oracle=twin doc=full:1148,1150,1152,1155,1172,944
+// note: a text wrapper: width from the first stdin line, paragraphs split on blank
+// note: lines, tabs and runs of spaces collapsed, greedy fill, a word wider than
+// note: the width alone on its line, non-ASCII words counted in characters; each
+// note: paragraph printed ragged (with a | margin at the width) and justified
+// note: (extra spaces given to the leftmost gaps, last line ragged).
+fn words(line: Text) -> Text[] {
+    let out: Text[] = [];
+    loop piece in split(replace(line, "\t", " "), " ") {
+        if piece != "" { out = out + [piece]; }
+    }
+    ret out;
+}
+
+fn fill(ws: Text[], width: Int) -> Text[][] {
+    let lines: Text[][] = [];
+    let cur: Text[] = [];
+    let used: Int = 0;
+    loop w in ws {
+        if length(cur) > 0 && used + 1 + length(w) > width {
+            lines = lines + [cur];
+            cur = [];
+            used = 0;
+        }
+        used = if length(cur) == 0 { length(w) } else { used + 1 + length(w) };
+        cur = cur + [w];
+    }
+    if length(cur) > 0 { lines = lines + [cur]; }
+    ret lines;
+}
+
+fn justify(ws: Text[], width: Int) -> Text {
+    if length(ws) == 1 { ret ws[0]; }
+    let letters: Int = 0;
+    loop w in ws { letters = letters + length(w); }
+    let gaps: Int = length(ws) - 1;
+    let spaces: Int = width - letters;
+    let parts: Text[] = [];
+    loop i in 0..length(ws) {
+        parts = parts + [ws[i]];
+        if i < gaps {
+            let n: Int = spaces div gaps;
+            if i < spaces % gaps { n = n + 1; }
+            parts = parts + [repeat(" ", n)];
+        }
+    }
+    ret join(parts, "");
+}
+
+fn emit(ws: Text[], width: Int, para: Int) -> Void {
+    let lines: Text[][] = fill(ws, width);
+    fx {
+        println("-- paragraph ", para, ": ", length(ws), " words, ", length(lines), " lines");
+        loop ln in lines {
+            let t: Text = join(ln, " ");
+            println(t, repeat(" ", width - length(t)), "|");
+        }
+        loop i in 0..length(lines) {
+            if i == length(lines) - 1 { println(join(lines[i], " ")); }
+            else { println(justify(lines[i], width)); }
+        }
+    }
+}
+
+fn main() -> Void {
+    let all: Text[] = [];
+    fx { all = split(read_all_stdin(), "\n"); }
+    let width: Int = parse_int(all[0]);
+    let para: Int = 0;
+    let acc: Text[] = [];
+    loop i in 1..length(all) {
+        let ws: Text[] = words(all[i]);
+        if length(ws) == 0 {
+            if length(acc) > 0 { para = para + 1; emit(acc, width, para); acc = []; }
+        } else {
+            acc = acc + ws;
+        }
+    }
+    if length(acc) > 0 { para = para + 1; emit(acc, width, para); }
+    fx { println("paragraphs ", para, " width ", width); }
+}

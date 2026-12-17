@@ -868,6 +868,23 @@ so making it an error or a stop is D75's single exception and needs its own deci
 - **Compile time grows quadratically with distinct constants**: a 10k-entry Text literal takes 1 s, 66k over 30
   s; a 70k-statement `main` did not compile in 120 s. One-line `@pure fn`s in a 400-fn file take 45 s before
   the ANN-001 appears.
+- **A par loop's body may write a global**: its workers race on it (8 workers adding 1,000 each to one Int keep a
+  fraction; appending to a global list stops with a spurious ARR-003), where a `par { }` block that does it is
+  PAR-001. A PAR-001 *warning* since the campaign's group 6 (2026-12-17); an error, as for the block, needs a row.
+- **`[v; n]` past 2,000,000 says "more than an array may hold"**, though an array grown by `+` holds more. The
+  guide and manual give the limit since 2026-12-17; the message's wording is engine text a fixture quotes, so it
+  changes with a pin. Raising the limit (and `read_lines`'s, also 2,000,000) is the owner's call.
+- **An extension method takes extra arguments without a word**: `c.f(2, 3)` for `fn f(self: T, by: Int)` compiles
+  and runs with a wrong `by`; a missing one is the uncoded "Function 'c.t.f' expects 2 arguments, got 0." An
+  in-type method's wrong count is AETH-RUNTIME-ARG-COUNT when reached; a compile-time error would refuse a
+  program that runs (D75), a warning would not.
+- **An if-expression is accepted as an operand** (`if c { a } else { b } == x`, `... + 10`), where the spec's
+  grammar (`Expr = IfExpr | OrExpr`) does not make it one. It reads as `(if ...) op x`; the spec should say so
+  or a row should refuse it (D75).
+- **Diagnostics wording (campaign group 6)**: `xs.len = 5;` is "missing operator or `=` between `len` and `=`"
+  with the `=` present; `index_of(ts, 2)` on a `Text[]` says index_of "compares Int, Real, Text or Bool values
+  only" though both are on the list (the mismatch is the problem); FIELD-002's "bind it first: `let r =
+  p.shifted(...)`" inside a quantifier, where no `let` can go.
 - **A read-only array parameter is copied on every call**, so a recursion passing a large array is O(depth x
   length) in memory (5,000 deep with 5,000 elements: 424 MB).
 - **The exit status is kept modulo 256** (the manual says so since `2026-12-16-1`): a status that counts

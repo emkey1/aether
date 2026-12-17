@@ -1,0 +1,56 @@
+// campaign: area=twoways oracle=twin doc=spec:1697 full:1521,1146,1148,1149,1414 manual:1710
+// Membership asked several documented ways that must agree: `k in m` /
+// `k not in m` against has(m, k) and get with a sentinel, on Text and Int maps
+// (empty key, removed and re-inserted keys, the Int extremes), inside `if`,
+// `&&`, `not` and a quantifier; and for arrays and Text, contains against
+// index_of, count and `any`.
+fn main() -> Void {
+    let m: Map[Text, Int] = {"": 0, "a": 1, "é": 2, "A": 3};
+    remove(m, "a");
+    m["b"] = 4;
+    m["a"] = 5;
+    remove(m, "zz");
+    let probes: Text[] = ["", "a", "A", "é", "e", "b", "zz", " "];
+    fx {
+        loop k in probes {
+            let p1: Bool = k in m;
+            let p2: Bool = has(m, k);
+            let p3: Bool = get(m, k, -1) != -1;
+            let q1: Bool = k not in m;
+            let q2: Bool = !has(m, k);
+            let q3: Bool = not (k in m);
+            let both: Bool = k in m && k not in m;
+            print(p1, p2, p3, q1, q2, q3, both, if k in m { m[k] } else { -9 }, ";");
+        }
+        println("");
+        println(all k in keys(m): k in m, " ", any k in probes: k not in m, " ", length(m));
+    }
+    let mi: Map[Int, Text] = {0: "z", -1: "m"};
+    mi[9223372036854775807] = "max";
+    mi[-9223372036854775807 - 1] = "min";
+    remove(mi, 0);
+    let ip: Int[] = [0, -1, 1, 9223372036854775807, -9223372036854775807 - 1, 2];
+    fx {
+        loop k in ip { print(k in mi, has(mi, k), k not in mi, get(mi, k, "?"), ";"); }
+        println("");
+    }
+    let xs: Int[] = [4, -2, 4, 0, 17];
+    let none: Int[] = [];
+    let vs: Int[] = [4, -2, 0, 17, 5, -4];
+    fx {
+        loop v in vs {
+            print(contains(xs, v), index_of(xs, v) >= 0, count(xs, v) > 0, any x in xs: x == v, contains(none, v), index_of(none, v), ";");
+        }
+        println("");
+    }
+    let s: Text = "banana, bär";
+    let needles: Text[] = ["an", "ana", "b", "ä", "x", "r", "banana, bär!", ","];
+    fx {
+        loop t in needles {
+            print(contains(s, t), index_of(s, t) != -1, count(s, t) > 0, index_of(s, t), count(s, t), ";");
+        }
+        println("");
+    }
+    let words: Text[] = ["", "x", "x y"];
+    fx { println(contains(words, ""), contains(words, "y"), index_of(words, "x y"), count(words, "x")); }
+}

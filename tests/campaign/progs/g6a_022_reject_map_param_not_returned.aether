@@ -1,0 +1,26 @@
+// campaign: area=programs expect=reject=ARR-001 doc=full:1530,1531,1532,2325
+// note: a log tally whose helper adds to a Map parameter and returns Void; a map
+// note: is a value, so the caller's map would never change: the guide makes a
+// note: write to a map parameter that is not returned ARR-001 (an error, not the
+// note: D122 by-reference rule that arrays get).
+fn tally(counts: Map[Text, Int], level: Text) -> Void {
+    if has(counts, level) {
+        counts[level] = counts[level] + 1;
+    } else {
+        counts[level] = 1;
+    }
+}
+
+fn main() -> Void {
+    let lines: Text[] = ["INFO start", "WARN disk 91%", "INFO tick", "ERROR db down", "INFO stop"];
+    let counts: Map[Text, Int] = {};
+    loop line in lines {
+        let parts: Text[] = split(line, " ");
+        tally(counts, parts[0]);
+    }
+    fx {
+        loop k in sorted(keys(counts)) {
+            println(k, ": ", counts[k]);
+        }
+    }
+}

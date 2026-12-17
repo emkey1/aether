@@ -1511,7 +1511,8 @@ sorted: 1 3 4 5 6 9
 ```
 
 - Declare the type: `let xs: Int[] = [];`. `[]` is the empty array; `[v; n]`
-  is `n` copies of `v`.
+  is `n` copies of `v`, for `n` up to 2,000,000 (past that it stops with
+  `AETH-RUNTIME-TOO-LARGE`; join two fills with `+`).
 - `xs = xs + [v];` appends; `xs + ys` concatenates. There is no resize call:
   grow by appending and shrink by slicing (`xs = xs[..n];`).
 - Array `+` makes a new array as the whole value of a `let`, an assignment or
@@ -2210,7 +2211,7 @@ deleted: true, exists: false
 | Builtin | Does |
 |---|---|
 | `read_file(path) -> Text` | the whole file; a file that cannot be read stops the program |
-| `read_lines(path) -> Text[]` | its lines, without line endings |
+| `read_lines(path) -> Text[]` | its lines, without line endings; at most 2,000,000 of them (past that, `split(read_file(path), "\n")`) |
 | `try_read_file(path) -> (Text, Bool)`, `try_read_lines(path) -> (Text[], Bool)` | the same, with `false` instead of stopping |
 | `write_file(path, text)`, `append_file(path, text)` | create or replace; add to the end. Write the `"\n"` yourself |
 | `file_exists(path) -> Bool` | |

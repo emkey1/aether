@@ -1,0 +1,77 @@
+// campaign: area=twoways oracle=twin doc=full:242,620,628,634,672,693 manual:1046 spec:1858
+// One update written as a method inside the type, as a free function taking
+// the record, and as an extension-style top-level fn with a `self: T` first
+// parameter called both as `c.ext(...)` and `ext(c, ...)`. Every form changes
+// the caller's record. Receivers: a variable, an array element, a field, and a
+// call's result; a method local that shares a field's name (FIELD-001).
+type Counter {
+    hits: Int = 0;
+    log: Text = "";
+
+    fn bump(by: Int) -> Int {
+        let hits: Int = by * 2;
+        self.hits = self.hits + hits;
+        self.log = self.log + "m";
+        ret self.hits;
+    }
+
+    fn twice(by: Int) -> Int {
+        self.bump(by);
+        ret self.bump(by);
+    }
+}
+
+type Pair {
+    left: Counter;
+    right: Counter;
+}
+
+fn bumpFree(c: Counter, by: Int) -> Int {
+    let hits: Int = by * 2;
+    c.hits = c.hits + hits;
+    c.log = c.log + "m";
+    ret c.hits;
+}
+
+fn bumpExt(self: Counter, by: Int) -> Int {
+    let hits: Int = by * 2;
+    self.hits = self.hits + hits;
+    self.log = self.log + "m";
+    ret self.hits;
+}
+
+fn fresh(start: Int) -> Counter {
+    ret new Counter { hits: start };
+}
+
+fn main() -> Void {
+    let a: Counter = new Counter();
+    let b: Counter = new Counter();
+    let c: Counter = new Counter();
+    let d: Counter = new Counter();
+    let steps: Int[] = [1, -3, 0, 7, 9223372036854775807 div 8];
+    let ra: Int = 0;
+    let rb: Int = 0;
+    let rc: Int = 0;
+    let rd: Int = 0;
+    loop s in steps {
+        ra = a.bump(s);
+        rb = bumpFree(b, s);
+        rc = c.bumpExt(s);
+        rd = bumpExt(d, s);
+    }
+    fx { println(ra, " ", rb, " ", rc, " ", rd, " ", a == b, " ", b == c, " ", c == d, " ", a.log, " ", same(a, b)); }
+    let rs: Counter[] = [new Counter(), new Counter(), new Counter()];
+    loop i in 0..length(rs) {
+        rs[i].bump(i);
+        bumpFree(rs[i], i);
+        rs[i].bumpExt(i);
+        bumpExt(rs[i], i);
+    }
+    fx { loop r in rs { print(r.hits, ":", r.log, " "); } println(""); }
+    let p: Pair = new Pair { left: new Counter(), right: new Counter() };
+    p.left.twice(5);
+    bumpFree(p.right, 5);
+    p.right.bumpExt(5);
+    fx { println(p.left.hits, " ", p.right.hits, " ", p.left == p.right, " ", fresh(10).bump(1), " ", bumpFree(fresh(10), 1), " ", fresh(10).bumpExt(1)); }
+}

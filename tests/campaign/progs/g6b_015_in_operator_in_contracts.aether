@@ -1,0 +1,46 @@
+// campaign: area=twoways oracle=twin doc=spec:1452,1697 full:1094,1521,843 manual:1710
+// Map membership written as `has(m, k)` and as `k in m` / `k not in m`
+// (spec:1695: `k in m` is has(m, k)) inside contracts, which take any Bool
+// expression (full:1092; quantifiers there are documented too, full:841).
+// Each `has` contract has an `in` twin; all are satisfied, so the run prints.
+@pre has(m, k)
+fn atHas(m: Map[Text, Int], k: Text) -> Int {
+    ret m[k];
+}
+
+@pre k in m
+fn atIn(m: Map[Text, Int], k: Text) -> Int {
+    ret m[k];
+}
+
+@pre !has(m, k)
+fn addHas(m: Map[Int, Int], k: Int) -> Map[Int, Int] {
+    m[k] = k * k;
+    ret m;
+}
+
+@pre k not in m
+fn addIn(m: Map[Int, Int], k: Int) -> Map[Int, Int] {
+    m[k] = k * k;
+    ret m;
+}
+
+@pre all k in ks: k in m
+@post result in m
+fn firstKey(m: Map[Text, Int], ks: Text[]) -> Text {
+    ret ks[0];
+}
+
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1, "": 2, "é": 3};
+    let mi: Map[Int, Int] = {};
+    loop k in -2..3 {
+        mi = addHas(mi, k * 10);
+        mi = addIn(mi, k * 10 + 1);
+    }
+    let ks: Text[] = ["é", "a"];
+    fx {
+        println(atHas(m, "a"), atIn(m, "a"), " ", atHas(m, ""), atIn(m, ""), " ", atIn(m, "é"));
+        println(length(mi), " ", mi[-19], " ", mi[21], " ", firstKey(m, ks));
+    }
+}

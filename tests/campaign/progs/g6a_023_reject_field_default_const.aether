@@ -1,0 +1,32 @@
+// campaign: area=programs expect=reject=FIELD-003 doc=full:91,92,93,94,611,2252
+// note: a rate limiter whose record takes its window default from a named const
+// note: (`window: Int = WINDOW_MS;`); the guide says a field default must be a
+// note: literal and that a named const is rejected exactly like a call: FIELD-003.
+const WINDOW_MS: Int = 1000;
+const MAX_HITS: Int = 3;
+
+type Limiter {
+    window: Int = WINDOW_MS;
+    hits: Int[] = [];
+
+    fn allow(now: Int) -> Bool {
+        let recent: Int[] = [];
+        loop t in self.hits {
+            if now - t < self.window { recent = recent + [t]; }
+        }
+        self.hits = recent;
+        if length(self.hits) >= MAX_HITS { ret false; }
+        self.hits = self.hits + [now];
+        ret true;
+    }
+}
+
+fn main() -> Void {
+    let lim: Limiter = new Limiter();
+    let times: Int[] = [0, 100, 200, 300, 1150, 1250, 2500];
+    fx {
+        loop t in times {
+            println(t, " ", lim.allow(t));
+        }
+    }
+}

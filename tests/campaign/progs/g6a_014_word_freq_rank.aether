@@ -1,0 +1,60 @@
+// campaign: area=programs oracle=twin doc=full:1148,1149,1483,1522,1434,1409
+// note: word frequencies over all of stdin: words are runs of ASCII letters with
+// note: inner apostrophes (is_alpha is ASCII only, so "café" gives "caf"), folded
+// note: by lower(); counts in a Map, ranked by count desc then word asc with
+// note: competition ranks (1, 2, 2, 4) via records and two stable sorts; totals,
+// note: the longest word (first seen wins), hapax count, and empty-input safety.
+type Entry {
+    word: Text;
+    n: Int;
+}
+
+fn tokenize(text: Text) -> Text[] {
+    let out: Text[] = [];
+    let cur: Text[] = [];
+    let i: Int = 0;
+    loop ch in text {
+        let keep: Bool = is_alpha(ch);
+        if ch == "'" && length(cur) > 0 && i + 1 < length(text) && is_alpha(text[i + 1]) {
+            keep = true;
+        }
+        if keep {
+            cur = cur + [lower(ch)];
+        } else if length(cur) > 0 {
+            out = out + [join(cur, "")];
+            cur = [];
+        }
+        i = i + 1;
+    }
+    if length(cur) > 0 { out = out + [join(cur, "")]; }
+    ret out;
+}
+
+fn main() -> Void {
+    let text: Text = "";
+    fx { text = read_all_stdin(); }
+    let words: Text[] = tokenize(text);
+    let counts: Map[Text, Int] = {};
+    let longest: Text = "";
+    loop w in words {
+        counts[w] = get(counts, w, 0) + 1;
+        if length(w) > length(longest) { longest = w; }
+    }
+    let entries: Entry[] = [];
+    loop k in counts { entries = entries + [new Entry { word: k, n: counts[k] }]; }
+    let ranked: Entry[] = sorted_by_desc(sorted_by(entries, "word"), "n");
+    let hapax: Int = 0;
+    loop e in entries { if e.n == 1 { hapax = hapax + 1; } }
+    fx {
+        println("words ", length(words), " unique ", length(counts), " hapax ", hapax, " longest '", longest, "'");
+        let rank: Int = 0;
+        loop i in 0..length(ranked) {
+            if i == 0 || ranked[i].n != ranked[i - 1].n { rank = i + 1; }
+            if rank > 6 { break; }
+            let e: Entry = ranked[i];
+            println(rank:3, ". ", e.word, repeat(" ", 12 - length(e.word)), e.n:3, " ", repeat("*", e.n));
+        }
+        let firstSeen: Text[] = unique(words);
+        println("first five: ", join(firstSeen[..min(5, length(firstSeen))], " "));
+    }
+}

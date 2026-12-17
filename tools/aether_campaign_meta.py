@@ -385,7 +385,8 @@ def t_wrap(src):
     toks = lex(body)
     out = []
     stack = []
-    at_line_start_annot = False
+    # The body starts a line: an annotation there takes its whole line too.
+    at_line_start_annot = bool(toks) and toks[0][1].startswith("@")
     changed = False
     skip_ws = False
     for i, (k, t) in enumerate(toks):

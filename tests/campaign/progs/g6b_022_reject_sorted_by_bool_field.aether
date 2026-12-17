@@ -1,0 +1,17 @@
+// campaign: area=twoways oracle=reject expect=reject=FIELD-002 doc=full:1420,1433,1434 manual:1093
+// sorted_by sorts records by one Int, Real or Text field, and the compiler
+// checks the literal name names such a field: FIELD-002 otherwise
+// (full:1431). A Bool field is a real field of the wrong kind, so the
+// documented second way (a hand-written loop over the flag) is the only one.
+type Job {
+    name: Text;
+    urgent: Bool;
+    rank: Int;
+}
+
+fn main() -> Void {
+    let js: Job[] = [new Job { name: "a", urgent: false, rank: 2 }, new Job { name: "b", urgent: true, rank: 1 }];
+    let byRank: Job[] = sorted_by(js, "rank");
+    let byFlag: Job[] = sorted_by(js, "urgent");
+    fx { println(byRank[0].name, " ", byFlag[0].name); }
+}

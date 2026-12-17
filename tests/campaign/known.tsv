@@ -53,3 +53,4 @@ g5b_021_long_flat_expression	crash	F45 the compiler overflows the C stack near 3
 g5b_007_map_literal_many_entries	unexpected-diag	F44
 g5b_021_long_flat_expression	rejects-valid	F45
 g5b_021_long_flat_expression	wrong-output	F45
+g6c_015_reject_par_loop_global_write	accepts-invalid	F46 a par loop body writing a global (PAR-001 warning now; a par block's is an error; owner row)

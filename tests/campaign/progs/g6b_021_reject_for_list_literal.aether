@@ -1,0 +1,11 @@
+// campaign: area=twoways oracle=reject expect=reject=TYPE-001 doc=full:219,803,804 spec:938
+// `for` is an exact synonym of the foreach `loop` (spec:936), so the rule that
+// a list literal is not a foreach collection (full:802, TYPE-001 "cannot infer
+// the type of the collection") must hold for `for x in [...]` too; the typed
+// `let` beside it is the documented fix and compiles on its own.
+fn main() -> Void {
+    let items: Int[] = [1, 2];
+    loop x in items { fx { print(x); } }
+    for x in [3, 4] { fx { print(x); } }
+    fx { println(""); }
+}

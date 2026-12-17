@@ -1,0 +1,121 @@
+// campaign: area=programs oracle=twin doc=full:333,334,600,1139,1149,1205
+// note: a tokenizer and a recursive-descent evaluator over Int (+ - * / % unary
+// note: minus, parentheses) held in a record whose methods call each other
+// note: through self; `/` is `div` (truncates toward zero), `%` takes the
+// note: dividend's sign; errors (bad char, unexpected end/token, missing paren,
+// note: division by zero) are reported, the first one wins; near-MAX Int values.
+type Parser {
+    toks: Text[] = [];
+    pos: Int = 0;
+    err: Text = "";
+
+    fn peek() -> Text {
+        if self.pos < length(self.toks) {
+            ret self.toks[self.pos];
+        }
+        ret "";
+    }
+
+    fn fail(msg: Text) -> Int {
+        if self.err == "" {
+            self.err = msg;
+        }
+        ret 0;
+    }
+
+    fn expr() -> Int {
+        let acc: Int = self.term();
+        loop self.err == "" && (self.peek() == "+" || self.peek() == "-") {
+            let op: Text = self.peek();
+            self.pos = self.pos + 1;
+            let rhs: Int = self.term();
+            if op == "+" { acc = acc + rhs; } else { acc = acc - rhs; }
+        }
+        ret acc;
+    }
+
+    fn term() -> Int {
+        let acc: Int = self.factor();
+        loop self.err == "" && (self.peek() == "*" || self.peek() == "/" || self.peek() == "%") {
+            let op: Text = self.peek();
+            self.pos = self.pos + 1;
+            let rhs: Int = self.factor();
+            if self.err != "" { ret 0; }
+            if op == "*" {
+                acc = acc * rhs;
+            } else if rhs == 0 {
+                ret self.fail("division by zero");
+            } else if op == "/" {
+                acc = acc div rhs;
+            } else {
+                acc = acc % rhs;
+            }
+        }
+        ret acc;
+    }
+
+    fn factor() -> Int {
+        let t: Text = self.peek();
+        if t == "" { ret self.fail("unexpected end"); }
+        if t == "-" {
+            self.pos = self.pos + 1;
+            ret -self.factor();
+        }
+        if t == "(" {
+            self.pos = self.pos + 1;
+            let v: Int = self.expr();
+            if self.err != "" { ret 0; }
+            if self.peek() != ")" { ret self.fail("expected ')'"); }
+            self.pos = self.pos + 1;
+            ret v;
+        }
+        let (n, ok) = try_parse_int(t);
+        if !ok { ret self.fail("unexpected token '" + t + "'"); }
+        self.pos = self.pos + 1;
+        ret n;
+    }
+}
+
+fn tokenize(s: Text, p: Parser) -> Void {
+    let i: Int = 0;
+    loop i < length(s) {
+        let c: Text = s[i];
+        if is_space(c) {
+            i = i + 1;
+        } else if is_digit(c) {
+            let j: Int = i;
+            loop j < length(s) && is_digit(s[j]) { j = j + 1; }
+            p.toks = p.toks + [s[i..j]];
+            i = j;
+        } else if contains("+-*/%()", c) {
+            p.toks = p.toks + [c];
+            i = i + 1;
+        } else {
+            p.err = "bad character '" + c + "' at " + int_to_text(i);
+            ret;
+        }
+    }
+}
+
+fn main() -> Void {
+    let n: Int = 0;
+    fx {
+        let line: Text = read_line();
+        loop line != "." {
+            n = n + 1;
+            let p: Parser = new Parser();
+            tokenize(line, p);
+            if length(p.toks) == 0 && p.err == "" {
+                println(n, ": (empty)");
+            } else {
+                let v: Int = 0;
+                if p.err == "" { v = p.expr(); }
+                if p.err == "" && p.pos < length(p.toks) {
+                    p.err = "unexpected token '" + p.toks[p.pos] + "'";
+                }
+                if p.err == "" { println(n, ": ", v); } else { println(n, ": error: ", p.err); }
+            }
+            line = read_line();
+        }
+    }
+}

@@ -1,0 +1,27 @@
+// campaign: area=combo oracle=out doc=full:624,1097 full:1110,1907,460
+// note: contracts on the methods of a type defined in a module: stacked @pre
+// note: naming self and a module const, @post naming result and self, a
+// note: quantifier @post over a field and the result, methods with a @pre;
+// note: every contract holds, at its exact boundary (Cap reached, balance 0)
+use "ledger";
+
+fn main() -> Void {
+    let a: Account = open("ann");
+    let b: Account = Ledger.open("bob");
+    let r1: Int = a.deposit(40);
+    let r2: Int = a.deposit(60);
+    let r3: Int = a.withdraw(100);
+    let r4: Int = b.deposit(Cap);
+    let r5: Int = b.withdraw(1);
+    let lo: Int = a.lowest();
+    let hi: Int = a.highest();
+    let accts: Account[] = [a, b];
+    let allMoved: Bool = all x in accts: x.moves() > 1;
+    let anyFull: Bool = any x in accts: x.balance == Cap;
+    fx {
+        println(r1, " ", r2, " ", r3, " ", r4, " ", r5);
+        println(a.name, " ", a.balance, " ", a.moves(), " ", lo, " ", hi);
+        println(b.name, " ", b.balance, " ", b.moves(), " ", b.lowest(), " ", b.highest());
+        println(allMoved, " ", anyFull, " ", Cap);
+    }
+}

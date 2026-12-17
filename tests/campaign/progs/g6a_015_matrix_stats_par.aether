@@ -1,0 +1,71 @@
+// campaign: area=programs oracle=twin doc=full:1756,1760,923,926,929,1005,1002,1408
+// note: a numeric table from stdin (whitespace-separated Reals, ragged and bad rows
+// note: skipped and counted), per-row sum/mean/min/max/stddev computed in a par
+// note: loop that writes rows[i] records, column means after the join; Reals as
+// note: println prints them (1e+20, 1e-09, 0.30000000000000004, -0.0), with :9:3
+// note: and format_float (a tiny negative mean keeps its sign: -0.000).
+type Row {
+    vals: Real[] = [];
+    total: Real = 0.0;
+    mean: Real = 0.0;
+    lo: Real = 0.0;
+    hi: Real = 0.0;
+    sd: Real = 0.0;
+}
+
+fn rowStats(r: Row) -> Void {
+    let s: Real = 0.0;
+    loop v in r.vals { s = s + v; }
+    r.total = s;
+    r.mean = s / real(length(r.vals));
+    r.lo = min_of(r.vals);
+    r.hi = max_of(r.vals);
+    let acc: Real = 0.0;
+    loop v in r.vals { acc = acc + (v - r.mean) * (v - r.mean); }
+    r.sd = sqrt(acc / real(length(r.vals)));
+}
+
+fn main() -> Void {
+    let rows: Row[] = [];
+    let width: Int = -1;
+    let skipped: Int = 0;
+    fx {
+        loop line in split(read_all_stdin(), "\n") {
+            let vals: Real[] = [];
+            let good: Bool = true;
+            loop tok in split(replace(line, "\t", " "), " ") {
+                if tok != "" {
+                    let (v, ok) = try_parse_real(tok);
+                    if ok { vals = vals + [v]; } else { good = false; }
+                }
+            }
+            if length(vals) == 0 && good { continue; }
+            if width < 0 && good { width = length(vals); }
+            if !good || length(vals) != width {
+                skipped = skipped + 1;
+                println("skip: [", line, "]");
+            } else {
+                rows = rows + [new Row { vals: vals }];
+            }
+        }
+    }
+    par i in 0..length(rows) {
+        rowStats(rows[i]);
+    }
+    fx {
+        println("rows ", length(rows), " cols ", width, " skipped ", skipped);
+        loop i in 0..length(rows) {
+            let r: Row = rows[i];
+            println("row ", i, ": sum=", r.total, " mean=", r.mean:9:3, " lo=", r.lo, " hi=", r.hi, " sd=", format_float(r.sd, 4));
+        }
+        if length(rows) > 0 {
+            print("col means:");
+            loop c in 0..width {
+                let s: Real = 0.0;
+                loop r in rows { s = s + r.vals[c]; }
+                print(" ", format_float(s / real(length(rows)), 3));
+            }
+            println("");
+        }
+    }
+}

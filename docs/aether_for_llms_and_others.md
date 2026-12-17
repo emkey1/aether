@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-16-4*
+*Guide version: 2026-12-17-1*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -242,7 +242,7 @@ Generate the canonical form unless preserving existing code.
 | Method call | `counter.bump()` | `bump(counter)` for an extension method only | class syntax |
 | Concurrency target | `task_spawn("delay", "w", n)` (builtin name) | — | passing a closure / `fn(){...}` |
 | Transform a list | explicit `loop` building `xs + [v]` | — | `map(...)` / `filter(...)` with a lambda |
-| Record init | `new Point { x: 3, y: 4 }` | `Point { x: 3, y: 4 }`, `Point(x: 3, y: 4)` | `fn new()` constructor |
+| Record init | `new Point { x: 3, y: 4 }` | `Point { x: 3, y: 4 }`; `Point(x: 3, y: 4)` only as a typed `let`'s whole value | `fn new()` constructor |
 | TOON nested lookup | bind and validate intermediates | nested calls when shape guaranteed | a guessed flattened key |
 | Imports | verified `use "module";` | self-contained code | guessed modules |
 | Method context | pass loop/local context as params | helper computes its own label | implicit capture of outer `i` / `name` |
@@ -703,7 +703,9 @@ record starts empty, not as a new record: reading or writing through it
 (`o.inner.v`) stops with `[AETH-RUNTIME-NIL-RECORD]`, so set it first
 (`o.inner = new Inner();`) or in the literal (`new Outer { inner: new Inner() }`).
 The bare `T { ... }` and `Type(x: 3, y: 4)` forms are also accepted but
-non-canonical; prefer `new T { ... }`. Generated code should not use pointers
+non-canonical; prefer `new T { ... }`. `Type(x: 3, y: 4)` is read only as a
+typed `let`'s whole value (`let p: Point = Point(x: 3, y: 4);`); in a list, an
+argument or after `new` it is `SYN-001`. Generated code should not use pointers
 or `nil`; they are backend details. Want a constructor with logic?
 Write a top-level factory `fn` with a non-reserved name
 (`fn makePoint(x: Int, y: Int) -> Point { ... }`).
@@ -1331,8 +1333,9 @@ let rest: Int[] = ys[1..]; // open end: elements 1 to the end; ys[..2] is ys[0..
 - `length(xs)` canonical; `len(xs)` and `xs.len` accepted
 - `[v; n]` is n copies of v: `let counts: Int[] = [0; 26];`, a table
   `let grid: Int[][] = [[0; cols]; rows];` (each row its own copy); v and n are
-  evaluated once, and n <= 0 gives `[]`. A record value is `TYPE-001` (one
-  record would fill every slot): build records in a loop
+  evaluated once, and n <= 0 gives `[]`. n is at most 2,000,000
+  (`AETH-RUNTIME-TOO-LARGE` past it; a longer list grows by `+`). A record value
+  is `TYPE-001` (one record would fill every slot): build records in a loop
 - there is no resize call: grow with `xs = xs + [v];`, shrink with a slice
   (`xs = xs[..n];`, `stack = stack[..length(stack) - 1];` pops)
 - `xs == ys` / `xs != ys` compare structurally: equal when both have the same
@@ -2453,9 +2456,9 @@ inside `fx`.
 | Builtin | Signature |
 |---|---|
 | `read_file(path)` | `(Text) -> Text` — the whole file; a file that cannot be read is a run-time error |
-| `read_lines(path)` | `(Text) -> Text[]` — its lines without `"\n"` / `"\r\n"`; a final line break does not add an empty line |
+| `read_lines(path)` | `(Text) -> Text[]` — its lines without `"\n"` / `"\r\n"`; a final line break does not add an empty line; at most 2,000,000 lines (past that, `split(read_file(path), "\n")`) |
 | `try_read_file(path)` | `(Text) -> (Text, Bool)` — checked: `(text, ok)`, with `ok` false and `text` `""` when the file cannot be read, never a run-time error |
-| `try_read_lines(path)` | `(Text) -> (Text[], Bool)` — checked `read_lines`: `([], false)` when the file cannot be read |
+| `try_read_lines(path)` | `(Text) -> (Text[], Bool)` — checked `read_lines`: `([], false)` when the file cannot be read or has more than 2,000,000 lines |
 | `try_toon_parse_file(path)` | `(Text) -> (ToonDoc, Bool)` — checked `toon_parse_file`: `ok` is false for a missing file or bad JSON, and the document is then JSON `null` (every accessor degrades; close it as usual) |
 | `write_file(path, text)` | `(Text, Text) -> Void` — create or truncate, then write `text` as is |
 | `append_file(path, text)` | `(Text, Text) -> Void` — add `text` at the end, creating the file |

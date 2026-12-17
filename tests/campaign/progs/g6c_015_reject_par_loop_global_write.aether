@@ -1,0 +1,37 @@
+// campaign: area=combo oracle=reject expect=reject=PAR-001 doc=full:109,1763 full:1761
+// note: a par loop's workers each get their own rows[i], but the method they
+// note: call also adds into a top-level `let`, which every worker writes at
+// note: once: shared state, as a whole array or record passed to the workers
+// note: is (PAR-001); the same body in a `par { }` block is refused with
+// note: "the global 'total' is written by par branch 1"
+let total: Int = 0;
+
+type Row {
+    xs: Int[] = [];
+    sum: Int;
+
+    fn tally() -> Void {
+        loop x in self.xs {
+            self.sum = self.sum + x;
+            total = total + x;
+        }
+    }
+}
+
+fn work(r: Row) -> Void {
+    r.tally();
+}
+
+fn main() -> Void {
+    let rows: Row[] = [];
+    loop i in 0..8 {
+        let r: Row = new Row { xs: [1; 100000] };
+        rows = rows + [r];
+    }
+    par i in 0..length(rows) {
+        work(rows[i]);
+    }
+    let check: Int = 0;
+    loop r in rows { check = check + r.sum; }
+    fx { println(check, " ", total); }
+}

@@ -1,0 +1,90 @@
+// campaign: area=programs oracle=twin doc=full:333,334,958,1149,1205,446
+// note: calendar arithmetic by hand: days-from-civil and back (era/doy formulas
+// note: with div), leap years (1900, 2000, 2024), add days (negative too), add
+// note: months clamped to the month's last day, differences, weekdays from day
+// note: counts before 1970 via ((d + 3) % 7 + 7) % 7, years 1 to 9999 with out of
+// note: range results, invalid dates and malformed lines; zero-padded output.
+fn isLeap(y: Int) -> Bool {
+    ret y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+}
+
+fn monthDays(y: Int, m: Int) -> Int {
+    let table: Int[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if m == 2 && isLeap(y) { ret 29; }
+    ret table[m - 1];
+}
+
+fn daysFromCivil(y0: Int, m: Int, d: Int) -> Int {
+    let y: Int = if m <= 2 { y0 - 1 } else { y0 };
+    let era: Int = (if y >= 0 { y } else { y - 399 }) div 400;
+    let yoe: Int = y - era * 400;
+    let doy: Int = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) div 5 + d - 1;
+    let doe: Int = yoe * 365 + yoe div 4 - yoe div 100 + doy;
+    ret era * 146097 + doe - 719468;
+}
+
+fn civilFromDays(z0: Int) -> (Int, Int, Int) {
+    let z: Int = z0 + 719468;
+    let era: Int = (if z >= 0 { z } else { z - 146096 }) div 146097;
+    let doe: Int = z - era * 146097;
+    let yoe: Int = (doe - doe div 1460 + doe div 36524 - doe div 146096) div 365;
+    let doy: Int = doe - (365 * yoe + yoe div 4 - yoe div 100);
+    let mp: Int = (5 * doy + 2) div 153;
+    let d: Int = doy - (153 * mp + 2) div 5 + 1;
+    let m: Int = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y: Int = yoe + era * 400 + (if m <= 2 { 1 } else { 0 });
+    ret (y, m, d);
+}
+
+fn pad(n: Int, w: Int) -> Text {
+    let t: Text = int_to_text(n);
+    ret repeat("0", w - length(t)) + t;
+}
+
+fn fmt(z: Int) -> Text {
+    let (y, m, d) = civilFromDays(z);
+    if y < 1 || y > 9999 { ret "out of range"; }
+    let names: Text[] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    ret pad(y, 4) + "-" + pad(m, 2) + "-" + pad(d, 2) + " " + names[((z + 3) % 7 + 7) % 7];
+}
+
+fn parseDate(t: Text) -> Int {
+    let p: Text[] = split(t, "-");
+    if length(p) != 3 || !is_digit(p[0]) || !is_digit(p[1]) || !is_digit(p[2]) { ret -999999999; }
+    let y: Int = parse_int(p[0]);
+    let m: Int = parse_int(p[1]);
+    let d: Int = parse_int(p[2]);
+    if y < 1 || y > 9999 || m < 1 || m > 12 || d < 1 || d > monthDays(y, m) { ret -999999999; }
+    ret daysFromCivil(y, m, d);
+}
+
+fn main() -> Void {
+    fx {
+        loop line in split(read_all_stdin(), "\n") {
+            if line == "" { continue; }
+            let w: Text[] = split(line, " ");
+            let z: Int = parseDate(w[0]);
+            let res: Text = "";
+            let (n, ok) = try_parse_int(if length(w) == 3 { w[2] } else { "x" });
+            if z == -999999999 {
+                res = "invalid date";
+            } else if length(w) == 2 && w[1] == "dow" {
+                res = fmt(z);
+            } else if length(w) == 3 && w[1] == "add" && ok {
+                res = fmt(z + n);
+            } else if length(w) == 3 && w[1] == "addm" && ok {
+                let (y, m, d) = civilFromDays(z);
+                let total: Int = y * 12 + (m - 1) + n;
+                let ny: Int = total div 12;
+                let nm: Int = total % 12 + 1;
+                if total < 12 || ny > 9999 { res = "out of range"; }
+                else { res = fmt(daysFromCivil(ny, nm, min(d, monthDays(ny, nm)))); }
+            } else if length(w) == 3 && w[1] == "diff" && parseDate(w[2]) != -999999999 {
+                res = int_to_text(parseDate(w[2]) - z) + " days";
+            } else {
+                res = "bad line";
+            }
+            println(line, " => ", res);
+        }
+    }
+}

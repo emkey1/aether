@@ -1,0 +1,3 @@
+[TYPE-001]
+`for x in [...]`
+!`loop x in [...]`

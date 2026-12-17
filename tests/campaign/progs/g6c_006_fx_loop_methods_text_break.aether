@@ -1,0 +1,83 @@
+// campaign: area=combo oracle=twin doc=full:897,827 full:1142,1174,602
+// note: Text built inside methods (through self fields and sibling methods)
+// note: called from fx blocks inside loops with break and continue: a foreach
+// note: over split pieces (empty pieces skipped), a stepped countdown with
+// note: continue, a condition loop and an infinite loop left by break, nested
+// note: loops where break leaves only the inner one; one-line bodies
+type Line {
+    parts: Text[] = [];
+    sep: Text = ",";
+    rendered: Int;
+
+    fn add(p: Text) -> Void { self.parts = self.parts + [p]; }
+
+    fn render() -> Text {
+        self.rendered = self.rendered + 1;
+        let out: Text = "";
+        loop i in 0..length(self.parts) {
+            if i > 0 { out = out + self.sep; }
+            out = out + self.parts[i];
+        }
+        ret out;
+    }
+
+    fn width() -> Int { ret length(self.render()); }
+
+    fn boxed(pad: Int) -> Text {
+        let body: Text = self.render();
+        let edge: Text = "+" + repeat("-", length(body) + 2 * pad) + "+";
+        ret edge + "\n|" + repeat(" ", pad) + body + repeat(" ", pad) + "|\n" + edge;
+    }
+}
+
+fn cap(w: Text) -> Text {
+    if length(w) == 0 { ret w; }
+    ret upper(w[..1]) + w[1..];
+}
+
+fn main() -> Void {
+    let words: Text[] = split("alpha,,beta,,gamma,STOP,delta", ",");
+    let ln: Line = new Line { sep: " | " };
+    fx {
+        println("[", ln.render(), "] ", ln.width());
+        loop w in words {
+            if w == "" { println("skip"); continue; }
+            if w == "STOP" { println("stop"); break; }
+            ln.add(cap(w));
+            println(ln.render(), " ", ln.width());
+        }
+        println(ln.boxed(1));
+        println(ln.boxed(0));
+    }
+    let digits: Line = new Line { sep: "" };
+    fx {
+        loop i in 20..-1 step -3 {
+            if i % 2 == 0 { continue; }
+            digits.add(int_to_text(i));
+            print(digits.render(), ";");
+        }
+        println("");
+    }
+    let grid: Line = new Line { sep: "/" };
+    let row: Int = 0;
+    fx {
+        loop row < 4 {
+            row = row + 1;
+            loop c in 0..10 {
+                if c >= row { break; }
+                grid.add(int_to_text(row * 10 + c));
+            }
+            if row == 2 { continue; }
+            println(row, ": ", grid.render());
+        }
+        let k: Int = 0;
+        loop {
+            k = k + 1;
+            if k > 3 { break; }
+            let tmp: Line = new Line { sep: "-" };
+            loop j in 0..k { tmp.add(repeat("ab", j)); }
+            println("k", k, "=", tmp.render(), " w=", tmp.width(), " r=", tmp.rendered);
+        }
+        println(ln.rendered, " ", digits.rendered, " ", grid.rendered);
+    }
+}

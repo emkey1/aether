@@ -1,0 +1,70 @@
+// campaign: area=combo oracle=twin doc=full:672,1533 full:1343,1523,1340
+// note: a record holding a Map[Text, Item[]] and a Map[Text, Int[]]: a record
+// note: binding aliases (pointer-backed), a map copied out of a field is a
+// note: value (its arrays are copies), but an array of records copies the
+// note: references, so a write through m[k][i].field reaches the original;
+// note: writes through a record parameter are the caller's; == on maps and
+// note: on records holding maps compares by value, ignoring key order
+type Item {
+    name: Text;
+    qty: Int;
+}
+
+type Store {
+    title: Text;
+    bins: Map[Text, Item[]];
+    counts: Map[Text, Int[]];
+}
+
+fn restock(s: Store, k: Text, n: Int) -> Void {
+    if !has(s.counts, k) { s.counts[k] = []; }
+    s.counts[k] = s.counts[k] + [n];
+    ret;
+}
+
+fn qtyOf(s: Store, k: Text) -> Int {
+    let t: Int = 0;
+    if !(k in s.bins) { ret -1; }
+    loop it in s.bins[k] { t = t + it.qty; }
+    ret t;
+}
+
+fn main() -> Void {
+    let s1: Store = new Store { title: "main" };
+    s1.bins["x"] = [new Item { name: "bolt", qty: 3 }, new Item { name: "nut", qty: 5 }];
+    s1.bins["y"] = [];
+    s1.counts["x"] = [1, 2, 3];
+    let s2: Store = s1;
+    s2.title = "alias";
+    let m: Map[Text, Int[]] = s1.counts;
+    m["x"][0] = 99;
+    m["z"] = [7];
+    let bins: Map[Text, Item[]] = s1.bins;
+    bins["x"][1].qty = 50;
+    bins["x"] = bins["x"] + [new Item { name: "gear", qty: 1 }];
+    restock(s2, "x", 4);
+    restock(s1, "w", 0);
+    fx {
+        println(s1.title, " ", same(s1, s2), " ", s1 == s2);
+        println(length(s1.counts["x"]), " ", s1.counts["x"][0], " ", s1.counts["x"][3], " ", has(s1.counts, "z"), " ", length(s1.counts));
+        println(m["x"][0], " ", length(m["x"]), " ", length(m));
+        println(qtyOf(s1, "x"), " ", qtyOf(s1, "y"), " ", qtyOf(s1, "q"), " ", length(s1.bins["x"]), " ", length(bins["x"]));
+    }
+    let s3: Store = new Store { title: "alias" };
+    s3.counts["w"] = [0];
+    s3.counts["x"] = [1, 2, 3, 4];
+    s3.bins["y"] = [];
+    s3.bins["x"] = [new Item { name: "bolt", qty: 3 }, new Item { name: "nut", qty: 50 }];
+    let c1: Map[Text, Int[]] = s1.counts;
+    let c3: Map[Text, Int[]] = s3.counts;
+    fx {
+        println(c1 == c3, " ", s1.bins == s3.bins, " ", s1 == s3, " ", same(s1, s3));
+    }
+    s3.bins["x"][0].qty = 4;
+    let eqAfter: Bool = s1 == s3;
+    s3.bins["x"][0].qty = 3;
+    let eqBack: Bool = s1 == s3;
+    remove(s3.counts, "w");
+    let eqRemoved: Bool = s1 == s3;
+    fx { println(eqAfter, " ", eqBack, " ", eqRemoved, " ", length(s3.counts)); }
+}

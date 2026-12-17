@@ -1,0 +1,52 @@
+// campaign: area=programs oracle=twin doc=full:1332,1334,1335,spec:2006,manual:1513
+// note: Project Euler 10 as models write it: a sieve of Eratosthenes up to each
+// note: limit read from stdin (30, 1000, 100000, 2000000), its table of limit + 1
+// note: slots so the limit itself is tested; prime count, sum, the largest prime
+// note: and the twin-prime pairs. `[v; n]` makes at most 2,000,000 (full:1334,
+// note: documented after this program found it), so a larger table is two fills
+// note: joined by `+`.
+fn trues(n: Int) -> Bool[] {
+    if n <= 2000000 { ret [true; n]; }
+    let half: Int = n div 2;
+    ret [true; half] + [true; n - half];
+}
+
+fn sieve(limit: Int) -> Bool[] {
+    let isPrime: Bool[] = trues(limit + 1);
+    isPrime[0] = false;
+    if limit >= 1 { isPrime[1] = false; }
+    let i: Int = 2;
+    loop i * i <= limit {
+        if isPrime[i] {
+            loop j in i * i..limit + 1 step i { isPrime[j] = false; }
+        }
+        i = i + 1;
+    }
+    ret isPrime;
+}
+
+fn main() -> Void {
+    let limits: Int[] = [];
+    fx {
+        loop line in split(read_all_stdin(), "\n") {
+            let (n, ok) = try_parse_int(line);
+            if ok && n >= 1 { limits = limits + [n]; }
+        }
+    }
+    loop limit in limits {
+        let isPrime: Bool[] = sieve(limit);
+        let count: Int = 0;
+        let total: Int = 0;
+        let largest: Int = -1;
+        let twins: Int = 0;
+        loop k in 2..limit + 1 {
+            if isPrime[k] {
+                count = count + 1;
+                total = total + k;
+                largest = k;
+                if k >= 5 && isPrime[k - 2] { twins = twins + 1; }
+            }
+        }
+        fx { println("limit ", limit, ": ", count, " primes, sum ", total, ", largest ", largest, ", twin pairs ", twins); }
+    }
+}

@@ -1,0 +1,23 @@
+open alice 100
+open bob 0
+open carol 250
+deposit bob 50
+withdraw alice 30
+transfer alice bob 80
+transfer alice bob 70
+withdraw carol 5
+withdraw dave 5
+deposit bob -5
+deposit bob abc
+open alice 5
+transfer bob bob 10
+transfer carol erin 1
+interest 250
+interest -1
+withdraw alice 0
+bogus
+deposit carol 7 extra
+transfer carol alice 120
+   withdraw   bob 1
+open dave 0
+withdraw bob 9223372036854775807

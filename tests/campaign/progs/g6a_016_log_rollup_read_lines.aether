@@ -1,0 +1,47 @@
+// campaign: area=programs oracle=twin doc=full:2456,2458,manual:2213,manual:2214
+// note: a log rollup: writes a small log and a large one of exactly 2,000,000
+// note: lines (built with repeat and written in one write_file), then for each
+// note: reads it with try_read_lines and with read_lines, counting levels by the
+// note: first character; split(read_file(p)) gives the same count. read_lines
+// note: takes at most 2,000,000 lines, and try_read_lines gives ([], false) past
+// note: that (full:2456-2458, documented after this program found the limit),
+// note: so a 2,000,001-line file gives ([], false).
+fn rollup(path: Text) -> Void {
+    fx {
+        let (tried, ok) = try_read_lines(path);
+        println(path, ": try_read_lines ", length(tried), " ok ", ok);
+        let lines: Text[] = read_lines(path);
+        let levels: Map[Text, Int] = {};
+        loop line in lines {
+            let lv: Text = if line == "" { "?" } else { line[0] };
+            levels[lv] = get(levels, lv, 0) + 1;
+        }
+        print(path, ": read_lines ", length(lines), " levels");
+        loop k in sorted(keys(levels)) { print(" ", k, "=", levels[k]); }
+        println("");
+        let pieces: Text[] = split(read_file(path), "\n");
+        println(path, ": split ", length(pieces) - 1);
+    }
+}
+
+fn main() -> Void {
+    let small: Text = "I start\nW disk 91%\nI tick\nE db down\n\nI stop\n";
+    let big: Text = repeat("I ok\n", 1999994) + "W slow\nE fail\nW slow\nI done\nE fail\nD trace\n";
+    fx {
+        write_file("small.log", small);
+        write_file("big.log", big);
+    }
+    rollup("small.log");
+    rollup("big.log");
+    fx {
+        write_file("over.log", repeat("x\n", 2000001));
+        let (over, okOver) = try_read_lines("over.log");
+        println("over.log: try_read_lines ", length(over), " ok ", okOver);
+        let c: Bool = delete_file("over.log");
+    }
+    fx {
+        let a: Bool = delete_file("small.log");
+        let b: Bool = delete_file("big.log");
+        println("cleaned ", a, " ", b);
+    }
+}

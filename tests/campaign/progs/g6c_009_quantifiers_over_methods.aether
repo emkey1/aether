@@ -1,0 +1,58 @@
+// campaign: area=combo oracle=twin doc=full:843,871 full:1106,624
+// note: all/any over methods' results: over an array of records, over an
+// note: index range calling rs[i].method(), over a stepped range, over the
+// note: characters of a method's Text result, nested quantifiers, empty
+// note: collections (all true, any false), a quantifier in a method's @pre and
+// note: @post naming self, a quantifier parenthesized inside && / ||, and the
+// note: short-circuit: `any` stops at the first true (a counter shows it)
+type Task {
+    name: Text;
+    est: Int;
+    done: Bool;
+    probes: Int;
+
+    fn ok() -> Bool {
+        self.probes = self.probes + 1;
+        ret self.done || self.est <= 3;
+    }
+
+    fn cost(rate: Int) -> Int { ret self.est * rate; }
+
+    fn tag() -> Text { ret lower(self.name) + int_to_text(self.est); }
+
+    @pre all d in deps: d.est >= 0
+    @post result == (any d in deps: !d.done)
+    fn blockedBy(deps: Task[]) -> Bool {
+        loop d in deps { if !d.done { ret true; } }
+        ret false;
+    }
+}
+
+fn mk(name: Text, est: Int, done: Bool) -> Task {
+    ret new Task { name: name, est: est, done: done };
+}
+
+fn main() -> Void {
+    let ts: Task[] = [mk("Plan", 2, false), mk("Build", 8, true), mk("Test", 5, false), mk("Ship", 1, false)];
+    let none: Task[] = [];
+    let allOk: Bool = all t in ts: t.ok();
+    let probes1: Int = ts[0].probes + ts[1].probes + ts[2].probes + ts[3].probes;
+    let anyNotOk: Bool = any t in ts: !t.ok();
+    let probes2: Int = ts[0].probes + ts[1].probes + ts[2].probes + ts[3].probes;
+    let dear: Bool = any i in 0..length(ts): ts[i].cost(3) > 20;
+    let cheapEven: Bool = all i in 0..length(ts) step 2: ts[i].cost(1) < 6;
+    let tagsHaveDigit: Bool = all t in ts: any c in t.tag(): is_digit(c);
+    let tagLower: Bool = all c in ts[1].tag(): !is_upper(c);
+    let emptyAll: Bool = all t in none: t.ok();
+    let emptyAny: Bool = any t in none: t.ok();
+    let mixed: Bool = (all t in ts: t.est > 0) && !(any t in ts: t.cost(2) == 16) || length(ts) == 4;
+    let rng: Bool = any k in 10..0 step -1: k * k == 49;
+    fx {
+        println(allOk, " ", probes1, " ", anyNotOk, " ", probes2);
+        println(dear, " ", cheapEven, " ", tagsHaveDigit, " ", tagLower);
+        println(emptyAll, " ", emptyAny, " ", mixed, " ", rng);
+        println(ts[0].blockedBy(none), " ", ts[0].blockedBy(ts), " ", ts[0].blockedBy([ts[1]]));
+        if any t in ts: t.name == "Test" && t.est == 5 { println("found Test"); }
+        if not (all t in ts: t.done) { println("not all done"); }
+    }
+}

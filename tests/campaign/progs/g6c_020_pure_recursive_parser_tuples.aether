@@ -1,0 +1,84 @@
+// campaign: area=combo oracle=twin doc=full:55,462 full:487,1396,1092
+// note: a @pure recursive-descent evaluator whose functions return (value,
+// note: next position) tuples and recurse indirectly (expr -> term -> factor
+// note: -> expr), destructuring inside loops, `ret other(...)` forwarding,
+// note: short-circuit && guarding s[p] at the end of the Text, div truncating
+// note: toward zero and % taking the dividend's sign, unary minus nested,
+// note: an empty input, the largest Int literal, deep parentheses
+@pure
+fn skip(s: Text, pos: Int) -> Int {
+    let p: Int = pos;
+    loop p < length(s) && s[p] == " " { p = p + 1; }
+    ret p;
+}
+
+@pure
+fn parseNum(s: Text, pos: Int) -> (Int, Int) {
+    let p: Int = skip(s, pos);
+    let v: Int = 0;
+    loop p < length(s) && is_digit(s[p]) {
+        v = v * 10 + (ord(s[p]) - ord("0"));
+        p = p + 1;
+    }
+    ret (v, p);
+}
+
+@pure
+fn parseFactor(s: Text, pos: Int) -> (Int, Int) {
+    let p: Int = skip(s, pos);
+    if p < length(s) && s[p] == "(" {
+        let (v, q) = parseExpr(s, p + 1);
+        let r: Int = skip(s, q);
+        ret (v, r + 1);
+    }
+    if p < length(s) && s[p] == "-" {
+        let (v, q) = parseFactor(s, p + 1);
+        ret (0 - v, q);
+    }
+    ret parseNum(s, p);
+}
+
+@pure
+fn parseTerm(s: Text, pos: Int) -> (Int, Int) {
+    let (acc, p) = parseFactor(s, pos);
+    p = skip(s, p);
+    loop p < length(s) && (s[p] == "*" || s[p] == "/" || s[p] == "%") {
+        let op: Text = s[p];
+        let (rhs, q) = parseFactor(s, p + 1);
+        if op == "*" { acc = acc * rhs; }
+        if op == "/" { acc = acc div rhs; }
+        if op == "%" { acc = acc % rhs; }
+        p = skip(s, q);
+    }
+    ret (acc, p);
+}
+
+@pure
+fn parseExpr(s: Text, pos: Int) -> (Int, Int) {
+    let (acc, p) = parseTerm(s, pos);
+    p = skip(s, p);
+    loop p < length(s) && (s[p] == "+" || s[p] == "-") {
+        let neg: Bool = s[p] == "-";
+        let (rhs, q) = parseTerm(s, p + 1);
+        if neg { acc = acc - rhs; } else { acc = acc + rhs; }
+        p = skip(s, q);
+    }
+    ret (acc, p);
+}
+
+@pure
+fn evaluate(s: Text) -> (Int, Int) {
+    ret parseExpr(s, 0);
+}
+
+fn main() -> Void {
+    let cases: Text[] = ["1 + 2 * 3", "(1+2)*3", "  -(-4) - -3", "100 / 7 % 4", "-7 / 2", "-7 % 3",
+                         "2*(3+(4-1))*-1", "", "42", "9223372036854775807 - 1", "((((5))))",
+                         "7 - 2 - 1", "8 / 2 / 2", "1 +", "3 3"];
+    fx {
+        loop c in cases {
+            let (v, end) = evaluate(c);
+            println("[", c, "] = ", v, " @", end, "/", length(c));
+        }
+    }
+}

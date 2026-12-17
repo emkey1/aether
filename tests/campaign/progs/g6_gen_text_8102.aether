@@ -1,0 +1,62 @@
+// campaign: area=gen-text oracle=out meta=all
+// campaign: seed=8102 generator=tools/aether_campaign_gen.py
+fn main() -> Void {
+    let s0: Text = "straße";
+    let s1: Text = "one two  three";
+    let s2: Text = "x";
+    let s3: Text = "  padded  ";
+    let t0: Bool = ends_with(s1, " two  three");
+    fx { println("t0=", t0); }
+    let t1: Text = s3[9..2];
+    fx { println("t1=[", t1, "] ", length(t1)); }
+    let t2: Text = reversed(s1);
+    fx { println("t2=[", t2, "] ", length(t2)); }
+    let t3: Text = replace(s3, "l", "<>");
+    fx { println("t3=[", t3, "] ", length(t3)); }
+    let t4: Text = s0[6..];
+    fx { println("t4=[", t4, "] ", length(t4)); }
+    let t5: Bool = s2 < s2;
+    fx { println("t5=", t5); }
+    let t6: Text = lower(s3);
+    fx { println("t6=[", t6, "] ", length(t6)); }
+    let t7: Bool = starts_with(s2, "");
+    fx { println("t7=", t7); }
+    let t8: Bool = starts_with(s2, "");
+    fx { println("t8=", t8); }
+    let t9: Bool = starts_with(s3, "  p");
+    fx { println("t9=", t9); }
+    let t10: Bool = s2 == s1;
+    fx { println("t10=", t10); }
+    let t11: Bool = starts_with(s3, "  padded ");
+    fx { println("t11=", t11); }
+    let t12: Text = lower(s3);
+    fx { println("t12=[", t12, "] ", length(t12)); }
+    let t13: Text = t6[8..10];
+    fx { println("t13=[", t13, "] ", length(t13)); }
+    let t14: Text = s2 + s3;
+    fx { println("t14=[", t14, "] ", length(t14)); }
+    let t15: Int = index_of(s3, "o W");
+    fx { println("t15=", t15); }
+    let t16: Text = repeat(s3, 0);
+    fx { println("t16=[", t16, "] ", length(t16)); }
+    let t17: Text = reversed(t6);
+    fx { println("t17=[", t17, "] ", length(t17)); }
+    let t18: Text = repeat(s1, -1);
+    fx { println("t18=[", t18, "] ", length(t18)); }
+    let w19: Text = s1;
+    w19[12..14] = "";
+    let t19: Text = w19;
+    fx { println("t19=[", t19, "] ", length(t19)); }
+    let t20: Text = lower(s1);
+    fx { println("t20=[", t20, "] ", length(t20)); }
+    let t21: Int = count(s3, "--");
+    fx { println("t21=", t21); }
+    let t22: Text = upper(s2);
+    fx { println("t22=[", t22, "] ", length(t22)); }
+    let t23: Text = t20[..2];
+    fx { println("t23=[", t23, "] ", length(t23)); }
+    let t24: Text = t20[10];
+    fx { println("t24=[", t24, "] ", length(t24)); }
+    let t25: Bool = starts_with(t19, "one two  th");
+    fx { println("t25=", t25); }
+}

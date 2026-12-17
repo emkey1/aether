@@ -1,0 +1,82 @@
+// campaign: area=twoways oracle=out,self doc=full:1581,1594,1602 manual:2506,2536,2541
+// JSON written two ways: toon_encode(v) against text built by hand from
+// json_escape, int_to_text, join and literal punctuation, for Texts with every
+// escape class (quote, backslash, line breaks, tab, other control characters,
+// non-ASCII), the Int extremes, Bools, empty and nested lists, maps in
+// insertion order, and records (fields by name, in declaration order).
+// Any disagreement prints FAIL; both texts must also parse back to the value.
+type Tag {
+    k: Text;
+    n: Int;
+}
+
+type Doc {
+    title: Text;
+    ids: Int[];
+    tags: Tag[];
+    flag: Bool;
+    counts: Map[Text, Int];
+}
+
+fn str(t: Text) -> Text {
+    ret "\"" + json_escape(t) + "\"";
+}
+
+fn ints(xs: Int[]) -> Text {
+    let parts: Text[] = [];
+    loop x in xs { parts = parts + [int_to_text(x)]; }
+    ret "[" + join(parts, ",") + "]";
+}
+
+fn tagJson(t: Tag) -> Text {
+    ret "{\"k\":" + str(t.k) + ",\"n\":" + int_to_text(t.n) + "}";
+}
+
+fn check(label: Text, a: Text, b: Text) -> Void {
+    fx {
+        if a != b { println("FAIL ", label, ": ", a, " vs ", b); }
+        else { println(label, " ok"); }
+    }
+}
+
+fn main() -> Void {
+    let texts: Text[] = ["", "plain", "say \"hi\"", "back\\slash", "two\nlines", "cr\rtab\t", "\x01\x08\x0c\x1f", "café 日本", "/ and \x7f"];
+    loop t in texts {
+        check("text", toon_encode(t), str(t));
+        let doc: ToonDoc = toon_parse("[" + toon_encode(t) + "," + str(t) + "]");
+        let root: ToonNode = toon_root(doc);
+        if toon_text_value(toon_at(root, 0)) != t || toon_text_value(toon_at(root, 1)) != t {
+            fx { println("FAIL text round trip ", length(t)); }
+        }
+        toon_close(doc);
+    }
+    let ns: Int[] = [0, -1, 42, 9223372036854775807, -9223372036854775807 - 1];
+    loop n in ns { check("int", toon_encode(n), int_to_text(n)); }
+    check("bools", toon_encode(true) + toon_encode(false), "truefalse");
+    let none: Int[] = [];
+    check("list", toon_encode(ns), ints(ns));
+    check("empty list", toon_encode(none), ints(none));
+    let words: Text[] = ["a", "", "\"q\""];
+    let wparts: Text[] = [];
+    loop w in words { wparts = wparts + [str(w)]; }
+    check("text list", toon_encode(words), "[" + join(wparts, ",") + "]");
+    let grid: Int[][] = [[1, 2], [], [3]];
+    check("nested list", toon_encode(grid), "[" + ints(grid[0]) + "," + ints(grid[1]) + "," + ints(grid[2]) + "]");
+    let m: Map[Text, Int] = {"z": 1, "a": -2};
+    m["mé"] = 3;
+    m["z"] = 4;
+    let mparts: Text[] = [];
+    loop k in m { mparts = mparts + [str(k) + ":" + int_to_text(m[k])]; }
+    check("map", toon_encode(m), "{" + join(mparts, ",") + "}");
+    let em: Map[Text, Int] = {};
+    check("empty map", toon_encode(em), "{}");
+    let d: Doc = new Doc { title: "T\"1\"", ids: [3, -4], tags: [new Tag { k: "x", n: 1 }, new Tag { k: "y\n", n: -2 }], flag: false };
+    d.counts["c"] = 9;
+    let byHand: Text = "{\"title\":" + str(d.title) + ",\"ids\":" + ints(d.ids) + ",\"tags\":[" + tagJson(d.tags[0]) + "," + tagJson(d.tags[1]) + "],\"flag\":false,\"counts\":{\"c\":9}}";
+    check("record", toon_encode(d), byHand);
+    fx { println(toon_encode(d)); }
+    let back: ToonDoc = toon_parse(toon_encode(d));
+    let r: ToonNode = toon_root(back);
+    fx { println(toon_get_text(r, "title") == d.title, " ", toon_len(toon_key(r, "tags")), " ", toon_get_int(r, "counts.c"), " ", join(toon_keys(r), ",")); }
+    toon_close(back);
+}

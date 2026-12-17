@@ -1,0 +1,69 @@
+// campaign: area=combo oracle=twin doc=full:1403,1408 full:1411,925,1318
+// note: one "generic" helper written three times, for Int[], Real[] and
+// note: Text[] (rotate by k with a wrapped index, k negative and past the
+// note: length, an empty array), beside the standard helpers on all three
+// note: element types: sum (Real sums in order: 0.1+0.2+0.3), min_of/max_of
+// note: (Text by code point: "Zeta" < "alpha" < "Ålborg"), sorted/sorted_desc
+// note: (stable), unique, reversed, index_of/count/contains, binary_search
+// note: and lower_bound on the sorted copy, -0.0 beside 0.0
+fn rotInt(xs: Int[], k: Int) -> Int[] {
+    let n: Int = length(xs);
+    if n == 0 { ret xs; }
+    let s: Int = (k % n + n) % n;
+    ret xs[s..] + xs[..s];
+}
+
+fn rotReal(xs: Real[], k: Int) -> Real[] {
+    let n: Int = length(xs);
+    if n == 0 { ret xs; }
+    let s: Int = (k % n + n) % n;
+    ret xs[s..] + xs[..s];
+}
+
+fn rotText(xs: Text[], k: Int) -> Text[] {
+    let n: Int = length(xs);
+    if n == 0 { ret xs; }
+    let s: Int = (k % n + n) % n;
+    ret xs[s..] + xs[..s];
+}
+
+fn showInt(xs: Int[]) -> Text {
+    let parts: Text[] = [];
+    loop x in xs { parts = parts + [int_to_text(x)]; }
+    ret "[" + join(parts, ",") + "]";
+}
+
+fn showReal(xs: Real[]) -> Text {
+    let parts: Text[] = [];
+    loop x in xs { parts = parts + [real_to_text(x)]; }
+    ret "[" + join(parts, ",") + "]";
+}
+
+fn showText(xs: Text[]) -> Text {
+    ret "[" + join(xs, ",") + "]";
+}
+
+fn main() -> Void {
+    let is: Int[] = [5, -3, 9, -3, 0, 12];
+    let rs: Real[] = [0.1, 0.2, 0.3, -0.0, 2.5, 0.0];
+    let ts: Text[] = ["pear", "Zeta", "alpha", "Ålborg", "pear", ""];
+    let ie: Int[] = [];
+    let re: Real[] = [];
+    let te: Text[] = [];
+    let iso: Int[] = sorted(is);
+    let rso: Real[] = sorted(rs);
+    let tso: Text[] = sorted(ts);
+    fx {
+        println(showInt(rotInt(is, 2)), " ", showInt(rotInt(is, -1)), " ", showInt(rotInt(is, 13)), " ", showInt(rotInt(ie, 3)));
+        println(showReal(rotReal(rs, 2)), " ", showReal(rotReal(rs, -7)), " ", showReal(rotReal(re, -1)));
+        println(showText(rotText(ts, 1)), " ", showText(rotText(ts, -6)), " ", showText(rotText(te, 0)));
+        println(sum(is), " ", sum(rs), " ", sum(ie), " ", sum(re));
+        println(min_of(is), " ", max_of(is), " ", min_of(rs), " ", max_of(rs), " [", min_of(ts), "] ", max_of(ts));
+        println(showInt(iso), " ", showInt(sorted_desc(is)), " ", showInt(unique(is)), " ", showInt(reversed(is)));
+        println(showReal(rso), " ", showReal(unique(rs)), " ", showReal(reversed(rs)));
+        println(showText(tso), " ", showText(sorted_desc(ts)), " ", showText(unique(ts)), " ", showText(reversed(ts)));
+        println(index_of(is, -3), " ", count(is, -3), " ", contains(is, 7), " ", index_of(rs, 0.0), " ", count(rs, 0.0), " ", index_of(ts, "pear"), " ", count(ts, ""), " ", contains(ts, "Zeta"));
+        println(binary_search(iso, -3), " ", binary_search(iso, 4), " ", lower_bound(iso, 4), " ", lower_bound(iso, 100), " ", lower_bound(ie, 1));
+        println(binary_search(rso, 2.5), " ", lower_bound(rso, 0.15), " ", binary_search(tso, "pear"), " ", lower_bound(tso, "b"), " ", lower_bound(tso, ""));
+    }
+}

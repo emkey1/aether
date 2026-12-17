@@ -1,0 +1,113 @@
+// campaign: area=programs oracle=twin doc=full:622,1099,1108,1221,1522,1434,manual:1820
+// note: a bank ledger driven by stdin commands (open, deposit, withdraw, transfer,
+// note: interest in basis points); accounts in an array indexed by a Map[Text, Int],
+// note: methods with stacked @pre/@post that the caller checks first so no contract
+// note: fires; declined lines counted by reason; a conservation check on the total;
+// note: a statement sorted by balance desc then owner, with a history per account.
+type Account {
+    owner: Text;
+    balance: Int = 0;
+    history: Int[] = [];
+
+    @pre amount > 0
+    @post self.balance >= amount
+    fn deposit(amount: Int) -> Void {
+        self.balance = self.balance + amount;
+        self.history = self.history + [amount];
+    }
+
+    @pre amount > 0
+    @pre amount <= self.balance
+    @post self.balance >= 0
+    fn withdraw(amount: Int) -> Void {
+        self.balance = self.balance - amount;
+        self.history = self.history + [-amount];
+    }
+}
+
+@pre bps >= 0
+@post result >= 0
+fn interestOn(balance: Int, bps: Int) -> Int {
+    ret balance * bps div 10000;
+}
+
+fn main() -> Void {
+    let accts: Account[] = [];
+    let index: Map[Text, Int] = {};
+    let declined: Map[Text, Int] = {};
+    let minted: Int = 0;
+    fx {
+        let lines: Text[] = split(read_all_stdin(), "\n");
+        loop raw in lines {
+            let w: Text[] = split(trim(raw), " ");
+            let cmd: Text = w[0];
+            let why: Text = "";
+            if cmd == "" { continue; }
+            if cmd == "interest" && length(w) == 2 {
+                let (bps, ok) = try_parse_int(w[1]);
+                if !ok || bps < 0 { why = "amount"; } else {
+                    loop a in accts {
+                        let gain: Int = interestOn(a.balance, bps);
+                        if gain > 0 { a.deposit(gain); minted = minted + gain; }
+                    }
+                    println("interest ", bps, "bps applied");
+                }
+            } else if length(w) < 3 {
+                why = "syntax";
+            } else {
+                let (amt, ok) = try_parse_int(w[length(w) - 1]);
+                let who: Text = w[1];
+                if !ok || amt <= 0 && cmd != "open" || amt < 0 {
+                    why = "amount";
+                } else if cmd == "open" {
+                    if has(index, who) { why = "duplicate"; } else {
+                        index[who] = length(accts);
+                        accts = accts + [new Account { owner: who }];
+                        if amt > 0 { accts[index[who]].deposit(amt); minted = minted + amt; }
+                        println("open ", who, " ", amt);
+                    }
+                } else if !has(index, who) {
+                    why = "unknown";
+                } else if cmd == "deposit" {
+                    accts[index[who]].deposit(amt);
+                    minted = minted + amt;
+                    println("deposit ", who, " ", amt, " -> ", accts[index[who]].balance);
+                } else if cmd == "withdraw" {
+                    let a: Account = accts[index[who]];
+                    if amt > a.balance { why = "funds"; } else {
+                        a.withdraw(amt);
+                        minted = minted - amt;
+                        println("withdraw ", who, " ", amt, " -> ", a.balance);
+                    }
+                } else if cmd == "transfer" && length(w) == 4 {
+                    if !has(index, w[2]) { why = "unknown"; }
+                    else if w[2] == who { why = "self"; }
+                    else if amt > accts[index[who]].balance { why = "funds"; }
+                    else {
+                        let src: Account = accts[index[who]];
+                        let dst: Account = accts[index[w[2]]];
+                        src.withdraw(amt);
+                        dst.deposit(amt);
+                        println("transfer ", who, " -> ", w[2], " ", amt);
+                    }
+                } else {
+                    why = "syntax";
+                }
+            }
+            if why != "" {
+                declined[why] = get(declined, why, 0) + 1;
+                println("declined (", why, "): ", trim(raw));
+            }
+        }
+        let total: Int = 0;
+        loop a in accts { total = total + a.balance; }
+        println("total ", total, " minted ", minted, " balanced ", total == minted);
+        loop a in sorted_by_desc(sorted_by(accts, "owner"), "balance") {
+            let hist: Text[] = [];
+            loop x in a.history { hist = hist + [int_to_text(x)]; }
+            println(a.owner, ":", a.balance:8, " [", join(hist, ","), "]");
+        }
+        loop k in sorted(keys(declined)) { print(k, "=", declined[k], " "); }
+        println("");
+    }
+}

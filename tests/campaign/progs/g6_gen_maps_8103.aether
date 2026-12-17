@@ -1,0 +1,55 @@
+// campaign: area=gen-maps oracle=out meta=all
+// campaign: seed=8103 generator=tools/aether_campaign_gen.py
+fn main() -> Void {
+    let m: Map[Int, Text] = {};
+    let c0: Map[Int, Text] = m;
+    c0[9223372036854775807] = "ü";
+    fx { println("q0=", c0 == m, " ", length(c0), " ", length(m)); }
+    fx { println("q1=", length(m)); }
+    fx { println("q2=", get(m, 7, "two")); }
+    let vs3: Text[] = values(m);
+    fx { print("q3="); loop x in vs3 { print("<", x, ">"); } println(""); }
+    let ks4: Int[] = keys(m);
+    fx { print("q4="); loop x in ks4 { print("<", x, ">"); } println(""); }
+    fx { println("q5=", length(m)); }
+    let ks6: Int[] = keys(m);
+    fx { print("q6="); loop x in ks6 { print("<", x, ">"); } println(""); }
+    remove(m, 7);
+    remove(m, 3);
+    let ks9: Int[] = keys(m);
+    fx { print("q9="); loop x in ks9 { print("<", x, ">"); } println(""); }
+    let c10: Map[Int, Text] = m;
+    c10[7] = "one";
+    fx { println("q10=", c10 == m, " ", length(c10), " ", length(m)); }
+    fx { println("q11=", get(m, 1, "ü")); }
+    fx { println("q12=", 42 in m, " ", 42 not in m); }
+    fx { println("q13=", has(m, -999)); }
+    remove(m, -999);
+    m[-999] = "one";
+    fx { println(m); }
+    remove(m, -1);
+    m[-1] = "one";
+    fx { println("q17=", has(m, 1000)); }
+    fx { println("q18=", length(m)); }
+    fx { println("q19=", has(m, 9223372036854775807)); }
+    let c20: Map[Int, Text] = m;
+    c20[-999] = "ü";
+    fx { println("q20=", c20 == m, " ", length(c20), " ", length(m)); }
+    m[1000] = "ü";
+    fx { println(m); }
+    let c23: Map[Int, Text] = m;
+    c23[1000] = "";
+    fx { println("q23=", c23 == m, " ", length(c23), " ", length(m)); }
+    fx { println("q24=", 1 in m, " ", 1 not in m); }
+    let vs25: Text[] = values(m);
+    fx { print("q25="); loop x in vs25 { print("<", x, ">"); } println(""); }
+    m[-1] = "";
+    m[3] = "two";
+    let n28: Int = 0;
+    loop x in m { n28 = n28 + 1; m[-999] = "z"; }
+    fx { println("q28=", n28, " ", length(m)); }
+    let n29: Int = 0;
+    loop x in m { n29 = n29 + 1; m[3] = "z"; }
+    fx { println("q29=", n29, " ", length(m)); }
+    fx { println(m); }
+}

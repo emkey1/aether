@@ -1,0 +1,61 @@
+// campaign: area=twoways oracle=twin doc=full:1488,1520,1525,1531,1536 manual:1713,1722 spec:2023
+// A Map[Int, T] and a Map[Text, T] keyed by int_to_text of the same Ints, fed
+// the same operations in lockstep: overwrite (keeps its place), remove and
+// re-insert (moves to the end), remove of an absent key, get with a default,
+// keys/values order, a loop that writes the map it walks (a snapshot), and
+// println, which quotes every key, so both maps print the same text.
+fn main() -> Void {
+    let mi: Map[Int, Int] = {};
+    let mt: Map[Text, Int] = {};
+    let ops: Int[] = [5, -3, 0, 12, 5, 9223372036854775807, -9223372036854775807 - 1, -3, 100, 0];
+    let step: Int = 0;
+    loop k in ops {
+        step = step + 1;
+        mi[k] = get(mi, k, 0) * 10 + step;
+        mt[int_to_text(k)] = get(mt, int_to_text(k), 0) * 10 + step;
+    }
+    remove(mi, 12);
+    remove(mt, "12");
+    remove(mi, 77);
+    remove(mt, "77");
+    remove(mi, 5);
+    remove(mt, "5");
+    mi[5] = -1;
+    mt["5"] = -1;
+    mi[12] = 12;
+    mt["12"] = 12;
+    fx {
+        println(mi);
+        println(mt);
+        println(length(mi), " ", length(mt));
+    }
+    let ki: Int[] = keys(mi);
+    let kt: Text[] = keys(mt);
+    let vi: Int[] = values(mi);
+    let vt: Int[] = values(mt);
+    let agree: Bool = length(ki) == length(kt);
+    loop i in 0..length(ki) {
+        if int_to_text(ki[i]) != kt[i] || vi[i] != vt[i] { agree = false; }
+    }
+    fx {
+        println(agree, " ", vi == vt);
+        loop k in mi { print(k, "=", mi[k], " "); }
+        println("");
+        loop k in mt { print(k, "=", mt[k], " "); }
+        println("");
+        loop k in sorted(keys(mi)) { print(k, " "); }
+        println("");
+        loop k in sorted(keys(mt)) { print(k, " "); }
+        println("");
+    }
+    loop k in mi { mi[k div 4] = mi[k] + 1000; }
+    loop k in mt { mt[int_to_text(parse_int(k) div 4)] = mt[k] + 1000; }
+    let mi2: Map[Int, Int] = {12: 12, 5: -1};
+    let mt2: Map[Text, Int] = {"12": 12, "5": -1};
+    fx {
+        println(mi);
+        println(mt);
+        println(get(mi, -9223372036854775807 - 1, 7), " ", get(mt, "-9223372036854775808", 7), " ", get(mi, 4, 7), " ", get(mt, "4", 7));
+        println(has(mi, 3), has(mt, "3"), " ", mi2 == {5: -1, 12: 12}, " ", mt2 == {"5": -1, "12": 12}, " ", mi == mi2);
+    }
+}

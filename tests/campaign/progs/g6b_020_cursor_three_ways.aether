@@ -1,0 +1,97 @@
+// campaign: area=twoways oracle=twin doc=full:1394,427 manual:776,808,833,837 spec:2269 warn=PARAM-001
+// A word splitter and a sum parser written the three documented ways a cursor
+// can move: a tuple return `(value, next)`, a record field holding the cursor,
+// and nested functions assigning the enclosing `pos`. All three must agree.
+// A fourth form passes `pos` as a plain Int, which is a copy (PARAM-001
+// warning): every call starts from the same place, as the manual shows.
+type Cursor {
+    pos: Int = 0;
+}
+
+fn wordTuple(s: Text, pos: Int) -> (Text, Int) {
+    let w: Text = "";
+    loop pos < length(s) && s[pos] != " " { w = w + s[pos]; pos = pos + 1; }
+    ret (w, pos + 1);
+}
+
+fn wordRecord(s: Text, c: Cursor) -> Text {
+    let w: Text = "";
+    loop c.pos < length(s) && s[c.pos] != " " { w = w + s[c.pos]; c.pos = c.pos + 1; }
+    c.pos = c.pos + 1;
+    ret w;
+}
+
+fn wordCopy(s: Text, pos: Int) -> Text {
+    let w: Text = "";
+    loop pos < length(s) && s[pos] != " " { w = w + s[pos]; pos = pos + 1; }
+    pos = pos + 1;
+    ret w;
+}
+
+fn wordsNested(s: Text) -> Text {
+    let pos: Int = 0;
+    fn word() -> Text {
+        let w: Text = "";
+        loop pos < length(s) && s[pos] != " " { w = w + s[pos]; pos = pos + 1; }
+        pos = pos + 1;
+        ret w;
+    }
+    let out: Text = "";
+    loop pos < length(s) { out = out + "<" + word() + ">"; }
+    ret out;
+}
+
+fn sumNested(expr: Text) -> Int {
+    let pos: Int = 0;
+    fn number() -> Int {
+        let v: Int = 0;
+        loop pos < length(expr) && is_digit(expr[pos]) { v = v * 10 + (ord(expr[pos]) - ord("0")); pos = pos + 1; }
+        ret v;
+    }
+    let total: Int = number();
+    loop pos < length(expr) && expr[pos] == "+" { pos = pos + 1; total = total + number(); }
+    ret total;
+}
+
+fn numTuple(expr: Text, pos: Int) -> (Int, Int) {
+    let v: Int = 0;
+    loop pos < length(expr) && is_digit(expr[pos]) { v = v * 10 + (ord(expr[pos]) - ord("0")); pos = pos + 1; }
+    ret (v, pos);
+}
+
+fn sumTuple(expr: Text) -> Int {
+    let (total, p) = numTuple(expr, 0);
+    loop p < length(expr) && expr[p] == "+" {
+        let (v, next) = numTuple(expr, p + 1);
+        total = total + v;
+        p = next;
+    }
+    ret total;
+}
+
+fn main() -> Void {
+    let lines: Text[] = ["hello world", "a", "", "one  two", "x y z ", " lead"];
+    fx {
+        loop line in lines {
+            let viaTuple: Text = "";
+            let p: Int = 0;
+            loop p < length(line) {
+                let (w, next) = wordTuple(line, p);
+                viaTuple = viaTuple + "<" + w + ">";
+                p = next;
+            }
+            let viaRecord: Text = "";
+            let c: Cursor = new Cursor();
+            loop c.pos < length(line) { viaRecord = viaRecord + "<" + wordRecord(line, c) + ">"; }
+            let pos: Int = 0;
+            let first: Text = wordCopy(line, pos);
+            let second: Text = wordCopy(line, pos);
+            println("[", line, "] ", viaTuple, " ", viaRecord, " ", wordsNested(line), " ", first == second, " ", pos);
+        }
+    }
+    let exprs: Text[] = ["12+30+0", "7", "", "1+2+3+44", "9223372036854775807", "0+0+", "5+x"];
+    fx {
+        loop e in exprs { print(sumNested(e), "/", sumTuple(e), " "); }
+        println("");
+    }
+}

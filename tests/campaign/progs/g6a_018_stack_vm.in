@@ -1,0 +1,70 @@
+; factorial of 20 by a loop
+push 1
+push 20
+loop:
+dup
+jz done        ; stop at zero
+swap
+over
+mul
+swap
+push 1
+sub
+jmp loop
+done:
+pop
+print
+---
+; gcd(1071, 462)
+push 1071
+push 462
+top:
+  dup
+  jz end
+  swap
+  over
+  mod
+  jmp top
+end:
+pop
+print
+---
+push 3
+again:
+dup
+print
+push 1
+sub
+dup
+jz out
+jmp again
+out:
+halt
+push 99
+print
+---
+push 1
+add
+---
+jmp nowhere
+---
+spin:
+jmp spin
+---
+push -7
+push 2
+div
+print
+push -7
+push 2
+mod
+print
+push 5
+push 0
+mod
+---
+---
+	push    9223372036854775807   
+push -9223372036854775807
+add
+print

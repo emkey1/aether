@@ -1,0 +1,72 @@
+// campaign: area=combo oracle=twin doc=full:460,55 full:1727,1759
+// note: methods returning tuples (destructured, bound and read with .N, and
+// note: called through self) inside the functions of `par` branches and of a
+// note: par loop; each branch owns its record; an empty array's bounds are
+// note: the method's own sentinel (0, -1); results are read after the join
+type Stats {
+    xs: Int[] = [];
+    lo: Int;
+    hi: Int;
+    total: Int;
+    width: Int;
+
+    fn bounds() -> (Int, Int) {
+        if length(self.xs) == 0 { ret (0, -1); }
+        ret (min_of(self.xs), max_of(self.xs));
+    }
+
+    fn sumAndCount() -> (Int, Int) {
+        ret (sum(self.xs), length(self.xs));
+    }
+
+    fn spread() -> Int {
+        let (a, b) = self.bounds();
+        ret b - a;
+    }
+}
+
+fn fill(s: Stats, seed: Int, n: Int) -> Void {
+    let v: Int = seed;
+    loop i in 0..n {
+        v = (v * 1103515245 + 12345) % 2147483648;
+        s.xs = s.xs + [v % 1000 - 500];
+    }
+    let (a, b) = s.bounds();
+    s.lo = a;
+    s.hi = b;
+    let t = s.sumAndCount();
+    s.total = t.0 * 1000 + t.1;
+    s.width = s.spread();
+    ret;
+}
+
+fn show(tag: Text, s: Stats) -> Void {
+    let again: Int = s.sumAndCount().0;
+    fx { println(tag, " n=", length(s.xs), " lo=", s.lo, " hi=", s.hi, " total=", s.total, " width=", s.width, " again=", again); }
+}
+
+fn main() -> Void {
+    let a: Stats = new Stats();
+    let b: Stats = new Stats();
+    let c: Stats = new Stats();
+    par {
+        fill(a, 1, 5);
+        fill(b, 7, 0);
+        fill(c, 42, 300);
+    }
+    show("a", a);
+    show("b", b);
+    show("c", c);
+    let rows: Stats[] = [new Stats(), new Stats(), new Stats(), new Stats(), new Stats()];
+    par i in 0..length(rows) {
+        fill(rows[i], i * 13, i * 4);
+    }
+    loop i in 0..length(rows) {
+        show("row" + int_to_text(i), rows[i]);
+    }
+    let none: Stats[] = [];
+    par i in 0..length(none) {
+        fill(none[i], i, 3);
+    }
+    fx { println("empty par loop ran, ", length(none)); }
+}

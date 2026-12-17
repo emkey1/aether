@@ -1,0 +1,48 @@
+// campaign: area=programs oracle=twin doc=full:944,940,1329,1422,333,958,1409
+// note: exam scores from stdin (several per line, comma or space separated, bad
+// note: tokens and out-of-range values counted), bucketed by 10 with 100 in the
+// note: top bucket, bars scaled with integer arithmetic (ceil via div), padded
+// note: labels, percentages with :5:1, mean with :0:2, a median that averages
+// note: the two middle values of an even count, and the smallest mode.
+fn label(b: Int) -> Text {
+    let lo: Text = int_to_text(b * 10);
+    let hi: Text = int_to_text(if b == 9 { 100 } else { b * 10 + 9 });
+    ret repeat(" ", 3 - length(lo)) + lo + "-" + hi + repeat(" ", 3 - length(hi));
+}
+
+fn main() -> Void {
+    let scores: Int[] = [];
+    let badTokens: Int = 0;
+    let outOfRange: Int = 0;
+    fx {
+        loop line in split(read_all_stdin(), "\n") {
+            loop tok in split(replace(line, ",", " "), " ") {
+                if tok == "" { continue; }
+                let (v, ok) = try_parse_int(tok);
+                if !ok { badTokens = badTokens + 1; }
+                else if v < 0 || v > 100 { outOfRange = outOfRange + 1; }
+                else { scores = scores + [v]; }
+            }
+        }
+    }
+    let n: Int = length(scores);
+    fx { println("scores ", n, " bad ", badTokens, " out of range ", outOfRange); }
+    if n == 0 { ret; }
+    let buckets: Int[] = [0; 10];
+    loop s in scores { buckets[min(s div 10, 9)] += 1; }
+    let peak: Int = max_of(buckets);
+    let sortedScores: Int[] = sorted(scores);
+    let median: Real = if n % 2 == 1 { real(sortedScores[n div 2]) } else { (sortedScores[n div 2 - 1] + sortedScores[n div 2]) / 2 };
+    let freq: Int[] = [0; 101];
+    loop s in scores { freq[s] = freq[s] + 1; }
+    let mode: Int = index_of(freq, max_of(freq));
+    fx {
+        loop b in 0..10 {
+            let width: Int = (buckets[b] * 30 + peak - 1) div peak;
+            let pct: Real = buckets[b] * 100.0 / n;
+            println(label(b), " |", repeat("#", width), repeat(" ", 30 - width), "|", buckets[b]:3, pct:6:1, "%");
+        }
+        println("mean ", sum(scores) / n:0:2, " median ", median, " mode ", mode, " (x", freq[mode], ")");
+        println("min ", sortedScores[0], " max ", sortedScores[n - 1], " range ", sortedScores[n - 1] - sortedScores[0]);
+    }
+}

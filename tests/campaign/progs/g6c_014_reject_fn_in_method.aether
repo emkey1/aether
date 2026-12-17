@@ -1,0 +1,21 @@
+// campaign: area=combo oracle=reject expect=reject=FUNC-001 doc=full:440,199
+// note: a nested fn inside a method (here a recursive helper over a nested
+// note: array field) is FUNC-001: one level deep, free functions only
+type Tree {
+    rows: Int[][] = [];
+
+    fn total() -> Int {
+        fn rowSum(xs: Int[]) -> Int {
+            if length(xs) == 0 { ret 0; }
+            ret xs[0] + rowSum(xs[1..]);
+        }
+        let t: Int = 0;
+        loop r in self.rows { t = t + rowSum(r); }
+        ret t;
+    }
+}
+
+fn main() -> Void {
+    let t: Tree = new Tree { rows: [[1, 2], [3]] };
+    fx { println(t.total()); }
+}

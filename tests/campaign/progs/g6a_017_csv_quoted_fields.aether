@@ -1,0 +1,71 @@
+// campaign: area=programs oracle=twin doc=full:293,1139,1140,1172,1154,2464
+// note: an RFC-4180-style CSV line parser as a state machine over characters:
+// note: commas inside quotes, "" as an escaped quote, empty and trailing empty
+// note: fields, spaces kept, errors for an unterminated quote and for text after
+// note: a closing quote; rows read with read_line until "", a column-count check
+// note: against the header, and a field written back out with quotes doubled.
+type Parsed {
+    fields: Text[] = [];
+    err: Text = "";
+}
+
+fn parseCsv(line: Text) -> Parsed {
+    let p: Parsed = new Parsed();
+    let cur: Text[] = [];
+    let state: Int = 0;
+    let i: Int = 0;
+    loop i < length(line) {
+        let c: Text = line[i];
+        if state == 0 {
+            if c == "\"" && length(cur) == 0 { state = 1; }
+            else if c == "," { p.fields = p.fields + [join(cur, "")]; cur = []; }
+            else { cur = cur + [c]; }
+        } else if state == 1 {
+            if c == "\"" {
+                if i + 1 < length(line) && line[i + 1] == "\"" { cur = cur + ["\""]; i = i + 1; }
+                else { state = 2; }
+            } else { cur = cur + [c]; }
+        } else {
+            if c == "," { p.fields = p.fields + [join(cur, "")]; cur = []; state = 0; }
+            else { p.err = "text after closing quote at " + int_to_text(i); ret p; }
+        }
+        i = i + 1;
+    }
+    if state == 1 { p.err = "unterminated quote"; ret p; }
+    p.fields = p.fields + [join(cur, "")];
+    ret p;
+}
+
+fn quote(f: Text) -> Text {
+    if contains(f, ",") || contains(f, "\"") || f != trim(f) {
+        ret "\"" + replace(f, "\"", "\"\"") + "\"";
+    }
+    ret f;
+}
+
+fn main() -> Void {
+    fx {
+        let header: Parsed = parseCsv(read_line());
+        let cols: Int = length(header.fields);
+        println("columns ", cols, ": ", join(header.fields, " | "));
+        let row: Int = 0;
+        let line: Text = read_line();
+        loop line != "" {
+            row = row + 1;
+            let p: Parsed = parseCsv(line);
+            if p.err != "" {
+                println(row, ": error: ", p.err);
+            } else {
+                let shown: Text[] = [];
+                loop f in p.fields { shown = shown + ["<" + f + ">"]; }
+                let note: Text = if length(p.fields) == cols { "" } else { " (expected " + int_to_text(cols) + ")" };
+                println(row, ": ", length(p.fields), note, " ", join(shown, ""));
+                let back: Text[] = [];
+                loop f in p.fields { back = back + [quote(f)]; }
+                println("   => ", join(back, ","));
+            }
+            line = read_line();
+        }
+        println("rows ", row);
+    }
+}

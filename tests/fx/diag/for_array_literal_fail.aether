@@ -1,0 +1,5 @@
+// `for x in [3, 4]` was told about `loop x in [...]` (the campaign,
+// 2026-12-17): the message quotes the keyword as written.
+fn main() -> Void {
+    for x in [3, 4] { fx { println(x); } }
+}

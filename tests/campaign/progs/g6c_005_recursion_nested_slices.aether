@@ -1,0 +1,71 @@
+// campaign: area=combo oracle=twin doc=full:1318,1343 full:1271,375
+// note: recursion over Int[][] through slices: divide-and-conquer over rows
+// note: (rows[..mid] / rows[mid..], mid may leave one side empty), head/tail
+// note: recursion on a row (xs[1..] of a one-element row is []), subsets built
+// note: recursively as an Int[][], jagged and empty rows, and a slice of a
+// note: nested array is a deep copy (writing it never reaches the original)
+fn rowSum(xs: Int[]) -> Int {
+    if length(xs) == 0 { ret 0; }
+    ret xs[0] + rowSum(xs[1..]);
+}
+
+fn total(rows: Int[][]) -> Int {
+    if length(rows) == 0 { ret 0; }
+    if length(rows) == 1 { ret rowSum(rows[0]); }
+    let mid: Int = length(rows) div 2;
+    ret total(rows[..mid]) + total(rows[mid..]);
+}
+
+fn widest(rows: Int[][], best: Int) -> Int {
+    if length(rows) == 0 { ret best; }
+    ret widest(rows[1..], max(best, length(rows[0])));
+}
+
+fn flatten(rows: Int[][]) -> Int[] {
+    if length(rows) == 0 {
+        let none: Int[] = [];
+        ret none;
+    }
+    let rest: Int[] = flatten(rows[1..]);
+    ret rows[0] + rest;
+}
+
+fn subsets(xs: Int[]) -> Int[][] {
+    if length(xs) == 0 {
+        let base: Int[][] = [[]];
+        ret base;
+    }
+    let tail: Int[][] = subsets(xs[1..]);
+    let out: Int[][] = tail;
+    loop s in tail {
+        out = out + [[xs[0]] + s];
+    }
+    ret out;
+}
+
+fn main() -> Void {
+    let grid: Int[][] = [[1, 2, 3], [], [4], [5, 6, 7, 8, 9], [], [-10]];
+    let part: Int[][] = grid[2..4];
+    part[0][0] = 400;
+    part[1] = part[1][..2];
+    let empty: Int[][] = [];
+    let flat: Int[] = flatten(grid);
+    let subs: Int[][] = subsets([1, 2, 3]);
+    fx {
+        println(total(grid), " ", total(empty), " ", total(grid[..0]), " ", total(grid[5..]), " ", total(grid[6..]));
+        println(widest(grid, 0), " ", widest(empty, -1), " ", length(flat), " ", rowSum(flat));
+        println(grid[2][0], " ", length(grid[3]), " ", part[0][0], " ", length(part[1]), " ", total(part));
+        loop x in flat { print(x, " "); }
+        println("");
+        println(length(subs));
+        loop s in subs {
+            print("[");
+            loop i in 0..length(s) {
+                if i > 0 { print(","); }
+                print(s[i]);
+            }
+            print("] ");
+        }
+        println("");
+    }
+}

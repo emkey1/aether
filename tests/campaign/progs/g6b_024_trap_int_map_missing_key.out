@@ -1,0 +1,5 @@
+0 zero zero true
+-1 minus minus true
+-9223372036854775808 min min true
+9223372036854775807 max max true
+gone false false 3

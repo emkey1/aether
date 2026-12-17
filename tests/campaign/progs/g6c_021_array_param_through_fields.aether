@@ -1,0 +1,84 @@
+// campaign: area=combo oracle=twin doc=full:1354,1374 manual:1611 spec:2262
+// note: D122 combined with records, methods, nested arrays and nested fns: an
+// note: array parameter written and never returned is the caller's array when
+// note: the argument is a record's field (o.items), a row of a nested array
+// note: (grid[1]), an enclosing local passed by a nested fn, or a method's
+// note: parameter; passing it on to another writer counts; a function that
+// note: returns its parameter works on a copy, so the caller's array keeps
+// note: its value; an append through the parameter grows the caller's array
+type Order {
+    items: Int[] = [];
+    log: Text[] = [];
+
+    fn stamp(xs: Text[], tag: Text) -> Void {
+        xs = xs + [tag + int_to_text(length(self.items))];
+    }
+}
+
+fn push(xs: Int[], v: Int) -> Void {
+    xs = xs + [v];
+}
+
+fn pushTwice(xs: Int[], v: Int) -> Void {
+    push(xs, v);
+    push(xs, v + 1);
+}
+
+fn swap(a: Int[], i: Int, j: Int) -> Void {
+    let t: Int = a[i];
+    a[i] = a[j];
+    a[j] = t;
+}
+
+fn sortInPlace(a: Int[]) -> Void {
+    loop i in 1..length(a) {
+        let j: Int = i;
+        loop j > 0 && a[j - 1] > a[j] {
+            swap(a, j - 1, j);
+            j = j - 1;
+        }
+    }
+}
+
+fn doubled(a: Int[]) -> Int[] {
+    loop i in 0..length(a) { a[i] = a[i] * 2; }
+    ret a;
+}
+
+fn fillRow(row: Int[], n: Int) -> Void {
+    loop i in 0..n { row[i] = row[i] + 100 * (i + 1); }
+}
+
+fn build(n: Int) -> Int[] {
+    let acc: Int[] = [];
+    fn add(v: Int) -> Void { pushTwice(acc, v); }
+    loop i in 0..n { add(i * 10); }
+    ret acc;
+}
+
+fn main() -> Void {
+    let o: Order = new Order();
+    pushTwice(o.items, 5);
+    push(o.items, -1);
+    o.stamp(o.log, "a");
+    sortInPlace(o.items);
+    o.stamp(o.log, "b");
+    let d: Int[] = doubled(o.items);
+    let grid: Int[][] = [[1, 2, 3], [4, 5, 6], [7]];
+    fillRow(grid[1], 2);
+    swap(grid[0], 0, 2);
+    let built: Int[] = build(3);
+    let empty: Int[] = [];
+    sortInPlace(empty);
+    fx {
+        loop x in o.items { print(x, " "); }
+        println("| ", join(o.log, ","), " | ", d[0], " ", d[2], " ", o.items[2]);
+        loop row in grid {
+            loop x in row { print(x, " "); }
+            print("/ ");
+        }
+        println("");
+        loop x in built { print(x, " "); }
+        println("| ", length(empty));
+    }
+}

@@ -1,0 +1,58 @@
+// campaign: area=combo oracle=twin doc=full:1486,1523 full:1525,1533,1536
+// note: a Map[Text, Map[Text, Int]] built in a function (inner maps created on
+// note: first sight, m[a][b] written and m[a][b] += 1 through the outer key),
+// note: returned and copied (a value: the copy keeps its old counts), compared
+// note: with == ignoring order, printed whole (nested, insertion order),
+// note: walked by keys/sorted keys/values, read with get and a default map,
+// note: an inner key removed through remove(m[a], b), and quantifiers over
+// note: keys(m) calling length/has on the inner maps
+fn tally(pairs: Text[]) -> Map[Text, Map[Text, Int]] {
+    let m: Map[Text, Map[Text, Int]] = {};
+    loop p in pairs {
+        let parts: Text[] = split(p, ":");
+        let a: Text = parts[0];
+        let b: Text = if length(parts) > 1 { parts[1] } else { "" };
+        if !has(m, a) {
+            let fresh: Map[Text, Int] = {};
+            m[a] = fresh;
+        }
+        if !has(m[a], b) { m[a][b] = 0; }
+        m[a][b] += 1;
+    }
+    ret m;
+}
+
+fn total(m: Map[Text, Map[Text, Int]]) -> Int {
+    let t: Int = 0;
+    loop a in m {
+        loop v in values(m[a]) { t = t + v; }
+    }
+    ret t;
+}
+
+fn main() -> Void {
+    let m: Map[Text, Map[Text, Int]] = tally(split("x:a y:b x:a x:c z y:b x:a", " "));
+    let snap: Map[Text, Map[Text, Int]] = m;
+    m["x"]["a"] = m["x"]["a"] * 10;
+    m["y"]["d"] = 7;
+    let other: Map[Text, Map[Text, Int]] = tally(split("y:b z x:c x:a x:a y:b x:a", " "));
+    let none: Map[Text, Int] = {};
+    let ghost: Map[Text, Int] = get(m, "q", none);
+    let allNonEmpty: Bool = all a in keys(m): length(m[a]) > 0;
+    let anyHasB: Bool = any a in keys(snap): has(snap[a], "b");
+    let allSmall: Bool = all a in sorted(keys(m)): all v in values(m[a]): v < 10;
+    fx {
+        println(m);
+        println(snap);
+        println(snap == other, " ", snap == m, " ", total(snap), " ", total(m), " ", length(ghost));
+        println(allNonEmpty, " ", anyHasB, " ", allSmall, " ", "z" in m, " ", has(m["z"], ""), " ", get(m["x"], "zz", -1));
+        loop a in sorted(keys(m)) {
+            print(a, "=");
+            loop b in sorted_desc(keys(m[a])) { print(b, ":", m[a][b], ","); }
+            print(" ");
+        }
+        println("");
+    }
+    remove(m["x"], "a");
+    fx { println(length(m["x"]), " ", has(m["x"], "a"), " ", m); }
+}

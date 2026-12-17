@@ -1,0 +1,17 @@
+// campaign: area=combo oracle=out expect=trap=CON-001 doc=manual:1792 full:624,2307
+// note: a module type's method @pre (naming self and the module's const) is a
+// note: real guard: deposits in a loop inside fx reach Cap exactly, and the
+// note: next one stops the program with CON-001 before its line prints
+use "ledger";
+
+fn main() -> Void {
+    let acct: Account = open("cy");
+    let steps: Int[] = [25, 25, 50, 1, 7];
+    fx {
+        loop s in steps {
+            let now: Int = acct.deposit(s);
+            println("deposit ", s, " -> ", now);
+        }
+        println("unreachable");
+    }
+}

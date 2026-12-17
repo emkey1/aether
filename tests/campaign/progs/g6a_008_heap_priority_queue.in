@@ -1,0 +1,71 @@
+pop
+peek
+size
+push write 5
+push read 5
+push urgent -3
+push idle 9
+peek
+push zero 0
+push read2 5
+pop
+pop
+size
+push j00 1
+push j01 -2
+push j02 2
+pop
+push j03 -4
+push j04 -3
+push j05 4
+pop
+push j06 -3
+push j07 1
+push j08 -4
+pop
+push j09 4
+push j10 -1
+push j11 -4
+pop
+push j12 -3
+push j13 2
+push j14 2
+pop
+push j15 -3
+push j16 -1
+push j17 -3
+pop
+push j18 4
+push j19 2
+push j20 -4
+pop
+push j21 -3
+push j22 -1
+push j23 -4
+pop
+push j24 2
+push j25 -4
+push j26 -1
+pop
+push j27 -4
+push j28 4
+push j29 -2
+pop
+push j30 0
+push j31 2
+push j32 -2
+pop
+push j33 4
+push j34 -3
+push j35 0
+pop
+push j36 4
+push j37 -2
+push j38 -3
+pop
+push j39 -1
+push big 9223372036854775807
+push small -9223372036854775808
+pop
+size
+push last 5

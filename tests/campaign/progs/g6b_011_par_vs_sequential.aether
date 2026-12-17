@@ -1,0 +1,78 @@
+// campaign: area=twoways oracle=twin unordered doc=full:56,1714,1759 spec:940 manual:2613,2667
+// The same per-index work run by a `par` loop, by a `par` block and by a plain
+// sequential loop, each over its own records; the results must agree. Workers
+// call a tuple-returning function concurrently (documented reentrant) and
+// print a line each (order free, so the run is compared as a multiset). Empty
+// and reversed par ranges run nothing.
+type Row {
+    id: Int = -1;
+    total: Int = 0;
+    tag: Text = "";
+}
+
+fn split(n: Int) -> (Int, Int) {
+    ret (n div 7, n % 7);
+}
+
+fn work(r: Row, i: Int, scale: Int) -> Void {
+    let acc: Int = 0;
+    loop k in 0..2000 {
+        let (q, m) = split(k * (i + 1));
+        acc = (acc * 31 + q * scale + m) % 1000003;
+    }
+    r.id = i;
+    r.total = acc;
+    r.tag = "r" + int_to_text(i);
+    fx { println("worker ", i, " done"); }
+}
+
+fn makeRows(n: Int) -> Row[] {
+    let rows: Row[] = [];
+    loop i in 0..n { rows = rows + [new Row()]; }
+    ret rows;
+}
+
+fn digest(rows: Row[]) -> Text {
+    let h: Int = 0;
+    let tags: Text = "";
+    loop r in rows {
+        h = (h * 1000003 + r.total + r.id) % 998244353;
+        tags = tags + r.tag;
+    }
+    ret int_to_text(h) + " " + tags;
+}
+
+fn main() -> Void {
+    let n: Int = 12;
+    let scale: Int = 3;
+    let viaPar: Row[] = makeRows(n);
+    let viaSeq: Row[] = makeRows(n);
+    par i in 0..length(viaPar) {
+        work(viaPar[i], i, scale);
+    }
+    loop i in 0..length(viaSeq) {
+        work(viaSeq[i], i + 100, scale);
+        viaSeq[i].id = i;
+        viaSeq[i].tag = "r" + int_to_text(i);
+    }
+    let again: Row[] = makeRows(n);
+    loop i in 0..n { work(again[i], i, scale); }
+    let a: Row = new Row();
+    let b: Row = new Row();
+    let c: Row = new Row();
+    par {
+        work(a, 3, scale);
+        work(b, 7, scale);
+        work(c, 11, scale);
+    }
+    let untouched: Row[] = makeRows(2);
+    par i in 5..5 { work(untouched[i], i, scale); }
+    par i in 2..0 { work(untouched[i], i, scale); }
+    fx {
+        println("par ", digest(viaPar));
+        println("seq ", digest(again));
+        println("same ", digest(viaPar) == digest(again), " ", viaPar[11].total == again[11].total);
+        println("block ", a.total == viaPar[3].total, " ", b.total == viaPar[7].total, " ", c.total == again[11].total);
+        println("untouched ", untouched[0].id, " ", untouched[1].id, " ", untouched[0].tag == "");
+    }
+}

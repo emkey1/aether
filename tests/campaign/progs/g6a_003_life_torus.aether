@@ -1,0 +1,83 @@
+// campaign: area=programs oracle=twin doc=full:334,771,1269,1329,1285
+// note: Conway's game of life on a torus read from stdin (first line: generations,
+// note: then ragged rows of . and #, short rows padded dead); neighbours wrap with
+// note: (i % n + n) % n over loop d in -1..2; a [[0; cols]; rows] table rebuilt each
+// note: generation; population per generation, a period check against an earlier
+// note: grid with ==, and the final grid printed.
+fn wrap(i: Int, n: Int) -> Int {
+    ret (i % n + n) % n;
+}
+
+fn step(g: Int[][]) -> Int[][] {
+    let rows: Int = length(g);
+    let cols: Int = length(g[0]);
+    let next: Int[][] = [[0; cols]; rows];
+    loop r in 0..rows {
+        loop c in 0..cols {
+            let n: Int = 0;
+            loop dr in -1..2 {
+                loop dc in -1..2 {
+                    if dr != 0 || dc != 0 {
+                        n = n + g[wrap(r + dr, rows)][wrap(c + dc, cols)];
+                    }
+                }
+            }
+            if n == 3 || (n == 2 && g[r][c] == 1) {
+                next[r][c] = 1;
+            }
+        }
+    }
+    ret next;
+}
+
+fn population(g: Int[][]) -> Int {
+    let total: Int = 0;
+    loop row in g { total = total + sum(row); }
+    ret total;
+}
+
+fn main() -> Void {
+    let raw: Text[] = [];
+    fx {
+        let all: Text = read_all_stdin();
+        raw = split(all, "\n");
+    }
+    let gens: Int = parse_int(raw[0]);
+    let rowsText: Text[] = [];
+    loop i in 1..length(raw) {
+        if raw[i] != "" { rowsText = rowsText + [raw[i]]; }
+    }
+    let cols: Int = 0;
+    loop t in rowsText { cols = max(cols, length(t)); }
+    let grid: Int[][] = [[0; cols]; length(rowsText)];
+    loop r in 0..length(rowsText) {
+        loop c in 0..length(rowsText[r]) {
+            if rowsText[r][c] == "#" { grid[r][c] = 1; }
+        }
+    }
+    let history: Int[][][] = [grid];
+    let period: Int = 0;
+    fx { println("gen 0: ", population(grid)); }
+    loop gen in 1..gens + 1 {
+        grid = step(grid);
+        fx { print("gen ", gen, ": ", population(grid)); }
+        if period == 0 {
+            loop back in 0..length(history) {
+                if period == 0 && history[back] == grid {
+                    period = gen - back;
+                    fx { print(" (repeats gen ", back, ")"); }
+                }
+            }
+        }
+        history = history + [grid];
+        fx { println(""); }
+    }
+    fx {
+        println("period ", period);
+        loop row in grid {
+            let line: Text[] = [];
+            loop v in row { line = line + [if v == 1 { "#" } else { "." }]; }
+            println(join(line, ""));
+        }
+    }
+}

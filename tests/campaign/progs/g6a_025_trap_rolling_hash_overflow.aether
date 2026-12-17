@@ -1,0 +1,34 @@
+// campaign: area=programs oracle=twin expect=trap=AETH-RUNTIME-INT-OVERFLOW doc=full:307,manual:1981
+// note: a line fingerprinter that forgot its modulus: h = h * 31 + ord(c) over each
+// note: stdin line, printing the hash, the hash in hex and a bucket; short lines
+// note: and Unicode code points fit, 12 'z's still fit, a 13-character line pushes
+// note: h * 31 past the Int range and the run stops with AETH-RUNTIME-INT-OVERFLOW
+// note: (exit 1); lines after it never print and the summary never runs.
+@pure
+fn fingerprint(s: Text) -> Int {
+    let h: Int = 0;
+    loop c in s {
+        h = h * 31 + ord(c);
+    }
+    ret h;
+}
+
+fn bucket(h: Int, n: Int) -> Int {
+    ret (h % n + n) % n;
+}
+
+fn main() -> Void {
+    let seen: Map[Text, Int] = {};
+    let lines: Int = 0;
+    fx {
+        let all: Text[] = split(read_all_stdin(), "\n");
+        loop line in all {
+            lines = lines + 1;
+            let h: Int = fingerprint(line);
+            let key: Text = int_to_text(bucket(h, 16));
+            seen[key] = get(seen, key, 0) + 1;
+            println(lines:3, " ", length(line):3, " ", h, " b", bucket(h, 16), " x", int_to_hex(h, 1));
+        }
+        println("lines ", lines, " buckets used ", length(seen));
+    }
+}

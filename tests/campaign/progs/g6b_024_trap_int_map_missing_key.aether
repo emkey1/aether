@@ -1,0 +1,20 @@
+// campaign: area=twoways oracle=out expect=trap=AETH-RUNTIME-MAP-KEY doc=full:1488,1520 manual:1722,1751,1761
+// get(m, k, d) and m[k] read a present key the same way on a Map[Int, T]
+// (Int extremes, -1 and 0 as keys); for a key that is gone, get gives the
+// default and m[k] stops the program with AETH-RUNTIME-MAP-KEY, as on a
+// Text map (manual:1761). Nothing after the stop may print.
+fn main() -> Void {
+    let mi: Map[Int, Text] = {0: "zero", -1: "minus"};
+    mi[-9223372036854775807 - 1] = "min";
+    mi[9223372036854775807] = "max";
+    let ks: Int[] = keys(mi);
+    fx {
+        loop k in ks { println(k, " ", get(mi, k, "?"), " ", mi[k], " ", get(mi, k, "?") == mi[k]); }
+    }
+    remove(mi, -1);
+    fx {
+        println(get(mi, -1, "gone"), " ", has(mi, -1), " ", -1 in mi, " ", length(mi));
+        println(mi[-1]);
+        println("unreachable");
+    }
+}

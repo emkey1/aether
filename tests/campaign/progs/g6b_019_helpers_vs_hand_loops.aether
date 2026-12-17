@@ -1,0 +1,94 @@
+// campaign: area=twoways oracle=twin doc=full:1401,1408,1410,1411,1412,1417,1418,1419,1154,1155,1156 manual:1539
+// Each standard helper beside the loop it replaces: sum, min_of, max_of,
+// reversed, unique, index_of, count, binary_search (the first index among
+// duplicates), lower_bound (length when every element is below), sorted and
+// sorted_desc, join, repeat and reversed on Text; over empty, one-element,
+// all-equal and duplicate-heavy arrays of Int, Real and Text.
+fn show(xs: Int[]) -> Text {
+    let parts: Text[] = [];
+    loop x in xs { parts = parts + [int_to_text(x)]; }
+    ret "[" + join(parts, " ") + "]";
+}
+
+fn handUnique(xs: Int[]) -> Int[] {
+    let out: Int[] = [];
+    loop x in xs {
+        let seen: Bool = false;
+        loop y in out { if y == x { seen = true; } }
+        if !seen { out = out + [x]; }
+    }
+    ret out;
+}
+
+fn handReversed(xs: Int[]) -> Int[] {
+    let out: Int[] = [];
+    let i: Int = length(xs) - 1;
+    loop i >= 0 { out = out + [xs[i]]; i = i - 1; }
+    ret out;
+}
+
+fn handSorted(xs: Int[], desc: Bool) -> Int[] {
+    let out: Int[] = xs;
+    loop i in 1..length(out) {
+        let j: Int = i;
+        loop j > 0 && (if desc { out[j - 1] < out[j] } else { out[j - 1] > out[j] }) {
+            let t: Int = out[j];
+            out[j] = out[j - 1];
+            out[j - 1] = t;
+            j = j - 1;
+        }
+    }
+    ret out;
+}
+
+fn handLowerBound(xs: Int[], v: Int) -> Int {
+    let i: Int = 0;
+    loop i < length(xs) && xs[i] < v { i = i + 1; }
+    ret i;
+}
+
+fn handFirst(xs: Int[], v: Int) -> Int {
+    loop i in 0..length(xs) { if xs[i] == v { ret i; } }
+    ret -1;
+}
+
+fn main() -> Void {
+    let sets: Int[][] = [[], [4], [2, 2, 2], [5, -1, 5, 3, -1, 9, 0, 5], [-9223372036854775807 - 1, 9223372036854775807, 0]];
+    fx {
+        loop xs in sets {
+            let hs: Int = 0;
+            loop x in xs { hs = hs + x; }
+            let cnt: Int = 0;
+            loop x in xs { if x == 5 { cnt = cnt + 1; } }
+            println(sum(xs) == hs, " ", show(reversed(xs)), show(handReversed(xs)), " ", show(unique(xs)), show(handUnique(xs)), " ", index_of(xs, 5), handFirst(xs, 5), " ", count(xs, 5), cnt);
+            println("  ", show(sorted(xs)), show(handSorted(xs, false)), " ", show(sorted_desc(xs)), show(handSorted(xs, true)));
+            let asc: Int[] = sorted(xs);
+            loop v in -2..7 {
+                print(binary_search(asc, v), "/", handFirst(asc, v), ",", lower_bound(asc, v), "/", handLowerBound(asc, v), " ");
+            }
+            println("");
+            if length(xs) > 0 {
+                let lo: Int = xs[0];
+                let hi: Int = xs[0];
+                loop x in xs { lo = min(lo, x); hi = max(hi, x); }
+                println("  ", min_of(xs), " ", lo, " ", max_of(xs), " ", hi);
+            }
+        }
+    }
+    let rs: Real[] = [2.5, -0.5, 1e10, 0.25];
+    let rsum: Real = 0.0;
+    loop r in rs { rsum = rsum + r; }
+    let ws: Text[] = ["pear", "Apple", "apple", "", "éclair", "pear"];
+    let wjoin: Text = "";
+    loop i in 0..length(ws) { wjoin = wjoin + (if i > 0 { "+" } else { "" }) + ws[i]; }
+    let none: Text[] = [];
+    let rep: Text = "";
+    loop i in 0..3 { rep = rep + "ab"; }
+    let rv: Text = "";
+    loop c in "héllo" { rv = c + rv; }
+    fx {
+        println(sum(rs), " ", rsum, " ", min_of(rs), " ", max_of(rs));
+        println(min_of(ws) == "", " ", max_of(ws), " ", join(ws, "+") == wjoin, " ", join(none, ","), "|", length(unique(ws)), " ", index_of(ws, "pear"), " ", count(ws, "pear"));
+        println(repeat("ab", 3) == rep, " ", repeat("ab", 0), "|", repeat("ab", -2), "|", reversed("héllo"), " ", rv);
+    }
+}

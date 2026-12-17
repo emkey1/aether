@@ -1,0 +1,53 @@
+// campaign: area=combo oracle=twin doc=full:375,378 full:432,55,463
+// note: deep recursion through three features at once, each inside both
+// note: ceilings (131,072 calls; 1,048,576 values of parameters and locals,
+// note: which a 7-slot frame reaches near 95,000): a record's recursive
+// note: method with 3 parameters, 100,000 deep over its Int[] field; a
+// note: recursive tuple-returning method (sum, max), 60,000 deep; a nested fn
+// note: recursing 100,000 deep over its host's array, which it reads without
+// note: a copy; a loop computes the check values
+type Walker {
+    xs: Int[] = [];
+
+    fn walk(i: Int, acc: Int, best: Int) -> Int {
+        if i == length(self.xs) { ret acc * 1000000 + best; }
+        ret self.walk(i + 1, acc + self.xs[i], max(best, self.xs[i]));
+    }
+
+    fn sumMax(i: Int, stop: Int) -> (Int, Int) {
+        if i == stop { ret (0, -5000); }
+        let (s, m) = self.sumMax(i + 1, stop);
+        ret (s + self.xs[i], max(m, self.xs[i]));
+    }
+}
+
+fn countNeg(xs: Int[]) -> Int {
+    fn from(i: Int) -> Int {
+        if i == length(xs) { ret 0; }
+        if xs[i] < 0 { ret 1 + from(i + 1); }
+        ret from(i + 1);
+    }
+    ret from(0);
+}
+
+fn main() -> Void {
+    let xs: Int[] = [0; 100000];
+    loop i in 0..100000 { xs[i] = (i * 7919) % 10007 - 5000; }
+    let loopSum: Int = 0;
+    let headSum: Int = 0;
+    let negs: Int = 0;
+    loop i in 0..length(xs) {
+        loopSum = loopSum + xs[i];
+        if i < 60000 { headSum = headSum + xs[i]; }
+        if xs[i] < 0 { negs = negs + 1; }
+    }
+    let w: Walker = new Walker { xs: xs };
+    let viaWalk: Int = w.walk(0, 0, -5000);
+    let (s, m) = w.sumMax(0, 60000);
+    let viaNested: Int = countNeg(xs);
+    fx {
+        println(loopSum, " ", viaWalk);
+        println(s, " ", m, " ", s == headSum);
+        println(negs, " ", viaNested);
+    }
+}

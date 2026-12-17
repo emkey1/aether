@@ -1,0 +1,25 @@
+// campaign: area=twoways oracle=twin doc=full:1313,1327 spec:1818,1821 manual:1517,1531
+// A slice assignment whose right side is an array `+`. Array `+` builds a new
+// array "as the whole value of ... an assignment" (full:1311), and
+// `X[a..b] = E;` is `X = X[..a] + E + X[b..];` with E evaluated before X
+// changes (spec:1816). So `xs[1..2] = ys + [9];` must work, and must match the
+// two-step form that binds `ys + [9]` first.
+fn show(xs: Int[]) -> Text {
+    let parts: Text[] = [];
+    loop x in xs { parts = parts + [int_to_text(x)]; }
+    ret "[" + join(parts, " ") + "]";
+}
+
+fn main() -> Void {
+    let ys: Int[] = [7, 8];
+    let a: Int[] = [1, 2, 3];
+    a[1..2] = ys + [9];
+    let b: Int[] = [1, 2, 3];
+    let tmp: Int[] = ys + [9];
+    b[1..2] = tmp;
+    let c: Int[] = [1, 2, 3];
+    c[0..0] = c + c;
+    let d: Int[] = [1, 2, 3];
+    d[3..] = [4] + ys;
+    fx { println(show(a), " ", show(b), " ", a == b, " ", show(c), " ", show(d)); }
+}

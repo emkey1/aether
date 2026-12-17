@@ -1,0 +1,17 @@
+// campaign: area=combo oracle=reject expect=reject=SCOPE-001 doc=full:621,622
+// note: inside a method, a sibling method called bare (no `self.`) from the
+// note: condition of a quantifier is SCOPE-001: members are not implicit
+type Bag {
+    xs: Int[] = [];
+
+    fn big(v: Int) -> Bool { ret v > 10; }
+
+    fn anyBig() -> Bool {
+        ret any x in self.xs: big(x);
+    }
+}
+
+fn main() -> Void {
+    let b: Bag = new Bag { xs: [3, 30] };
+    fx { println(b.anyBig()); }
+}

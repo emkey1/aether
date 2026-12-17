@@ -1,0 +1,69 @@
+// campaign: area=twoways oracle=twin doc=full:1327 spec:1818,1819 manual:1531
+// `X[a..b] = E;` against the concatenation it is defined to be,
+// `X = X[..a] + E + X[b..];`, for arrays (insert at a == b, delete with [],
+// replace all, append at the end, a right side that reads X itself, a field
+// and a table row) and for Text, whose slice bounds are cut at the end, so a
+// start past the end appends and a start after the stop re-reads characters.
+type Bag {
+    items: Int[] = [];
+    name: Text = "";
+}
+
+fn show(xs: Int[]) -> Text {
+    let parts: Text[] = [];
+    loop x in xs { parts = parts + [int_to_text(x)]; }
+    ret "[" + join(parts, " ") + "]";
+}
+
+fn main() -> Void {
+    let base: Int[] = [1, 2, 3, 4, 5];
+    let reps: Int[][] = [[], [9], [7, 8, 9]];
+    let bad: Int = 0;
+    let n: Int = length(base);
+    loop a in 0..n + 1 {
+        loop b in a..n + 1 {
+            loop e in reps {
+                let x1: Int[] = base;
+                x1[a..b] = e;
+                let x2: Int[] = base;
+                let head: Int[] = x2[..a];
+                let tail: Int[] = x2[b..];
+                x2 = head + e;
+                x2 = x2 + tail;
+                if x1 != x2 { bad = bad + 1; }
+            }
+        }
+    }
+    let s1: Int[] = [1, 2, 3, 4, 5];
+    s1[1..4] = [s1[3], s1[2], s1[1]];
+    let s2: Int[] = [1, 2, 3, 4, 5];
+    s2[0..2] = s2[3..];
+    let s3: Int[] = [1, 2, 3];
+    s3[3..3] = [4, 5];
+    let s4: Int[] = [1, 2, 3];
+    s4[0..3] = [];
+    fx { println(bad, " ", show(s1), " ", show(s2), " ", show(s3), " ", show(s4)); }
+    let bag: Bag = new Bag { items: [10, 20, 30], name: "bag" };
+    bag.items[1..2] = [21, 22];
+    bag.name[0..1] = "B";
+    let g: Int[][] = [[1, 2, 3], [4, 5]];
+    g[1][0..1] = [0, 0, 0];
+    g[0][1..] = [];
+    fx { println(show(bag.items), " ", bag.name, " ", show(g[0]), " ", show(g[1])); }
+    let word: Text = "héllo";
+    let cuts: Int[] = [0, 0, 0, 1, 1, 3, 2, 5, 5, 5, 3, 10, 7, 9, 4, 2];
+    let texts: Text[] = ["", "J", "ÅÅ"];
+    fx {
+        loop k in 0..length(cuts) div 2 {
+            let a: Int = cuts[2 * k];
+            let b: Int = cuts[2 * k + 1];
+            loop e in texts {
+                let t1: Text = word;
+                t1[a..b] = e;
+                let t2: Text = word[..a] + e + word[b..];
+                print(t1, "|", t2, " ");
+            }
+            println("");
+        }
+    }
+}

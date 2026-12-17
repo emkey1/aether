@@ -1,0 +1,55 @@
+// campaign: area=twoways oracle=twin,self doc=full:224,240,1331,2286 spec:2571 manual:1407
+// The length of Texts, arrays, rows, fields and maps read every documented way:
+// length(x), len(x), x.len, x.len(), x.length(), x.length and string_len(t).
+// Any disagreement prints FAIL; the twin gives the lengths themselves.
+type Box {
+    items: Int[] = [];
+    name: Text = "";
+}
+
+fn textForms(s: Text) -> Int {
+    let a: Int = length(s);
+    if len(s) != a || s.len != a || s.len() != a || s.length() != a || s.length != a || string_len(s) != a {
+        fx { println("FAIL text forms disagree for [", s, "]"); }
+    }
+    ret a;
+}
+
+fn intForms(xs: Int[]) -> Int {
+    let a: Int = length(xs);
+    if len(xs) != a || xs.len != a || xs.len() != a || xs.length() != a || xs.length != a {
+        fx { println("FAIL array forms disagree at ", a); }
+    }
+    ret a;
+}
+
+fn main() -> Void {
+    let texts: Text[] = ["", "a", "héllo", "日本語", "tab\there", " ", "\\n", "a\nb"];
+    fx {
+        loop t in texts { print(textForms(t), " "); }
+        println("");
+    }
+    let empty: Int[] = [];
+    let one: Int[] = [7];
+    let many: Int[] = [0; 1000];
+    let grid: Int[][] = [[1, 2, 3], [], [4]];
+    let words: Text[] = ["", "", ""];
+    let reals: Real[] = [1.5, -0.0, 2.25];
+    fx {
+        println(intForms(empty), " ", intForms(one), " ", intForms(many), " ", intForms(many[10..]), " ", intForms(sorted(one)));
+        println(length(grid), " ", grid.len, " ", len(grid), " ", grid[0].len, " ", grid[1].length(), " ", len(grid[2]), " ", grid[0].length);
+        println(length(words), " ", words.len(), " ", len(words[0]), " ", words[1].len, " ", reals.length(), " ", len(reals));
+    }
+    let b: Box = new Box { items: [5, 6, 7, 8], name: "box" };
+    let last: Int = b.items[b.items.len - 1];
+    let total: Int = 0;
+    loop i in 0..b.items.len { total = total + b.items[i]; }
+    fx {
+        println(b.items.len, " ", length(b.items), " ", len(b.items), " ", b.items.length(), " ", b.name.len, " ", string_len(b.name), " ", last, " ", total);
+    }
+    let m: Map[Text, Int] = {"a": 1, "b": 2, "c": 3};
+    remove(m, "b");
+    let mi: Map[Int, Text] = {};
+    loop k in -2..3 { mi[k * k] = int_to_text(k); }
+    fx { println(length(m), " ", len(m), " ", length(mi), " ", len(mi)); }
+}

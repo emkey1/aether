@@ -6773,6 +6773,36 @@ static void parWalk(const ParIndex *ix, ParAliases *al, const AST *n) {
         for (int i = 0; i < n->child_count && !isPar; i++) isPar = parSpawnCall(n->children[i]) != NULL;
         if (isPar) parCheckBlock(ix, al, n);
     }
+    /* A par loop's workers, `h[k] = spawn __aether_parloop_N(...)`: a global
+     * the body writes was not checked, where a `par { }` block's is PAR-001.
+     * 8 workers adding to one Int lost most updates, and appending to a
+     * global list stopped with a spurious ARR-003 (the campaign, 2026-12-17).
+     * A warning: such programs ran (D75). */
+    if (n->type == AST_ASSIGN && n->right && n->right->type == AST_THREAD_SPAWN && n->right->left &&
+        n->right->left->type == AST_PROCEDURE_CALL && n->right->left->token &&
+        n->right->left->token->value &&
+        strncmp(n->right->left->token->value, "__aether_parloop_", 17) == 0) {
+        const AST *call = n->right->left;
+        ParAccess acc;
+        memset(&acc, 0, sizeof(acc));
+        acc.ix = ix;
+        for (int i = 0; i < call->child_count; i++) parScan(&acc, call->children[i]);
+        parScan(&acc, call);
+        if (acc.written.count > 0) {
+            char msg[512];
+            snprintf(msg, sizeof(msg),
+                     "the global '%s' is written by the body of this par loop, and its workers run at the "
+                     "same time, so they race on it (lost updates, or a crash on a list). Give each index its "
+                     "own slot, `out[i] = ...` of a list the loop passes, and combine after the loop.",
+                     acc.written.items[0]);
+            int line = call->token->line;
+            aetherSemanticReportCoded("PAR-001", "par", line > 0 ? line : 1, msg, 0);
+        }
+        parSetFree(&acc.written);
+        parSetFree(&acc.used);
+        parSetFree(&acc.locals);
+        free(acc.seen);
+    }
     parWalk(ix, al, n->left);
     parWalk(ix, al, n->right);
     parWalk(ix, al, n->extra);

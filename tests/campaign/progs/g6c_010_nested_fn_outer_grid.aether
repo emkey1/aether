@@ -1,0 +1,72 @@
+// campaign: area=combo oracle=twin doc=full:383,427 full:432,434,1271
+// note: nested fns reading and writing the enclosing function's arrays inside
+// note: loops: a recursive flood fill marking an outer Bool[][] (jagged rows,
+// note: an empty row), a @pure nested fn reading an outer Int[] that the
+// note: enclosing function reassigns between calls (later reads see the new
+// note: value), a nested fn appending to an outer Text[], loops with
+// note: break/continue around the calls, and a recursive enclosing function
+fn islands(grid: Text[]) -> Int[] {
+    let seen: Bool[][] = [];
+    loop r in 0..length(grid) {
+        seen = seen + [[false; length(grid[r])]];
+    }
+    let sizes: Int[] = [];
+    fn fill(r: Int, c: Int) -> Int {
+        if r < 0 || r >= length(grid) { ret 0; }
+        if c < 0 || c >= length(grid[r]) { ret 0; }
+        if seen[r][c] || grid[r][c] != "#" { ret 0; }
+        seen[r][c] = true;
+        ret 1 + fill(r + 1, c) + fill(r - 1, c) + fill(r, c + 1) + fill(r, c - 1);
+    }
+    loop r in 0..length(grid) {
+        if length(grid[r]) == 0 { continue; }
+        loop c in 0..length(grid[r]) {
+            let n: Int = fill(r, c);
+            if n > 0 { sizes = sizes + [n]; }
+        }
+    }
+    ret sizes;
+}
+
+fn windowed(xs: Int[], w: Int) -> Text {
+    let weights: Int[] = [1; w];
+    let log: Text[] = [];
+    @pure
+    fn dot(at: Int) -> Int {
+        let t: Int = 0;
+        loop k in 0..length(weights) { t = t + weights[k] * xs[at + k]; }
+        ret t;
+    }
+    fn note(s: Text) -> Void { log = log + [s]; }
+    loop i in 0..length(xs) - w + 1 {
+        if i == 1 { weights = [w; w]; }
+        let d: Int = dot(i);
+        if d < 0 { note("neg@" + int_to_text(i)); continue; }
+        note(int_to_text(d));
+        if d > 100 { note("big"); break; }
+    }
+    ret join(log, " ");
+}
+
+fn depthSum(xs: Int[], depth: Int) -> Int {
+    let acc: Int = 0;
+    fn add(v: Int) -> Void { acc = acc + v * depth; }
+    loop x in xs { add(x); }
+    if depth < 3 && length(xs) > 1 {
+        acc = acc + depthSum(xs[1..], depth + 1);
+    }
+    ret acc;
+}
+
+fn main() -> Void {
+    let grid: Text[] = ["##..#", "#...", "", "..###", "#", ".#.#.#"];
+    let sizes: Int[] = islands(grid);
+    let none: Text[] = [];
+    fx {
+        loop s in sizes { print(s, " "); }
+        println("| ", length(sizes), " ", sum(sizes), " ", length(islands(none)));
+        println(windowed([3, -9, 4, 1, 60, 5, 2], 2));
+        println(windowed([1, 2], 3), "|");
+        println(depthSum([1, 2, 3, 4], 1));
+    }
+}

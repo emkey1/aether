@@ -1,0 +1,80 @@
+// campaign: area=combo oracle=twin doc=full:1207,1220 full:532,1092,487
+// note: @pure helpers that return tuples and arrays and call each other:
+// note: try_parse_int destructured inside a pure loop (sign, spaces, the
+// note: exact Int limits, one past them), a tuple @post on result.0/.1, a
+// note: tuple forwarded with `ret other(...)`, three-slot tuples, and an
+// note: empty field list giving the (MAX, MIN) sentinels
+const BIG: Int = 9223372036854775807;
+
+@pure
+fn parseAll(fields: Text[]) -> Int[] {
+    let out: Int[] = [];
+    loop f in fields {
+        let (n, ok) = try_parse_int(f);
+        if ok { out = out + [n]; }
+    }
+    ret out;
+}
+
+@pure
+fn badCount(fields: Text[]) -> Int {
+    let bad: Int = 0;
+    loop f in fields {
+        let (n, ok) = try_parse_int(f);
+        if !ok { bad = bad + 1; }
+    }
+    ret bad;
+}
+
+@pure
+@post result.0 <= result.1
+fn ordered(a: Int, b: Int) -> (Int, Int) {
+    if a <= b { ret (a, b); }
+    ret (b, a);
+}
+
+@pure
+fn extremes(xs: Int[]) -> (Int, Int) {
+    let lo: Int = BIG;
+    let hi: Int = -BIG - 1;
+    loop x in xs {
+        let (a, b) = ordered(x, lo);
+        lo = a;
+        let t = ordered(hi, x);
+        hi = t.1;
+    }
+    ret (lo, hi);
+}
+
+@pure
+fn extremesOf(fields: Text[]) -> (Int, Int) {
+    ret extremes(parseAll(fields));
+}
+
+@pure
+fn stats(xs: Int[]) -> (Int, Int, Bool) {
+    let neg: Int = 0;
+    loop x in xs { if x < 0 { neg = neg + 1; } }
+    ret (length(xs), neg, all x in xs: x % 2 == 0);
+}
+
+fn main() -> Void {
+    let fields: Text[] = ["42", " -12 ", "+7", "--7", "12x", "", "9223372036854775807",
+                          "-9223372036854775808", "9223372036854775808", "-9223372036854775809",
+                          "0", "-0", "3.5", " 8"];
+    let nums: Int[] = parseAll(fields);
+    let (lo, hi) = extremesOf(fields);
+    let (n, neg, even) = stats(nums);
+    let none: Text[] = [];
+    let e = extremesOf(none);
+    let s0 = stats(parseAll(none));
+    fx {
+        loop x in nums { print(x, " "); }
+        println("");
+        println(badCount(fields), " ", lo, " ", hi);
+        println(n, " ", neg, " ", even);
+        println(e.0, " ", e.1, " ", e.0 == BIG, " ", s0.0, " ", s0.2);
+        let o = ordered(5, -5);
+        println(o.0, " ", o.1);
+    }
+}

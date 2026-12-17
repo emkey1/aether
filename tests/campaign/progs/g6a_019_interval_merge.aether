@@ -1,0 +1,90 @@
+// campaign: area=programs oracle=twin doc=full:1417,1434,1221,1222,1324,1300
+// note: closed integer intervals from stdin ("lo hi", "lo..hi" or "lo,hi"), bad and
+// note: reversed lines counted; sorted by lo asc then hi desc (two stable passes),
+// note: merged when they overlap or touch (next.lo <= cur.hi + 1); covered count,
+// note: gaps, the longest run; a query list answered by binary search over the
+// note: merged starts with lower_bound; negative and single-point intervals.
+type Span {
+    lo: Int;
+    hi: Int;
+}
+
+fn parseSpan(line: Text) -> Span {
+    let t: Text = replace(replace(trim(line), "..", " "), ",", " ");
+    let parts: Text[] = [];
+    loop p in split(t, " ") { if p != "" { parts = parts + [p]; } }
+    let bad: Span = new Span { lo: 1, hi: 0 };
+    if length(parts) != 2 { ret bad; }
+    let (a, aok) = try_parse_int(parts[0]);
+    let (b, bok) = try_parse_int(parts[1]);
+    if !aok || !bok { ret bad; }
+    ret new Span { lo: a, hi: b };
+}
+
+fn main() -> Void {
+    let spans: Span[] = [];
+    let queries: Int[] = [];
+    let bad: Int = 0;
+    let reversed: Int = 0;
+    fx {
+        loop line in split(read_all_stdin(), "\n") {
+            if trim(line) == "" { continue; }
+            if starts_with(line, "?") {
+                loop q in split(trim(line[1..]), " ") {
+                    let (v, ok) = try_parse_int(q);
+                    if ok { queries = queries + [v]; }
+                }
+                continue;
+            }
+            let s: Span = parseSpan(line);
+            if s.lo > s.hi {
+                if s.lo == 1 && s.hi == 0 { bad = bad + 1; } else { reversed = reversed + 1; }
+            } else {
+                spans = spans + [s];
+            }
+        }
+    }
+    let ordered: Span[] = sorted_by(sorted_by_desc(spans, "hi"), "lo");
+    let merged: Span[] = [];
+    loop s in ordered {
+        let n: Int = length(merged);
+        if n > 0 && s.lo <= merged[n - 1].hi + 1 {
+            merged[n - 1].hi = max(merged[n - 1].hi, s.hi);
+        } else {
+            merged = merged + [new Span { lo: s.lo, hi: s.hi }];
+        }
+    }
+    let covered: Int = 0;
+    let best: Int = 0;
+    loop m in merged {
+        covered = covered + (m.hi - m.lo + 1);
+        if m.hi - m.lo + 1 > merged[best].hi - merged[best].lo + 1 { best = index_of_span(merged, m); }
+    }
+    let starts: Int[] = [];
+    loop m in merged { starts = starts + [m.lo]; }
+    fx {
+        println("spans ", length(spans), " bad ", bad, " reversed ", reversed);
+        print("sorted:");
+        loop s in ordered { print(" [", s.lo, ",", s.hi, "]"); }
+        println("");
+        print("merged:");
+        loop m in merged { print(" [", m.lo, ",", m.hi, "]"); }
+        println("");
+        print("gaps:");
+        loop i in 1..length(merged) { print(" (", merged[i - 1].hi + 1, "..", merged[i].lo - 1, ")"); }
+        println("");
+        if length(merged) > 0 {
+            println("covered ", covered, " longest [", merged[best].lo, ",", merged[best].hi, "]");
+        }
+        loop q in queries {
+            let k: Int = lower_bound(starts, q + 1) - 1;
+            let inside: Bool = k >= 0 && q <= merged[k].hi;
+            println("? ", q, " -> ", if inside { "in [" + int_to_text(merged[k].lo) + "," + int_to_text(merged[k].hi) + "]" } else { "outside" });
+        }
+    }
+}
+
+fn index_of_span(ms: Span[], m: Span) -> Int {
+    loop i in 0..length(ms) { if same(ms[i], m) { ret i; } }
+    ret -1;
+}

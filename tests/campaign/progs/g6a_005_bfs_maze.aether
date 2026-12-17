@@ -1,0 +1,86 @@
+// campaign: area=programs oracle=twin doc=full:831,1142,1146,1329,2333
+// note: shortest paths by BFS over several mazes from stdin (blank-line separated):
+// note: a worklist walked by index (loop head < length(queue)), dist and parent as
+// note: [-1; n] tables, the path drawn back into the rows with s[i] = "*" through
+// note: a bound row; unreachable exits, a missing S, and S next to E.
+fn solve(maze: Text[], id: Int) -> Void {
+    let h: Int = length(maze);
+    let w: Int = 0;
+    loop t in maze { w = max(w, length(t)); }
+    let start: Int = -1;
+    let goal: Int = -1;
+    loop r in 0..h {
+        let cs: Int = index_of(maze[r], "S");
+        let ce: Int = index_of(maze[r], "E");
+        if cs >= 0 && start < 0 { start = r * w + cs; }
+        if ce >= 0 && goal < 0 { goal = r * w + ce; }
+    }
+    if start < 0 || goal < 0 {
+        fx { println("maze ", id, ": missing ", if start < 0 { "S" } else { "E" }); }
+        ret;
+    }
+    let dist: Int[] = [-1; h * w];
+    let parent: Int[] = [-1; h * w];
+    let queue: Int[] = [start];
+    dist[start] = 0;
+    let head: Int = 0;
+    let drs: Int[] = [-1, 0, 1, 0];
+    let dcs: Int[] = [0, 1, 0, -1];
+    loop head < length(queue) {
+        let cur: Int = queue[head];
+        head = head + 1;
+        if cur == goal { break; }
+        loop k in 0..4 {
+            let nr: Int = cur div w + drs[k];
+            let nc: Int = cur % w + dcs[k];
+            if nr >= 0 && nr < h && nc >= 0 && nc < length(maze[nr]) {
+                let nxt: Int = nr * w + nc;
+                if maze[nr][nc] != "#" && dist[nxt] < 0 {
+                    dist[nxt] = dist[cur] + 1;
+                    parent[nxt] = cur;
+                    queue = queue + [nxt];
+                }
+            }
+        }
+    }
+    if dist[goal] < 0 {
+        fx { println("maze ", id, ": no path (explored ", head, ")"); }
+        ret;
+    }
+    let drawn: Text[] = maze;
+    let at: Int = parent[goal];
+    loop at != start {
+        let row: Text = drawn[at div w];
+        row[at % w] = "*";
+        drawn[at div w] = row;
+        at = parent[at];
+    }
+    fx {
+        println("maze ", id, ": length ", dist[goal], " explored ", head);
+        loop line in drawn { println("  ", line); }
+        println("  original row 0 kept: ", maze[0] == drawn[0] || index_of(drawn[0], "*") >= 0);
+    }
+}
+
+fn main() -> Void {
+    let block: Text[] = [];
+    let id: Int = 0;
+    fx {
+        let lines: Text[] = split(read_all_stdin(), "\n");
+        loop line in lines {
+            if trim(line) == "" {
+                if length(block) > 0 {
+                    id = id + 1;
+                    solve(block, id);
+                    block = [];
+                }
+            } else {
+                block = block + [line];
+            }
+        }
+        if length(block) > 0 {
+            id = id + 1;
+            solve(block, id);
+        }
+    }
+}

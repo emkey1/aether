@@ -1,0 +1,93 @@
+// campaign: area=programs oracle=twin doc=full:1205,1221,1417,1434,1522,944,1006
+// note: a sales CSV on stdin: header skipped, blank and # lines skipped, fields
+// note: trimmed, bad lines counted by reason (field count, region, qty, price),
+// note: revenue per region in Maps, a two-key order (revenue desc, then name) by
+// note: two stable sorts, a padded report with :6, :11:2 and a percent column,
+// note: a zero-unit region (avg n/a) and a -0.0 share that must print 0.0.
+type Region {
+    name: Text;
+    revenue: Real;
+    units: Int;
+    lines: Int;
+}
+
+fn padRight(s: Text, w: Int) -> Text {
+    ret s + repeat(" ", w - length(s));
+}
+
+@pure
+fn avgText(rev: Real, units: Int) -> Text {
+    if units == 0 {
+        ret "n/a";
+    }
+    ret format_float(rev / real(units), 3);
+}
+
+fn main() -> Void {
+    let raw: Text = "";
+    fx { raw = read_all_stdin(); }
+    let lines: Text[] = split(raw, "\n");
+    let revenue: Map[Text, Real] = {};
+    let units: Map[Text, Int] = {};
+    let counts: Map[Text, Int] = {};
+    let reasons: Map[Text, Int] = {};
+    let good: Int = 0;
+    let skipped: Int = 0;
+    loop i in 1..length(lines) {
+        let line: Text = trim(lines[i]);
+        if line == "" || starts_with(line, "#") {
+            skipped += 1;
+            continue;
+        }
+        let f: Text[] = split(line, ",");
+        let why: Text = "";
+        if length(f) != 4 {
+            why = "fields";
+        } else {
+            let region: Text = lower(trim(f[0]));
+            let (q, qok) = try_parse_int(trim(f[2]));
+            let (p, pok) = try_parse_real(trim(f[3]));
+            if region == "" {
+                why = "region";
+            } else if !qok || q < 0 {
+                why = "qty";
+            } else if !pok || p < 0.0 {
+                why = "price";
+            } else {
+                revenue[region] = get(revenue, region, 0.0) + real(q) * p;
+                units[region] = get(units, region, 0) + q;
+                counts[region] = get(counts, region, 0) + 1;
+                good += 1;
+            }
+        }
+        if why != "" {
+            reasons[why] = get(reasons, why, 0) + 1;
+        }
+    }
+    let rs: Region[] = [];
+    loop k in revenue {
+        rs = rs + [new Region { name: k, revenue: revenue[k], units: units[k], lines: counts[k] }];
+    }
+    let ordered: Region[] = sorted_by_desc(sorted_by(rs, "name"), "revenue");
+    let total: Real = 0.0;
+    let totalUnits: Int = 0;
+    loop r in ordered {
+        total = total + r.revenue;
+        totalUnits = totalUnits + r.units;
+    }
+    let bad: Int = 0;
+    loop k in reasons { bad = bad + reasons[k]; }
+    fx {
+        println(padRight("region", 8), "units":6, "revenue":11, "share":8, "  avg");
+        loop r in ordered {
+            let share: Real = if total > 0.0 { r.revenue * 100.0 / total } else { 0.0 };
+            println(padRight(r.name, 8), r.units:6, r.revenue:11:2, share:7:1, "%  ", avgText(r.revenue, r.units), " (", r.lines, ")");
+        }
+        println(repeat("-", 40));
+        println(padRight("total", 8), totalUnits:6, total:11:2);
+        println("good ", good, " skipped ", skipped, " bad ", bad);
+        loop k in sorted(keys(reasons)) {
+            println("  ", k, ": ", reasons[k]);
+        }
+    }
+}

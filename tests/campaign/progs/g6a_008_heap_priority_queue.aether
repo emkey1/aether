@@ -1,0 +1,89 @@
+// campaign: area=programs oracle=twin doc=full:1351,1357,1391,1384,1333,1222
+// note: a binary min-heap by hand: the heap is an Int[] of indexes into a Job[]
+// note: table; siftUp/siftDown write the heap parameter and never return it, so
+// note: the caller's array changes (D122) while the jobs table is only read;
+// note: ties on priority pop in arrival order; negative and equal priorities;
+// note: pop and peek on an empty queue; a pop shrinks the heap with a slice.
+type Job {
+    name: Text;
+    prio: Int;
+    seq: Int;
+}
+
+fn before(jobs: Job[], a: Int, b: Int) -> Bool {
+    if jobs[a].prio != jobs[b].prio {
+        ret jobs[a].prio < jobs[b].prio;
+    }
+    ret jobs[a].seq < jobs[b].seq;
+}
+
+fn swapAt(heap: Int[], i: Int, j: Int) -> Void {
+    let t: Int = heap[i];
+    heap[i] = heap[j];
+    heap[j] = t;
+}
+
+fn siftUp(heap: Int[], jobs: Job[], start: Int) -> Void {
+    let i: Int = start;
+    loop i > 0 {
+        let parent: Int = (i - 1) div 2;
+        if !before(jobs, heap[i], heap[parent]) { break; }
+        swapAt(heap, i, parent);
+        i = parent;
+    }
+}
+
+fn siftDown(heap: Int[], jobs: Job[]) -> Void {
+    let i: Int = 0;
+    let n: Int = length(heap);
+    loop {
+        let best: Int = i;
+        let l: Int = 2 * i + 1;
+        let r: Int = l + 1;
+        if l < n && before(jobs, heap[l], heap[best]) { best = l; }
+        if r < n && before(jobs, heap[r], heap[best]) { best = r; }
+        if best == i { break; }
+        swapAt(heap, i, best);
+        i = best;
+    }
+}
+
+fn main() -> Void {
+    let jobs: Job[] = [];
+    let heap: Int[] = [];
+    let maxSize: Int = 0;
+    fx {
+        loop line in split(read_all_stdin(), "\n") {
+            let w: Text[] = split(line, " ");
+            if w[0] == "push" && length(w) == 3 {
+                jobs = jobs + [new Job { name: w[1], prio: parse_int(w[2]), seq: length(jobs) }];
+                heap = heap + [length(jobs) - 1];
+                siftUp(heap, jobs, length(heap) - 1);
+                maxSize = max(maxSize, length(heap));
+            } else if w[0] == "pop" || w[0] == "peek" {
+                if length(heap) == 0 {
+                    println(w[0], ": empty");
+                } else {
+                    let top: Job = jobs[heap[0]];
+                    println(w[0], ": ", top.name, " (", top.prio, ")");
+                    if w[0] == "pop" {
+                        heap[0] = heap[length(heap) - 1];
+                        heap = heap[..length(heap) - 1];
+                        siftDown(heap, jobs);
+                    }
+                }
+            } else if w[0] == "size" {
+                println("size: ", length(heap));
+            }
+        }
+        print("drain:");
+        loop length(heap) > 0 {
+            print(" ", jobs[heap[0]].name);
+            heap[0] = heap[length(heap) - 1];
+            heap = heap[..length(heap) - 1];
+            siftDown(heap, jobs);
+        }
+        println("");
+        println("pushed ", length(jobs), " max size ", maxSize);
+    }
+}

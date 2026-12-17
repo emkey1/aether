@@ -1,0 +1,66 @@
+// campaign: area=programs oracle=twin doc=full:1139,1149,1172,1228,1205,1222
+// note: a run-length codec: every run is <count><char>, a digit or backslash char
+// note: escaped with a backslash so counts stay unambiguous; round trips over the
+// note: empty text, single chars, runs past 9 and 100, digits, backslashes, tabs
+// note: and multi-byte characters; malformed codes (missing char, zero count,
+// note: dangling escape, no count, a count past Int) are reported, not trapped.
+fn encode(s: Text) -> Text {
+    let parts: Text[] = [];
+    let i: Int = 0;
+    loop i < length(s) {
+        let j: Int = i;
+        loop j < length(s) && s[j] == s[i] { j = j + 1; }
+        let c: Text = s[i];
+        if is_digit(c) || c == "\\" { c = "\\" + c; }
+        parts = parts + [int_to_text(j - i), c];
+        i = j;
+    }
+    ret join(parts, "");
+}
+
+fn decode(code: Text) -> (Text, Text) {
+    let out: Text[] = [];
+    let i: Int = 0;
+    loop i < length(code) {
+        let j: Int = i;
+        loop j < length(code) && is_digit(code[j]) { j = j + 1; }
+        if j == i { ret ("", "no count at " + int_to_text(i)); }
+        let (n, ok) = try_parse_int(code[i..j]);
+        if !ok { ret ("", "bad count at " + int_to_text(i)); }
+        if n == 0 { ret ("", "zero count at " + int_to_text(i)); }
+        if j >= length(code) { ret ("", "missing char at " + int_to_text(j)); }
+        let c: Text = code[j];
+        if c == "\\" {
+            if j + 1 >= length(code) { ret ("", "dangling escape at " + int_to_text(j)); }
+            c = code[j + 1];
+            j = j + 1;
+        }
+        out = out + [repeat(c, n)];
+        i = j + 1;
+    }
+    ret (join(out, ""), "");
+}
+
+fn main() -> Void {
+    let samples: Text[] = ["", "a", "aaab", "abc", repeat("x", 12) + "y" + repeat("z", 100),
+        "1112223", "a\\\\b", "\\", "99 bottles", "\t\t  \t", "ééé日日本", "aAaA", "0"];
+    let ok: Int = 0;
+    loop s in samples {
+        let code: Text = encode(s);
+        let (back, err) = decode(code);
+        let same: Bool = err == "" && back == s;
+        if same { ok = ok + 1; }
+        fx {
+            println("[", replace(s, "\t", "<t>"), "] len ", length(s), " -> [", replace(code, "\t", "<t>"), "] ", length(code), if same { " ok" } else { " MISMATCH " + err });
+        }
+    }
+    let bad: Text[] = ["3", "a", "0a", "2\\", "12", "3a0b", "99999999999999999999x", "2\\x1y", "-1a"];
+    fx {
+        println("round trips ", ok, "/", length(samples));
+        loop code in bad {
+            let (text, err) = decode(code);
+            if err == "" { println("decode [", code, "] = [", text, "]"); }
+            else { println("decode [", code, "] error: ", err); }
+        }
+    }
+}

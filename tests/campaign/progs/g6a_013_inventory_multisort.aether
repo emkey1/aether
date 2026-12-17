@@ -1,0 +1,62 @@
+// campaign: area=programs oracle=twin doc=full:1409,1417,1430,1434,1229,940,1006
+// note: an inventory from stdin (sku|category|price|qty), sorted by three keys with
+// note: three stable sorted_by passes (category asc, price desc, sku asc): code
+// note: point order puts "Zeta" before "alpha", equal prices fall back to sku, and
+// note: -0.0 ties 0.0; per-category subtotals with :10:2, a stock value share by
+// note: format_float, and sorted_desc/unique/binary_search over the prices.
+type Item {
+    sku: Text;
+    category: Text;
+    price: Real;
+    qty: Int;
+}
+
+fn main() -> Void {
+    let items: Item[] = [];
+    let rejected: Text[] = [];
+    fx {
+        loop line in split(read_all_stdin(), "\n") {
+            if line == "" { continue; }
+            let f: Text[] = split(line, "|");
+            if length(f) != 4 { rejected = rejected + [line]; continue; }
+            let (p, pok) = try_parse_real(f[2]);
+            let (q, qok) = try_parse_int(f[3]);
+            if !pok || !qok || f[0] == "" {
+                rejected = rejected + [line];
+            } else {
+                items = items + [new Item { sku: f[0], category: f[1], price: p, qty: q }];
+            }
+        }
+    }
+    let ordered: Item[] = sorted_by(sorted_by_desc(sorted_by(items, "sku"), "price"), "category");
+    let grand: Real = 0.0;
+    loop it in items { grand = grand + it.price * real(it.qty); }
+    let prices: Real[] = [];
+    loop it in items { prices = prices + [it.price]; }
+    let distinct: Real[] = sorted(unique(prices));
+    fx {
+        let cat: Text = "";
+        let sub: Real = 0.0;
+        loop i in 0..length(ordered) {
+            let it: Item = ordered[i];
+            if it.category != cat {
+                cat = it.category;
+                sub = 0.0;
+                println("[", cat, "]");
+            }
+            let value: Real = it.price * real(it.qty);
+            sub = sub + value;
+            println("  ", it.sku, repeat(".", 10 - length(it.sku)), it.price:9:2, " x", it.qty:4, " =", value:10:2);
+            if i == length(ordered) - 1 || ordered[i + 1].category != cat {
+                let share: Text = if grand == 0.0 { "-" } else { format_float(sub * 100.0 / grand, 1) + "%" };
+                println("  subtotal", sub:24:2, " (", share, ")");
+            }
+        }
+        println("grand ", grand:0:2, " items ", length(items), " rejected ", length(rejected));
+        loop r in rejected { println("  rejected: ", r); }
+        print("distinct prices:");
+        loop p in distinct { print(" ", p); }
+        println("");
+        println("top price ", sorted_desc(prices)[0], " index of 4.5: ", binary_search(distinct, 4.5), " lower_bound 3.0: ", lower_bound(distinct, 3.0));
+    }
+}

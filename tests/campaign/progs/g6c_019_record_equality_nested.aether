@@ -1,0 +1,85 @@
+// campaign: area=combo oracle=twin doc=full:1340,1345 spec:2291 full:460
+// note: == and != on records three levels deep (a record holding an array of
+// note: records holding records, a Text[] and a Map[Text, Real]), on arrays of
+// note: records, and on tuples returned by methods; same() for identity; a
+// note: copied Seg[] shares its records, so a write through it breaks the
+// note: equality, and rebuilding fresh records restores it; 0.0 == -0.0
+type Pt {
+    x: Int;
+    y: Int;
+}
+
+type Seg {
+    a: Pt;
+    b: Pt;
+    tags: Text[] = [];
+}
+
+type Shape {
+    name: Text;
+    segs: Seg[] = [];
+    meta: Map[Text, Real];
+
+    fn ends() -> (Int, Int) {
+        if length(self.segs) == 0 { ret (0, 0); }
+        ret (self.segs[0].a.x, self.segs[length(self.segs) - 1].b.y);
+    }
+}
+
+fn seg(x1: Int, y1: Int, x2: Int, y2: Int) -> Seg {
+    ret new Seg { a: new Pt { x: x1, y: y1 }, b: new Pt { x: x2, y: y2 } };
+}
+
+fn build(name: Text, z: Real) -> Shape {
+    let s: Shape = new Shape { name: name };
+    s.segs = s.segs + [seg(0, 0, 3, 4)];
+    s.segs = s.segs + [seg(3, 4, -1, 7)];
+    s.segs[1].tags = ["last", "diag"];
+    s.meta["len"] = 5.0;
+    s.meta["z"] = z;
+    ret s;
+}
+
+fn main() -> Void {
+    let s1: Shape = build("tri", 0.0);
+    let s2: Shape = build("tri", -0.0);
+    let s3: Shape = build("Tri", 0.0);
+    let e1: Shape = new Shape { name: "e" };
+    let e2: Shape = new Shape { name: "e" };
+    let t1 = s1.ends();
+    let t2 = s2.ends();
+    let t3 = e1.ends();
+    fx {
+        println(s1 == s2, " ", s1 != s2, " ", same(s1, s2), " ", s1 == s3, " ", e1 == e2, " ", e1 == s1);
+        println(t1 == t2, " ", t1 != t3, " ", t1.0, " ", t1.1, " ", s1.segs == s2.segs, " ", s1.segs[0] == s2.segs[0], " ", s1.segs[0] == s2.segs[1]);
+    }
+    s2.segs[1].b.y = 8;
+    let afterDeep: Bool = s1 == s2;
+    let t4 = s2.ends();
+    s2.segs[1].b.y = 7;
+    let restored: Bool = s1 == s2;
+    s2.segs[1].tags = s2.segs[1].tags + ["x"];
+    let tagsDiffer: Bool = s1 == s2;
+    s2.segs[1].tags = s2.segs[1].tags[..2];
+    s2.meta["extra"] = 1.0;
+    let metaDiffer: Bool = s1 == s2;
+    remove(s2.meta, "extra");
+    let metaBack: Bool = s1 == s2;
+    let shared: Seg[] = s1.segs;
+    shared[0].a.x = 9;
+    let viaShared: Bool = s1 == s2;
+    let fresh: Seg[] = [];
+    loop sg in s2.segs {
+        let c: Seg = new Seg { a: new Pt { x: sg.a.x, y: sg.a.y }, b: new Pt { x: sg.b.x, y: sg.b.y }, tags: sg.tags };
+        fresh = fresh + [c];
+    }
+    s1.segs = fresh;
+    let rebuilt: Bool = s1 == s2;
+    let notSame: Bool = same(s1.segs[0], s2.segs[0]);
+    fresh[0].a.y = 5;
+    let freshArrCopy: Bool = s1 == s2;
+    fx {
+        println(afterDeep, " ", t4.1, " ", restored, " ", tagsDiffer, " ", metaDiffer, " ", metaBack);
+        println(viaShared, " ", s1.segs[0].a.x, " ", rebuilt, " ", notSame, " ", freshArrCopy, " ", s1.segs[0].a.y);
+    }
+}

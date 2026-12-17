@@ -1,0 +1,59 @@
+// campaign: area=twoways oracle=twin doc=full:1142,1143,1301,1319 spec:1815 manual:1390
+// Slices against index loops that build the same pieces: every in-range (a, b)
+// of a 6-element array including the empty ends, open bounds, a slice of a
+// slice, a row of a table, a field; and Text slices, which are cut at the end
+// and give "" when the start is after the stop (arrays would stop instead).
+type Holder {
+    items: Int[] = [];
+}
+
+fn byLoop(xs: Int[], a: Int, b: Int) -> Int[] {
+    let out: Int[] = [];
+    loop i in a..b { out = out + [xs[i]]; }
+    ret out;
+}
+
+fn show(xs: Int[]) -> Text {
+    let parts: Text[] = [];
+    loop x in xs { parts = parts + [int_to_text(x)]; }
+    ret "[" + join(parts, " ") + "]";
+}
+
+fn textLoop(s: Text, a: Int, b: Int) -> Text {
+    let out: Text = "";
+    let i: Int = a;
+    loop i < b && i < length(s) { out = out + s[i]; i = i + 1; }
+    ret out;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [10, -1, 7, 0, 99, -50];
+    let n: Int = length(xs);
+    let bad: Int = 0;
+    let shown: Int = 0;
+    loop a in 0..n + 1 {
+        loop b in a..n + 1 {
+            if xs[a..b] != byLoop(xs, a, b) { bad = bad + 1; }
+            shown = shown + length(xs[a..b]);
+        }
+    }
+    fx { println(bad, " ", shown); }
+    fx {
+        println(show(xs[2..]), " ", show(byLoop(xs, 2, n)), " ", show(xs[..3]), " ", show(byLoop(xs, 0, 3)));
+        println(show(xs[n..]), " ", show(xs[..0]), " ", show(xs[3..3]), " ", show(xs[1..][..2]), " ", show(xs[1..5][1..3]));
+    }
+    let grid: Int[][] = [[1, 2, 3], [4, 5, 6, 7], []];
+    let h: Holder = new Holder { items: [5, 6, 7, 8, 9] };
+    fx {
+        println(show(grid[1][1..]), " ", show(byLoop(grid[1], 1, 4)), " ", show(grid[2][0..0]), " ", show(h.items[1..4]), " ", show(byLoop(h.items, 1, 4)));
+    }
+    let s: Text = "héllo, wörld";
+    let cuts: Int[] = [0, 0, 0, 3, 2, 9, 5, 100, 12, 12, 13, 20, 4, 2, 7, 1];
+    fx {
+        loop k in 0..length(cuts) div 2 {
+            let a: Int = cuts[2 * k];
+            let b: Int = cuts[2 * k + 1];
+            println("[", s[a..b], "] [", textLoop(s, a, b), "] [", s[a..], "] [", s[..b], "]");
+        }
+    }
+}

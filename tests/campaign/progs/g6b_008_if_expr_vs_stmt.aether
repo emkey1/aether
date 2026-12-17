@@ -1,0 +1,79 @@
+// campaign: area=twoways oracle=twin doc=full:722,754,765 spec:1445,1864,2568 manual:1157
+// The same choices written as if-expressions (with `else if` chains, as call
+// arguments, indexes, operands, `ret` values and array values), as
+// if-statements, as sequential `if` + `ret`, and as the `c ? a : b` leniency.
+// Only the chosen branch may run: a branch's call bumps a counter.
+type Calls {
+    n: Int = 0;
+}
+
+fn noted(c: Calls, v: Int) -> Int {
+    c.n = c.n + 1;
+    ret v;
+}
+
+fn gradeExpr(s: Int) -> Text {
+    ret if s >= 90 { "A" } else if s >= 80 { "B" } else if s > -9223372036854775807 - 1 { "C" } else { "MIN" };
+}
+
+fn gradeStmt(s: Int) -> Text {
+    let g: Text = "";
+    if s >= 90 {
+        g = "A";
+    } else if s >= 80 {
+        g = "B";
+    } else if s > -9223372036854775807 - 1 {
+        g = "C";
+    } else {
+        g = "MIN";
+    }
+    ret g;
+}
+
+fn gradeRet(s: Int) -> Text {
+    if s >= 90 { ret "A"; }
+    if s >= 80 { ret "B"; }
+    if s > -9223372036854775807 - 1 { ret "C"; }
+    ret "MIN";
+}
+
+fn gradeTern(s: Int) -> Text {
+    let hi: Text = s >= 90 ? "A" : "B";
+    let lo: Text = s > -9223372036854775807 - 1 ? "C" : "MIN";
+    ret s >= 80 ? hi : lo;
+}
+
+fn main() -> Void {
+    let scores: Int[] = [100, 90, 89, 80, 79, 0, -1, 9223372036854775807, -9223372036854775807 - 1];
+    fx {
+        loop s in scores { print(gradeExpr(s), gradeStmt(s), gradeRet(s), gradeTern(s), " "); }
+        println("");
+    }
+    let ys: Int[] = [5, 6, 7];
+    let c1: Calls = new Calls();
+    let c2: Calls = new Calls();
+    let sum1: Int = 0;
+    let sum2: Int = 0;
+    let text1: Text = "";
+    let text2: Text = "";
+    let r1: Real = 0.0;
+    let r2: Real = 0.0;
+    loop i in -2..4 {
+        let flag: Bool = i % 2 == 0;
+        sum1 = sum1 + (if flag { noted(c1, i) } else { noted(c1, -i) * 10 }) + ys[if i > 0 { 2 } else { 0 }];
+        if flag { sum2 = sum2 + noted(c2, i); } else { sum2 = sum2 + noted(c2, -i) * 10; }
+        if i > 0 { sum2 = sum2 + ys[2]; } else { sum2 = sum2 + ys[0]; }
+        text1 = text1 + (if flag { "e" } else if i < 0 { "n" } else { "o" });
+        if flag { text2 = text2 + "e"; } else if i < 0 { text2 = text2 + "n"; } else { text2 = text2 + "o"; }
+        r1 = r1 + max(if flag { 1.5 } else { -0.5 }, 0.25);
+        if flag { r2 = r2 + max(1.5, 0.25); } else { r2 = r2 + max(-0.5, 0.25); }
+    }
+    let pick: Bool = length(ys) > 2;
+    let arr1: Int[] = if pick { ys[1..] } else { [] };
+    let arr2: Int[] = [];
+    if pick { arr2 = ys[1..]; }
+    fx {
+        println(sum1, " ", sum2, " ", c1.n, " ", c2.n, " ", text1, " ", text2, " ", r1, " ", r2);
+        println(arr1 == arr2, " ", length(arr1), " ", (if pick { "picked" } else { "not" }) == "picked");
+    }
+}

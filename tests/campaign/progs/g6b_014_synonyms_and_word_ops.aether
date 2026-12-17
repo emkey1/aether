@@ -1,0 +1,123 @@
+// campaign: area=twoways oracle=twin,self doc=full:220,223,231,233,234,235,236,334,336,337,927,1011,1171 spec:1477,2403,2565,2573 manual:1406
+// Documented synonym pairs computed side by side: `==` / string_eq,
+// upper / upcase / toupper, trim(s) / s.trim(), split(s, d) / s.split(d),
+// Float / Real and String / Text, int / Int / trunc, real / Real, bool / Bool,
+// pow / power, real_to_text / Text `+` a Real / println, int_to_text / Text `+`
+// an Int, format_float(r, d) / r:0:d / r:.d; and the word operators against
+// their symbols, which the docs call exact synonyms: and/&&, or/||, not/! (also
+// on an Int: `!n` is `n == 0`), xor/^, mod/%, with mixed precedence
+// (`not a and b`, `a or b and c`), negative operands, bitwise NOT as `x ^ -1`,
+// and short-circuit: a decided `and`/`or` skips its right side, while Bool
+// `&`/`|` evaluate both. Mismatches print FAIL; the twin pins the values.
+type Tally {
+    n: Int = 0;
+}
+
+fn seen(t: Tally, v: Bool) -> Bool {
+    t.n = t.n + 1;
+    ret v;
+}
+
+fn shout(s: String) -> String {
+    ret upcase(s);
+}
+
+fn main() -> Void {
+    let words: Text[] = ["", "a", "A", "ab", "abc", "héllo", "  pad  ", "MiXeD 42!"];
+    fx {
+        loop a in words {
+            loop b in words {
+                if (a == b) != string_eq(a, b) { println("FAIL eq ", a, "|", b); }
+            }
+            if upper(a) != upcase(a) || upper(a) != toupper(a) || upper(a) != shout(a) { println("FAIL upper ", a); }
+            if trim(a) != a.trim() { println("FAIL trim ", a); }
+            print("[", upper(a), "|", trim(a), "] ");
+        }
+        println("");
+    }
+    let csv: Text = ",a,,b c,";
+    let p1: Text[] = split(csv, ",");
+    let p2: Text[] = csv.split(",");
+    let p3: Text[] = split("", ",");
+    let p4: Text[] = "".split(",");
+    fx { println(p1 == p2, " ", length(p1), " ", join(p2, "/"), " ", p3 == p4, " ", length(p4)); }
+    let reals: Real[] = [2.7, -2.7, 0.5, -0.5, 0.0, 1e15, -123456.999];
+    fx {
+        loop r in reals {
+            let f: Float = r;
+            if int(r) != Int(r) || int(r) != trunc(r) || f != r { println("FAIL cast ", r); }
+            print(int(r), " ");
+        }
+        println("");
+    }
+    let ints: Int[] = [0, 1, -1, 7, -9223372036854775807 - 1];
+    fx {
+        loop n in ints {
+            if real(n) != Real(n) || real(n) != n * 1.0 || bool(n) != Bool(n) || bool(n) != (n != 0) { println("FAIL widen ", n); }
+            print(real(n), ":", bool(n), " ");
+        }
+        println("");
+        println(pow(2, 10), " ", power(2, 10), " ", pow(2.0, -2.0), " ", power(2.0, -2.0), " ", pow(9.0, 0.5) == power(9.0, 0.5));
+    }
+    let vals: Real[] = [0.1 + 0.2, 2.5, 100.0, 1e20, 1e16, 1e15, 1e-7, 0.000123, 123456789.125, -3.0];
+    fx {
+        loop r in vals {
+            let viaPlus: Text = "" + r;
+            let viaNamed: Text = "r=" + r;
+            if viaPlus != real_to_text(r) || viaNamed != "r=" + real_to_text(r) { println("FAIL real text ", r); }
+            println(real_to_text(r), " ", r, " ", viaPlus);
+        }
+    }
+    let ns: Int[] = [0, -5, 9223372036854775807];
+    fx {
+        loop n in ns {
+            let t: Text = "" + n;
+            if t != int_to_text(n) { println("FAIL int text ", n); }
+            print(t, " ");
+        }
+        println("");
+    }
+    let fs: Real[] = [2.675, 2.665, 0.125, -0.4, 1.005, 999.9951, 3.14159];
+    fx {
+        loop r in fs {
+            println(format_float(r, 2), "|", r:0:2, "|", r:.2, "|", format_float(r), "|", r:0:6, "|", format_float(r, 0), "|", r:0:0);
+        }
+    }
+    let bs: Bool[] = [false, true];
+    fx {
+        loop a in bs {
+            loop b in bs {
+                loop c in bs {
+                    let w: Bool = not a and b or c and not b;
+                    let s: Bool = !a && b || c && !b;
+                    let w2: Bool = a or b and c;
+                    let s2: Bool = a || (b && c);
+                    let x1: Bool = a xor b xor c;
+                    let x2: Bool = a ^ b ^ c;
+                    print(w, s, w2, s2, x1, x2, " ");
+                }
+            }
+        }
+        println("");
+    }
+    let wns: Int[] = [-7, -1, 0, 1, 6, 255, -9223372036854775807 - 1, 9223372036854775807];
+    let ds: Int[] = [3, -3, 1, 7];
+    fx {
+        loop n in wns {
+            print(not n, !n, n == 0, " ", n xor -1, " ", n ^ -1, " ");
+            loop d in ds { print(n mod d, ",", n % d, ";"); }
+            println("");
+        }
+        println(6 xor 3, " ", 6 ^ 3, " ", 12 & 10 xor 1, " ", (12 & 10) ^ 1, " ", 5 mod 3 * 2, " ", (5 % 3) * 2);
+    }
+    let t1: Tally = new Tally();
+    let t2: Tally = new Tally();
+    let t3: Tally = new Tally();
+    let r1: Bool = seen(t1, false) and seen(t1, true);
+    let r2: Bool = seen(t2, false) && seen(t2, true);
+    let r3: Bool = seen(t1, true) or seen(t1, false);
+    let r4: Bool = seen(t2, true) || seen(t2, false);
+    let r5: Bool = seen(t3, false) & seen(t3, true);
+    let r6: Bool = seen(t3, true) | seen(t3, false);
+    fx { println(r1, r2, r3, r4, r5, r6, " ", t1.n, " ", t2.n, " ", t3.n); }
+}

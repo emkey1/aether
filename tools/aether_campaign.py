@@ -133,7 +133,9 @@ def uncoded_lines(err):
             coded_block = False
         if coded_block:
             continue
-        if ERRORISH.search(line):
+        # A message that names its source line and carries no code is uncoded
+        # whatever its words ("read_lines: 'x' has too many lines." passed).
+        if ERRORISH.search(line) or re.match(r"^\S+\.aether:\d+: ", line):
             bad.append(line.strip())
     return bad
 

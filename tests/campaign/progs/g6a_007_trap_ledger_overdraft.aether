@@ -1,0 +1,53 @@
+// campaign: area=programs oracle=twin expect=trap=CON-001 doc=full:1092,1095,2304,manual:1812,manual:1820
+// note: a payroll batch read from stdin debits one account per line through a
+// note: method whose two stacked @pre lines are its only guard; lines before the
+// note: overdraft print, then the @pre fails with CON-001 (exit 1) and nothing
+// note: after it runs, not even the summary.
+type Account {
+    owner: Text;
+    balance: Int = 0;
+    debits: Int = 0;
+
+    @pre amount > 0
+    @pre amount <= self.balance
+    @post self.balance >= 0
+    fn withdraw(amount: Int) -> Int {
+        self.balance = self.balance - amount;
+        self.debits = self.debits + 1;
+        ret self.balance;
+    }
+}
+
+fn parseLine(line: Text) -> (Text, Int) {
+    let parts: Text[] = split(line, ":");
+    if length(parts) != 2 {
+        ret ("", 0);
+    }
+    let (n, ok) = try_parse_int(parts[1]);
+    if !ok {
+        ret ("", 0);
+    }
+    ret (trim(parts[0]), n);
+}
+
+fn main() -> Void {
+    let payroll: Account = new Account { owner: "payroll", balance: 1000 };
+    let paid: Int = 0;
+    let skipped: Int = 0;
+    fx {
+        let line: Text = read_line();
+        loop line != "" {
+            let (who, amount) = parseLine(line);
+            if who == "" {
+                skipped = skipped + 1;
+                println("skip [", line, "]");
+            } else {
+                let left: Int = payroll.withdraw(amount);
+                paid = paid + amount;
+                println(who, " paid ", amount, ", left ", left:5);
+            }
+            line = read_line();
+        }
+        println("paid ", paid, " in ", payroll.debits, " debits, skipped ", skipped);
+    }
+}
