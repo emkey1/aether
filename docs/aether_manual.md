@@ -1,6 +1,6 @@
 # The Aether Manual
 
-*For people learning and using Aether 1.2.*
+*For people learning and using Aether 1.21.*
 
 Aether is a small, statically typed programming language designed to be written
 by language models, and read, reviewed and run by people. This manual teaches
@@ -2831,24 +2831,25 @@ program at once, from any function.
 Aether carries two version numbers, and `--version` prints both, for example:
 
 ```text
-Aether Compiler Version: 2026-12-08-11 (1.2)
+Aether Compiler Version: 2026-12-17-3 (1.21)
 ```
 
-- **The date version** (`2026-12-08-11`, from the file `VERSION`) changes with
+- **The date version** (`2026-12-17-3`, from the file `VERSION`) changes with
   every change to what programs compile or print: the date, and a counter for
   that day. Each one has an entry in `CHANGELOG.md`. Tools pin to it; it is the
   first word after `Version:`.
-- **The release label** (`1.2`, from the file `RELEASE`) names releases:
-  the betas `1.0-beta1` to `1.0-beta17`, then `1.0`, `1.01`, `1.1` and `1.2`. A
+- **The release label** (`1.21`, from the file `RELEASE`) names releases:
+  the betas `1.0-beta1` to `1.0-beta17`, then `1.0`, `1.01`, `1.1`, `1.2` and `1.21`. A
   label reads as a decimal number in hundredths: `1.1` is `1.10`, the owner's
   name for the release after `1.01`, which carried far more than its planned
   diagnostics (D116), and `1.2` is `1.20`, the owner's name for the release
-  after `1.1` (D120). The next ones are `1.21`, `1.22`, and so on.
-  Between releases the label is the next release plus `-dev` (`1.01-dev`, `1.11-dev`, `1.21-dev`).
+  after `1.1` (D120); `1.21` follows it (D151). The next ones are `1.22`, `1.23`,
+  and so on. Between releases the label is the next release plus `-dev` (`1.01-dev`,
+  `1.11-dev`, `1.21-dev`, `1.22-dev`).
   Each release is a git tag of the same name; dev labels are never tagged.
 
 A program can read both with `aether_version()`, which returns the text inside
-the version line, such as `"2026-12-08-11 (1.2)"`.
+the version line, such as `"2026-12-17-3 (1.21)"`.
 
 ### The compatibility freeze
 
@@ -2880,7 +2881,13 @@ changes of meaning. What may still change:
   refusing it: the caller's array now grows, where under 1.1 it kept its length.
   D123 makes a write to a slice go through, and D120 takes the changes of
   `2026-12-04-7` to `2026-12-08-11` that have no row of their own as a set; the
-  1.2 release notes list what a 1.1 program sees.
+  1.2 release notes list what a 1.1 program sees. `1.21` adds the owner's
+  decisions of 2026-12-17 on what a bug-hunting campaign found: thirteen forms
+  that compiled are refused with a coded error, freeze breaks the owner
+  accepted (among them `ret value;` in a `-> Void` function, which dropped the
+  value, D128), and nine behaviours give the output their rows state, such as
+  `/` in a `const` folding to a Real (D140) and a map's array written back
+  after a call that writes it (D141); the 1.21 release notes list them.
 
 Before that the language was in beta, from `1.0-beta1` on 2026-10-20 to
 `1.0-beta17` on 2026-10-27. The freeze applied in intent, but a breaking

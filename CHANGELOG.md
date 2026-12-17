@@ -17,6 +17,15 @@ genuinely behind. Each bump should add an entry below.
 
 ## 2026-12-17-3
 
+**Release `1.21`** (D75, D151): declared by the owner on 2026-12-17 and tagged `1.21`; `--version` prints
+`Aether Compiler Version: 2026-12-17-3 (1.21)`. It carries the 113 languages `2026-12-08-12` to `2026-12-17-3`: all of
+`main` on that date, the bug-hunting campaign's branch merged into it. Under D75 as amended on 2026-11-28, D127 to D150 are
+the owner's decisions on what the campaign found: thirteen forms that compiled are refused with a coded error (D127 to D138,
+D149), freeze breaks the owner accepted (D97, Q7); D139 to D141, D144, D145 and D147 change what a program prints or does,
+and D142, D143 and D146 what a builtin returns. A census of 26,094 distinct programs finds 15 that compiled and are refused
+now, all D128's `ret value;` in a `-> Void` function, none of which printed its task's output. KPI S reads by paired replay, as at 1.2: of 274 archived first attempts, 242 graded passes as archived and 217 on the release binary (217 on 1.2), all 43 moves waived and none unwaived; its
+`bench/results/instrument_log.csv` row is logged right after the tag. Re-graded on 1.2 and on the release binary, 38 of 57,646 archived attempts (35,164 from the boards, 22,482 from the fine-tunes' scoring) change grade, none from a pass or into `silent_wrong`, and no unwaived regression is new (`results/decisions/campaign_d127_d150_2026-12-17.md`). Known at the tag: the 1.21 release notes' list.
+
 This version and `2026-12-16-1` below were built on the campaign branch, whose commits print
 `2026-12-17-1` (`2bf3ef5`) or `2026-12-17-2` (`3fef3b2` to `a730f95`) for this one; `main`'s `2026-12-17-1` and
 `2026-12-17-2` (`system_info`) came between them, and `main` gains both with this version.
