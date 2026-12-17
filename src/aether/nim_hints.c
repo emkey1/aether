@@ -85,6 +85,17 @@ static bool startsWith(const char *a, const char *b, const char *w) {
     return (size_t)(b - a) >= n && !memcmp(a, w, n);
 }
 
+/* `strstr(a, s)` held to the line [a, e): no mark holds a newline, so it finds
+ * what strstr finds on the line, without reading the rest of the program
+ * (unbounded, a page of short lines took aetherLooksLikeNim quadratic time,
+ * 41 s for 44 KB of model prose) */
+static const char *lineFind(const char *a, const char *e, const char *s) {
+    size_t n = strlen(s);
+    for (const char *c = a; c + n <= e; c++)
+        if (*c == *s && !memcmp(c, s, n)) return c;
+    return NULL;
+}
+
 static bool startsWord(const char *a, const char *b, const char *w) {
     size_t n = strlen(w);
     return startsWith(a, b, w) && (a + n == b || !wordCh(a[n]));
@@ -3182,7 +3193,7 @@ bool aetherLooksLikeNim(const char *src) {
                                               "mgetOrPut(", "newSeq[", "toTable(", "proc (", "proc(",
                                               "initCountTable[", ".mapIt(", NULL };
             for (int i = 0; sm[i]; i++) {
-                const char *f = strstr(a, sm[i]);
+                const char *f = lineFind(a, le, sm[i]);
                 if (f && f < b) {
                     strong++;
                     break;
@@ -3200,7 +3211,7 @@ bool aetherLooksLikeNim(const char *src) {
             else {
                 static const char *const wm[] = { "@[", " notin ", "seq[", "&\"", "fmt\"", NULL };
                 for (int i = 0; wm[i]; i++) {
-                    const char *f = strstr(a, wm[i]);
+                    const char *f = lineFind(a, le, wm[i]);
                     /* `&"` and `fmt"` open a string, not close one (`import "fmt"`) */
                     if (f && f < b && (i < 3 || f == a || (f[-1] != '"' && !wordCh(f[-1])))) {
                         weak++;

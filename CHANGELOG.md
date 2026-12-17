@@ -68,13 +68,19 @@ and D140, D141, D144, D145 and D147 change what a program that compiled prints.
   `const D: Real = RATE * 2;` with an Int beside a Real folds as a Real, where it was the uncoded "Mixing real and
   integer in constant expression." (`const_real_int_mixed_pass`); `1 << 3` and `6 & 3` fold in a const
   (`const_bitwise_pass`); "too many constants" is printed once per compile; and the `2026-12-16-1` engine lines
-  above, with `extension_method_declared_late_pass`, `toon_encode_record_chain_pass`, `toon_parse_file_bad_fail`,
+  below, with `extension_method_declared_late_pass`, `toon_encode_record_chain_pass`, `toon_parse_file_bad_fail`,
   `exit_text_arg_fail`, `read_lines_too_many_fail`, `text_slice_huge_start_pass`, `toon_len_scalar_fail` and
   `write_file_directory_hint_fail`.
 - Spec: an if-expression may be the left operand of a binary operator, `if c { a } else { b } + 10` is
   `(if c { a } else { b }) + 10` (D150, `G.IfExpr.3`). Docs: the full guide's FLOW-002 line; the spec's `0x`,
   const `/`, `min`/`max` of Bools and map-element write-back; the manual's `mkdir`, `read_line`, TOON path,
   `@post` and D141 lines.
+- Compile time, found by the paired replay against 1.2: a page of a model's prose, thousands of short lines, took
+  minutes to refuse (44 KB, 41 s; 1.2 took under a second), and six archived attempts timed out. Since `2026-12-10-3`
+  the Nim module's marks were searched to the end of the program from each line, and each error the muted forward
+  pre-pass reports ran every other-language module over the whole program. The marks are searched on their line,
+  and the muted pre-pass tells no other language's line, its text being thrown away. No diagnostic changes (all
+  fixtures as before); the six attempts take under 0.4 s (`prose_page_quick_fail`, 28,000 lines: 0.6 s).
 
 ## 2026-12-17-1
 

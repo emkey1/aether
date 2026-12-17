@@ -925,33 +925,40 @@ void reportAetherAstError(const char *path, int line, const char *kind,
      * Perl's: a Perl program mended part way can pass for Julia's, and
      * Perl's own marks pass for no other's; Dart's marks pass for no other's
      * either */
-    /* a Visual Basic program's line first: its `End If` and `Dim` pass for no other's (vb_hints.c) */
-    const char *lua = aetherVbLineHint(line);
-    /* then PowerShell's: its `$` names, `-eq` and `@(...)` (ps_hints.c) */
-    if (!lua) lua = aetherPsLineHint(line);
-    /* then Bash's: its `fi`, `done` and `${...}` (sh_hints.c) */
-    if (!lua) lua = aetherShLineHint(line);
-    /* then Zig's (zig_hints.c), then Nim's (nim_hints.c), then F#'s (fsharp_hints.c), then Swift's (swift_hints.c),
-     * then C#'s (cs_hints.c) */
-    if (!lua) lua = aetherZigLineHint(line);
-    if (!lua) lua = aetherNimLineHint(line);
-    if (!lua) lua = aetherFSharpLineHint(line);
-    if (!lua) lua = aetherSwiftLineHint(line);
-    if (!lua) lua = aetherCsLineHint(line);
-    if (!lua) lua = aetherPascalLineHint(line);
-    if (!lua) lua = aetherFortranLineHint(line);
-    if (!lua) lua = aetherMatlabLineHint(line);
-    if (!lua) lua = aetherPerlLineHint(line);
-    if (!lua) lua = aetherDartLineHint(line);
-    if (!lua) lua = aetherRLineHint(line);
-    if (!lua) lua = aetherHaskellLineHint(line);
-    if (!lua) lua = aetherCLineHint(line);
-    if (!lua) lua = aetherPyLineHint(line);
-    if (!lua) lua = aetherLuaLineHint(line);
-    if (!lua) lua = aetherScalaLineHint(line);
-    if (!lua) lua = aetherJuliaLineHint(line);
-    if (!lua) lua = aetherElixirLineHint(line);
-    if (!lua) lua = aetherOcamlLineHint(line);
+    /* The forward-declaration pre-pass reports with stderr muted and its text is
+     * thrown away, so it tells no other language's line: on a page of prose each
+     * of its thousands of reports ran every module below over the whole program
+     * (44 KB took 41 s; the modules keep no state from a muted pass) */
+    const char *lua = NULL;
+    if (!aetherStderrMuted()) {
+        /* a Visual Basic program's line first: its `End If` and `Dim` pass for no other's (vb_hints.c) */
+        lua = aetherVbLineHint(line);
+        /* then PowerShell's: its `$` names, `-eq` and `@(...)` (ps_hints.c) */
+        if (!lua) lua = aetherPsLineHint(line);
+        /* then Bash's: its `fi`, `done` and `${...}` (sh_hints.c) */
+        if (!lua) lua = aetherShLineHint(line);
+        /* then Zig's (zig_hints.c), then Nim's (nim_hints.c), then F#'s (fsharp_hints.c), then Swift's (swift_hints.c),
+         * then C#'s (cs_hints.c) */
+        if (!lua) lua = aetherZigLineHint(line);
+        if (!lua) lua = aetherNimLineHint(line);
+        if (!lua) lua = aetherFSharpLineHint(line);
+        if (!lua) lua = aetherSwiftLineHint(line);
+        if (!lua) lua = aetherCsLineHint(line);
+        if (!lua) lua = aetherPascalLineHint(line);
+        if (!lua) lua = aetherFortranLineHint(line);
+        if (!lua) lua = aetherMatlabLineHint(line);
+        if (!lua) lua = aetherPerlLineHint(line);
+        if (!lua) lua = aetherDartLineHint(line);
+        if (!lua) lua = aetherRLineHint(line);
+        if (!lua) lua = aetherHaskellLineHint(line);
+        if (!lua) lua = aetherCLineHint(line);
+        if (!lua) lua = aetherPyLineHint(line);
+        if (!lua) lua = aetherLuaLineHint(line);
+        if (!lua) lua = aetherScalaLineHint(line);
+        if (!lua) lua = aetherJuliaLineHint(line);
+        if (!lua) lua = aetherElixirLineHint(line);
+        if (!lua) lua = aetherOcamlLineHint(line);
+    }
     if (lua) hint = lua;
     const char *code = aetherInferDiagnosticCode(kind, detail);
     const char *label = (kind && strcmp(kind, "parser") != 0) ? kind : NULL;
