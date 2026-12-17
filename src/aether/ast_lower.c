@@ -2990,8 +2990,8 @@ AST *parseRet(AetherParser *p) {
         /* `ret x + ;` used to return nil from a `-> Int` function, exit 0. */
         if (!value) aetherReportMissingExpr(p, "after 'ret'");
         else aetherWarnTextTemplateValue(p, value, line);
-        /* `ret n * 2;` in a `-> Void` function: the value is dropped. FLOW-002's
-         * mirror; a warning, since an error would refuse a program that runs (D75). */
+        /* `ret n * 2;` in a `-> Void` function: the value was dropped. FLOW-002's
+         * mirror, an error since D128. */
         bool voidCall = false; /* `ret show();` with `show` Void: TYPE-001's already */
         if (value && value->type == AST_PROCEDURE_CALL && !value->left && value->token && value->token->value) {
             const char *rt = p->funcReturns ? bindingTableGet(p->funcReturns, value->token->value,
@@ -3001,8 +3001,8 @@ AST *parseRet(AetherParser *p) {
         }
         if (value && !voidCall && !p->forwardScan && p->functionDepth > 0 && p->currentFunctionType == TYPE_VOID)
             aetherSemanticReportCoded("FLOW-002", "function", line,
-                                      "this function returns nothing (`-> Void`), so the value after `ret` is "
-                                      "dropped: write `ret;`, or declare the type it returns.", 0);
+                                      "this function returns nothing (`-> Void`), so `ret` takes no value: write "
+                                      "`ret;`, or declare the type it returns.", 1);
     } else if (p->currentFunctionType != TYPE_VOID) {
         /* Empty `ret;` in a non-Void function. Route through the coded path so the
          * diagnostic carries a code (FLOW-002) + guide pointer, matching its
@@ -3094,6 +3094,20 @@ AST *parseRet(AetherParser *p) {
         setLeft(ret, buildVarRef(postName, resultVt, line));
         setTypeAST(ret, resultVt);
         addChild(outer, ret);
+        return outer;
+    }
+
+    /* D139: a Void function's @post was checked at its closing brace only, so
+     * a method that left through `ret;` let any state through. The guard goes
+     * before each bare `ret;` too, as before the closing brace. */
+    if (p->currentPostExpr && !value && p->currentFunctionType == TYPE_VOID && p->functionDepth > 0) {
+        AST *guard = buildContractGuard(p, p->currentPostExpr, "post", p->currentFunctionName, line);
+        if (!guard) return NULL;
+        AST *outer = newASTNode(AST_COMPOUND, NULL);
+        outer->i_val = 1; /* splice into the surrounding block */
+        addChild(outer, guard);
+        Token *retTok = newToken(TOKEN_RETURN, "return", line, 0);
+        addChild(outer, newASTNode(AST_RETURN, retTok));
         return outer;
     }
 

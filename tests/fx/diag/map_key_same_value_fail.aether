@@ -1,0 +1,7 @@
+// One key written twice in two spellings compiled, the last value winning:
+// NAME-001, as the same spelling twice is (D132; a warning before).
+fn main() -> Void {
+    let a: Map[Int, Text] = {-1: "a", 2: "b", -1: "c"};
+    let b: Map[Int, Text] = {0xff: "x", 255: "y"};
+    fx { println(a, " ", b); }
+}

@@ -723,18 +723,17 @@ bool aetherLowerStdlibCall(AetherParser *p, AST *call, int line) {
         return aetherLowerSortedBy(p, call, fn + strlen("aether_"), line);
     }
     if (strcmp(fn, "aether_toon_encode") == 0) {
-        /* `toon_encode(node)` wrote the handle's number (the campaign,
-         * 2026-12-16): a warning, since it ran (D75). Here the binding still
-         * says ToonNode; past lowering a handle variable is an Int. */
+        /* `toon_encode(node)` wrote the handle's number: TOON-001 (D138).
+         * Here the binding still says ToonNode; past lowering a handle
+         * variable is an Int. */
         if (call->child_count >= 1 && !p->forwardScan) {
             char *tn = inferLetTypeName(p, call->children[0]);
             if (tn && (strcmp(tn, "ToonNode") == 0 || strcmp(tn, "ToonDoc") == 0)) {
                 char detail[300];
                 snprintf(detail, sizeof(detail),
-                         "`toon_encode` writes an Aether value, and this is a %s handle, so it writes the "
-                         "handle's number: read the node with the toon_get_* builtins, or encode the record or "
-                         "list the JSON was made from.", tn);
-                aetherSemanticReportCoded("TOON-001", "type", line, detail, 0);
+                         "`toon_encode` writes an Aether value, and this is a %s handle: read the node with the "
+                         "toon_get_* builtins, or encode the record or list the JSON was made from.", tn);
+                aetherSemanticReportCoded("TOON-001", "type", line, detail, 1);
             }
             free(tn);
         }

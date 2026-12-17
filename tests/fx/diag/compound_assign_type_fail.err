@@ -1,0 +1,10 @@
+:7: [TYPE-001]
+:9: [TYPE-001]
+:11: [TYPE-001]
+:13: [TYPE-001]
+puts a Text value into an Int
+puts an Int value into a Bool
+!:15:
+!:16:
+!:18:
+!:19:

@@ -1,0 +1,7 @@
+// The constant pool merged -0.0 with 0.0, so whichever came first printed for
+// both (D144): Reals are compared by their bits.
+const NZ: Real = -0.0;
+fn main() -> Void {
+    let z: Real = -0.0;
+    fx { println(0.0, " ", NZ, " ", z); }
+}

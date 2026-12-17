@@ -2592,12 +2592,45 @@ static void realizeLooseLiteral(AST *e, const AetherTypeEnv *env) {
     realizeArray(e, want, env, 0);
 }
 
+/* `p.n += "y"` on an Int field and `p.b += 1` on a Bool field compiled; the
+ * parser judges a name or an element target, whose type it knows. TYPE-001,
+ * as `p.n = p.n + "y"` is (D129). */
+static void ruleCompoundField(RuleCtx *c, const AST *site, const AST *value, const AetherUse *use,
+                              const AetherTypeEnv *env) {
+    if (!use->sinkLabel || strcmp(use->sinkLabel, "compound") != 0) return;
+    if (!site || site->type != AST_ASSIGN || !site->left || site->left->type != AST_FIELD_ACCESS ||
+        !site->token || site->right != value)
+        return;
+    AetherTypeKind lk = use->want.kind;
+    if (lk != AETHER_T_INT && lk != AETHER_T_REAL && lk != AETHER_T_BOOL) return;
+    AetherType rt = aetherTypeOf(value, env);
+    if (rt.kind == AETHER_T_UNKNOWN) return;
+    if (lk != AETHER_T_BOOL && rt.kind != AETHER_T_TEXT) return;
+    const char *op;
+    switch (site->token->type) {
+        case TOKEN_PLUS: op = "+"; break;
+        case TOKEN_MINUS: op = "-"; break;
+        case TOKEN_MUL: op = "*"; break;
+        case TOKEN_SLASH: op = "/"; break;
+        case TOKEN_MOD: op = "%"; break;
+        default: return;
+    }
+    char tl[96], tr[96], detail[320];
+    aetherTypeFormat(use->want, tl, sizeof(tl));
+    aetherTypeFormat(rt, tr, sizeof(tr));
+    snprintf(detail, sizeof(detail),
+             "`%s=` puts %s %.20s value into %s %.20s, as `x = x %s v` would: make the types match first.", op,
+             strchr("AEIOU", tr[0]) ? "an" : "a", tr, strchr("AEIOU", tl[0]) ? "an" : "a", tl, op);
+    ruleReport(c, value, detail);
+}
+
 static void ruleSink(void *vctx, const AST *site, const AST *value, const AetherUse *use,
                      const AetherTypeEnv *env) {
     RuleCtx *c = (RuleCtx *)vctx;
     realizeArray((AST *)value, use->want, env, 0);
     ruleSinkMismatch(c, site, value, use, env);
     ruleSinkNarrowing(c, site, value, use, env);
+    ruleCompoundField(c, site, value, use, env);
     if (!realRulesOn() || !use->sinkLabel || strcmp(use->sinkLabel, "builtin-arg") != 0 ||
         use->want.kind != AETHER_T_INT)
         return;
@@ -3541,19 +3574,19 @@ static int ruleScalarCompare(RuleCtx *c, const AST *e, const AetherTypeEnv *env)
             aetherTypeFormat(l, tl, sizeof(tl));
             aetherTypeFormat(r, tr, sizeof(tr));
             snprintf(rdetail, sizeof(rdetail),
-                     "`%s` compares %s %s with %s %s, which never compare: it stops the program when it runs. "
-                     "Compare a field (`p.x == 0`), or the record with `nil`.", op,
+                     "`%s` compares %s %s with %s %s, which never compare: compare a field (`p.x == 0`), "
+                     "or the record with `nil`.", op,
                      strchr("AEIOU", tl[0]) ? "an" : "a", tl, strchr("AEIOU", tr[0]) ? "an" : "a", tr);
             msg = rdetail;
         } else if (lr && rr && !eqOp) {
             snprintf(rdetail, sizeof(rdetail),
-                     "records have no order, so `%s` stops the program when it runs: compare a field "
+                     "records have no order, so `%s` cannot compare them: compare a field "
                      "(`a.n %s b.n`).", op, op);
             msg = rdetail;
         }
         if (msg) {
             int at = nodeLine(e);
-            aetherSemanticReportCoded("TYPE-001", "type", at > 0 ? at : 1, msg, 0);
+            aetherSemanticReportCoded("TYPE-001", "type", at > 0 ? at : 1, msg, 1);
             return 0;
         }
     }
@@ -4027,8 +4060,7 @@ static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeE
             return;
         }
     }
-    /* `word[flag]` with a Bool index ran as 0 or 1 (the campaign,
-     * 2026-12-16): a warning (D75). */
+    /* `word[flag]` with a Bool index ran as 0 or 1: TYPE-001 (D130). */
     if (use->kind == AETHER_USE_INDEX) {
         /* (a Text range bound is checked where the loop is parsed: the
          * bound registry here is keyed by address, which a freed node's
@@ -4038,8 +4070,8 @@ static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeE
         if (bt.kind == AETHER_T_BOOL) {
             int at = nodeLine(e);
             aetherSemanticReportCoded("TYPE-001", "type", at > 0 ? at : 1,
-                                      "an index is an Int, but this value is Bool: it indexes 0 for false and 1 "
-                                      "for true; write `if b { 1 } else { 0 }` if that is meant.", 0);
+                                      "an index is an Int, but this value is Bool: write `if b { 1 } else { 0 }` "
+                                      "for 1 when true and 0 when false.", 1);
             return;
         }
     }

@@ -1,0 +1,11 @@
+// `ret value;` in a `-> Void` function dropped the value: FLOW-002, the mirror
+// of `ret;` in a non-Void function (D128; a warning before).
+fn twice(n: Int) -> Void {
+    if n > 0 { ret n * 2; }
+    fx { println("none"); }
+}
+fn main() -> Void {
+    twice(3);
+    twice(0);
+    fx { println("end"); }
+}

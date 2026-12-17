@@ -1,6 +1,0 @@
-// A Bool index ran as 0 or 1: a TYPE-001 warning (D75).
-fn main() -> Void {
-    let word: Text = "ab";
-    let second: Bool = true;
-    fx { println(word[second]); }
-}

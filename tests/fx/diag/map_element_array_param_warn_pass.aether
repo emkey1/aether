@@ -1,7 +1,8 @@
-// An array held in a map goes to a writing array parameter (D122) as a copy and
-// the write is lost: a warning (writing it back would change a program that runs,
-// D75). `m["a"][1]` was the uncoded "Invalid expression cannot be used as a
-// variable reference (L-Value)" (the campaign, 2026-12-16).
+// An array held in a map went to a writing array parameter (D122) as a copy and
+// the write was lost. Since D141 `f(m[k])` and `f(r.m[k])` write the element
+// back; a deeper path (`m[k][i]`) still goes in as a copy, with ARR-001's
+// warning. `m["a"][1]` was the uncoded "Invalid expression cannot be used as
+// a variable reference (L-Value)" (the campaign, 2026-12-16).
 fn setFirst(xs: Int[], v: Int) -> Void { xs[0] = v; }
 fn grow(xs: Int[]) -> Void { xs = xs + [9]; }
 type R { m: Map[Text, Int[]]; }

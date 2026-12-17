@@ -1,0 +1,10 @@
+// `/` between two Ints in a const kept the Int part, unlike `/` elsewhere (D4):
+// it folds to a Real since D140. A const typed Int keeps the Int part, as a let
+// of that type does, and `div` is the Int quotient.
+const BASE: Int = 10;
+const H: Real = BASE / 4;
+const T = 1 / 3;
+const OK: Real = 10.0 / 4;
+const D: Int = 10 div 4;
+const I: Int = 10 / 4;
+fn main() -> Void { fx { println(H, " ", T, " ", OK, " ", D, " ", I); } }

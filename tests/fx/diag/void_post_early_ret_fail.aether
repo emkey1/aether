@@ -1,0 +1,15 @@
+// A Void function's @post was checked at its closing brace but not at `ret;`
+// (the test campaign, 2026-12-16): since D139 add2 stops with CON-001 at its `ret;`.
+type Box {
+    v: Int = 0;
+    @post self.v < 10
+    fn add2(k: Int) -> Void {
+        self.v = self.v + k;
+        ret;
+    }
+}
+fn main() -> Void {
+    let b: Box = new Box();
+    b.add2(20);
+    fx { println("no stop ", b.v); }
+}

@@ -173,7 +173,8 @@ fn main() -> Void {
 
 ### 1.3 Literals
 
-- **Int**: decimal digits, or `0x` hex digits; `_` between digits is ignored.
+- **Int**: decimal digits, or `0x` and at least one hex digit (`0x` alone is
+  SYN-001, D127); `_` between digits is ignored.
   Values are 64-bit. A decimal literal past 9223372036854775807 or a hex one
   with more than 16 significant digits is rejected; `-9223372036854775808` is
   the smallest Int, and a hex literal is a 64-bit pattern
@@ -947,6 +948,11 @@ whose records are the caller's, so a call that writes `xs[i].f` writes the
 caller's record. A call that writes an array parameter (D122) given `xs[i]`
 would write the worker's copy of that row, and is PAR-001.
 
+Outside `par`, a map's element given to such a parameter, `setFirst(m[k], 3)`
+or `setFirst(r.m[k], 3)`, is written back after the statement (D141), as
+`let t = m[k]; setFirst(t, 3); m[k] = t;` would. A deeper path, `m[k][i]` or
+`m[k].f`, still passes a copy, with an ARR-001 warning.
+
 An expression statement must do something: a call, or an assignment. One that
 only computes a value is SYN-001 "this expression has no effect" (in a non-Void
 function, FLOW-001 "value computed and discarded", since Aether has no implicit
@@ -1517,6 +1523,24 @@ fn main() -> Void {
 }
 ```
 
+An if-expression may also be the left operand of a binary operator (decision
+D150), which the grammar above does not derive: the braces end it, so
+`if c { a } else { b } + 10` is `(if c { a } else { b }) + 10`, as Rust reads it.
+Parentheses say the same to a reader who might take the operator into the
+`else` branch.
+
+```aether @ok id=G.IfExpr.3
+fn main() -> Void {
+    let c: Bool = true;
+    let x: Int = if c { 1 } else { 2 } + 10;
+    fx { println(x); }
+}
+```
+
+```text
+11
+```
+
 A quantifier (decision D58) is a `Bool`: `all` is true when its condition holds
 for every element of the collection or range (a `loop` header), `any` when it
 holds for at least one. It stops at the first element that decides, so an
@@ -1759,7 +1783,8 @@ fn main() -> Void {
 ```
 
 Int / Int is always a Real (decision D4, B+); `a div b` is the integer
-quotient. A Real where only an Int works -- an operand of `%` or `div`, an
+quotient. A `const` folds `/` the same way (D140): `const H: Real = 10 / 4;` is
+2.5, and a const typed `Int` keeps the Int part, as a `let` of that type does. A Real where only an Int works -- an operand of `%` or `div`, an
 index, a range bound or step, `int_to_text` -- is TYPE-001:
 
 ```aether @ok id=G.MulExpr.3
@@ -2227,7 +2252,8 @@ fn main() -> Void {
 }
 ```
 
-`min`, `max` and `clamp` compare `Int`, `Real` or `Bool` values. Any other
+`min`, `max` and `clamp` compare `Int`, `Real` or `Bool` values, and of two
+Bools give a Bool (D145): `max(true, false)` prints `true`. Any other
 argument whose type is known (`Text`, an array, a record, a map) is TYPE-001
 (D87): the engine read it as 0. Text compares with `<`; the smallest and
 largest element of an array are `min_of(xs)` and `max_of(xs)`.

@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-17-1*
+*Guide version: 2026-12-17-2*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -2315,7 +2315,7 @@ does not exist — re-read the message rather than inventing a rule for it.
   `ret ...` on every reachable top-level path in the non-`Void` helper.
 - **[FLOW-002]** an empty `ret;` in a non-`Void` function (a `ret` with no value)
   → give the return a value (`ret <expr>;`), or declare the function `-> Void`.
-  A value after `ret` in a `Void` function is a FLOW-002 warning: it is dropped.
+  A value after `ret` in a `Void` function is FLOW-002 too: write `ret;`.
 - **[ANN-001]** a misplaced annotation, or a `@pure` function calling an effect or
   a function that is not `@pure` → move `@pre`/`@post`/`@pure`/`@cost` directly
   above the function; keep effects out of pure code and mark its helpers `@pure`.

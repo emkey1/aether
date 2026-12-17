@@ -1,0 +1,13 @@
+// A wrong argument count on an extension method passed the values shifted, or
+// stopped uncoded when reached (D149): TYPE-001 at compile time, too many or
+// too few, whatever the method returns.
+type C { v: Int = 1; }
+fn f(self: C, by: Int) -> Int { ret by * 10; }
+fn g(self: C) -> Void { fx { println("g"); } }
+fn main() -> Void {
+    let c: C = new C();
+    if false { fx { println(c.f(2, 3)); } }
+    if false { fx { println(c.f()); } }
+    if false { c.g(4); }
+    fx { println(c.f(2)); }
+}

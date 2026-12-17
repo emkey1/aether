@@ -1508,6 +1508,11 @@ typedef struct {
     const char **consts;
     int nconst, constCap;
     int nextTemp;
+    /* D141: the statement being hoisted from, and the write-backs that go
+     * after it (a map's element passed to a writing array parameter). */
+    AST *stmt;
+    AST *after[8];
+    int nafter;
 } RefCtx;
 
 /* Does `body` setlength (resize, append, un-alias) the array named `name`? */
@@ -1621,6 +1626,29 @@ static int refIsLvalue(const RefCtx *c, const AST *a) {
     return 1;
 }
 
+/* D141: a key read twice must give the same key: a literal or a name. */
+static int refPureKey(const AST *k) {
+    if (!k) return 0;
+    if (k->type == AST_STRING || k->type == AST_NUMBER || k->type == AST_VARIABLE) return 1;
+    return k->type == AST_UNARY_OP && k->left && k->left->type == AST_NUMBER;
+}
+
+/* A map that can be written: a name, or a field of one (`r.m`). */
+static int refMapLvalue(const AST *m) {
+    while (m && m->type == AST_FIELD_ACCESS) m = m->left;
+    return m && m->type == AST_VARIABLE;
+}
+
+/* The call is the statement's whole value: `f(m[k]);`, `let r = f(m[k]);`,
+ * `r = f(m[k]);`. Not a condition or a `ret`, after which nothing runs here. */
+static int refCallIsStatementValue(const AST *stmt, const AST *call) {
+    if (!stmt || !call) return 0;
+    if (stmt == call) return 1;
+    if (stmt->type == AST_EXPR_STMT && stmt->left == call) return 1;
+    if (stmt->type == AST_ASSIGN && stmt->right == call) return 1;
+    return stmt->type == AST_VAR_DECL && stmt->left == call;
+}
+
 /* Hoists rvalue by-ref arguments of calls inside the expression parts of
  * `stmt` into `out` (VAR_DECLs to insert before it). Does not descend into
  * nested statement bodies; those are visited as statements of their own. */
@@ -1679,10 +1707,25 @@ static void refHoistIn(RefCtx *c, AST *n, AST **out, int *nout, int maxOut, int 
                         if (normalise && *nout < maxOut) out[(*nout)++] = buildArrayUnaliasStmt(ref, line);
                         logRow("arr-ref", line, fn->token->value, idx, NULL, "hoisted");
                         /* D122 makes the caller's array the parameter, but a map's
-                         * element goes in as a copy and the write is lost (the
-                         * campaign, 2026-12-16). A warning: writing it back would
-                         * change a program that runs (D75). */
-                        if (refIsMapGet(arg) || refIsMapGet(refPathCallRoot(arg))) {
+                         * element went in as a copy and the write was lost (the
+                         * campaign, 2026-12-16). D141: `f(m[k])` writes the temp
+                         * back after the statement, `aether_map_set(m, k, temp)`.
+                         * A deeper path (`m[k][i]`, `m[k].f`) or a key that is not
+                         * a literal or a name keeps the warning. */
+                        if (refIsMapGet(arg) && arg->child_count >= 2 && refPureKey(arg->children[1]) &&
+                            refMapLvalue(arg->children[0]) && refCallIsStatementValue(c->stmt, n) &&
+                            c->nafter < (int)(sizeof(c->after) / sizeof(c->after[0]))) {
+                            AST *set = newASTNode(AST_PROCEDURE_CALL, NULL);
+                            set->token = newToken(TOKEN_IDENTIFIER, "aether_map_set", line, 0);
+                            addChild(set, copyAST(arg->children[0]));
+                            addChild(set, copyAST(arg->children[1]));
+                            AST *back = newASTNode(AST_VARIABLE, NULL);
+                            back->token = newToken(TOKEN_IDENTIFIER, name, line, 0);
+                            setTypeAST(back, d->var_type);
+                            addChild(set, back);
+                            setTypeAST(set, TYPE_VOID);
+                            c->after[c->nafter++] = set;
+                        } else if (refIsMapGet(arg) || refIsMapGet(refPathCallRoot(arg))) {
                             char detail[300];
                             snprintf(detail, sizeof(detail),
                                      "`%.60s` writes this array parameter, but an array held in a map goes in as a "
@@ -1709,7 +1752,10 @@ static void refHoistBlocks(RefCtx *c, AST *n) {
         for (int i = 0; i < n->child_count; i++) {
             AST *decls[32];
             int nd = 0;
+            c->stmt = n->children[i];
+            c->nafter = 0;
             refHoistIn(c, n->children[i], decls, &nd, 32, 0);
+            c->stmt = NULL;
             for (int k = 0; k < nd; k++) {
                 addChild(n, NULL); /* grow by one slot */
                 for (int j = n->child_count - 1; j > i; j--) n->children[j] = n->children[j - 1];
@@ -1717,6 +1763,15 @@ static void refHoistBlocks(RefCtx *c, AST *n) {
                 decls[k]->parent = n;
                 i++;
             }
+            /* D141's write-backs, after the statement (index i now) */
+            for (int k = 0; k < c->nafter; k++) {
+                addChild(n, NULL);
+                for (int j = n->child_count - 1; j > i + 1; j--) n->children[j] = n->children[j - 1];
+                n->children[i + 1] = c->after[k];
+                c->after[k]->parent = n;
+                i++;
+            }
+            c->nafter = 0;
         }
     }
     refHoistBlocks(c, n->left);

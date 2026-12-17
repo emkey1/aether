@@ -7599,13 +7599,13 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
                     break;
                 }
                 /* the same value written another way, `-1` twice or `0xff` and
-                 * `255`: compiled with the last value winning, so a warning (D75) */
+                 * `255`: the last value won under 1.0; NAME-001 (D132) */
                 if (keyIsNum && aetherIntKeyLiteralValue(k, &otherValue) && otherValue == keyValue) {
                     char detail[200];
                     snprintf(detail, sizeof(detail),
-                             "the key %lld appears twice in this map literal, so the first value is lost: "
-                             "keep one entry per key.", keyValue);
-                    aetherSemanticReportCoded("NAME-001", "parser", keyLine, detail, 0);
+                             "the key %lld appears twice in this map literal, written two ways: keep one "
+                             "entry per key.", keyValue);
+                    aetherSemanticReportCoded("NAME-001", "parser", keyLine, detail, 1);
                     break;
                 }
             }
@@ -7646,18 +7646,8 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
     aetherAdvance(p); /* } */
     /* The builder takes the entries as one call's values (a code, then a key
      * and a value each), and a call carries at most 255: from 128 entries on,
-     * the count wraps and only the last `n mod 128` entries are kept, with no
-     * message (the campaign, 2026-12-16). A warning: a fix changes what such a
-     * program prints (D75). */
-    if (!p->forwardScan && !p->hadError && (call->child_count - 1) / 2 >= 128) {
-        int entries = (call->child_count - 1) / 2;
-        char detail[300];
-        snprintf(detail, sizeof(detail),
-                 "a map literal keeps at most 127 entries, and this one has %d: only the last %d are kept. "
-                 "Build it in pieces, `m[\"k\"] = v;` after a smaller literal, or read the pairs from a "
-                 "list.", entries, entries % 128);
-        aetherSemanticReportCoded("SYN-001", "parser", line, detail, 0);
-    }
+     * only the last `n mod 128` were kept, with no message (the campaign,
+     * 2026-12-16). The engine builds such a literal in pieces (D147). */
     if (anyReal && (valueVt == TYPE_INT64 || valueVt == TYPE_INT32)) valueVt = TYPE_DOUBLE;
     if (expectedValue) valueVt = aetherVarTypeForTypeName(expectedValue);
     free(expectedValue);
@@ -8203,13 +8193,12 @@ static AST *parsePrimary(AetherParser *p) {
     }
     /* Numeric literal */
     if (p->current.type == REA_TOKEN_NUMBER) {
-        /* `0x` with no hex digit after it reads as 0 (spec 1.3 wants digits).
-         * A warning: an error would refuse a program that runs (D75). */
+        /* `0x` with no hex digit after it read as 0 (spec 1.3 wants digits):
+         * SYN-001 (D127). */
         if (!p->forwardScan && p->current.length == 2 && p->current.start[0] == '0' &&
             (p->current.start[1] == 'x' || p->current.start[1] == 'X'))
             aetherSemanticReportCoded("SYN-001", "parser", p->current.line,
-                                      "`0x` has no hex digits and reads as 0: write the digits, as in `0xFF`, "
-                                      "or `0`.", 0);
+                                      "`0x` has no hex digits: write the digits, as in `0xFF`, or `0`.", 1);
         if (aetherRejectIntLiteralOutOfRange(p, &p->current)) {
             /* Reported; a 0 in its place lets the parse go on without a
              * second, derived error. */
@@ -9603,8 +9592,8 @@ AST *parseExpr(AetherParser *p) {
         else if (op.type == REA_TOKEN_SLASH_EQUAL)   { assignType = TOKEN_SLASH; assignLex = "/"; }
         else if (op.type == REA_TOKEN_PERCENT_EQUAL) { assignType = TOKEN_MOD;   assignLex = "%"; }
         /* `n += "a"` on an Int compiled and left Text in the Int (`1a`), and `b
-         * += 1` on a Bool ran, where `n = n + "a"` is TYPE-001 (the campaign,
-         * 2026-12-16). A warning: an error would refuse a program that runs (D75). */
+         * += 1` on a Bool ran, where `n = n + "a"` is TYPE-001: TYPE-001 too
+         * (D129). A field target is types.c's, which knows field types. */
         if (assignType != TOKEN_ASSIGN && !p->forwardScan && !p->hadError) {
             char *lt = inferLetTypeName(p, left);
             char *vt = inferLetTypeName(p, value);
@@ -9614,11 +9603,11 @@ AST *parseExpr(AetherParser *p) {
                 if ((numTarget && textValue) || strcmp(lt, "Bool") == 0) {
                     char detail[300];
                     snprintf(detail, sizeof(detail),
-                             "`%s=` puts %s %.20s value into %s %.20s: `x = x %s v` is TYPE-001 here, and this "
-                             "form leaves a value of another type in the %.20s; make the types match first.",
+                             "`%s=` puts %s %.20s value into %s %.20s, as `x = x %s v` would: make the types "
+                             "match first.",
                              assignLex, strchr("AEIOU", vt[0]) ? "an" : "a", vt,
-                             strchr("AEIOU", lt[0]) ? "an" : "a", lt, assignLex, lt);
-                    aetherSemanticReportCoded("TYPE-001", "type", op.line, detail, 0);
+                             strchr("AEIOU", lt[0]) ? "an" : "a", lt, assignLex);
+                    aetherSemanticReportCoded("TYPE-001", "type", op.line, detail, 1);
                 }
             }
             free(lt);
@@ -27125,22 +27114,39 @@ static AST *parseConstDecl(AetherParser *p) {
         int ovLine = aetherConstIntOverflowLine(value);
         if (ovLine > 0)
             aetherSemanticReportCoded("TYPE-001", "type", ovLine,
-                                      "this const's Int arithmetic goes past the Int range, and a const wraps "
-                                      "around instead of stopping (in a `let` it stops with "
-                                      "AETH-RUNTIME-INT-OVERFLOW): keep the value from -9223372036854775808 to "
-                                      "9223372036854775807.", 0);
+                                      "this const's Int arithmetic goes past the Int range (in a `let` it stops "
+                                      "with AETH-RUNTIME-INT-OVERFLOW): keep the value from "
+                                      "-9223372036854775808 to 9223372036854775807.", 1);
     }
 
-    /* `const H: Real = 10 / 4;` folds to 2, where `/` on two Ints is a Real
-     * everywhere else (D4). A warning: an error, or 2.5, would change a program
-     * that runs (D75). */
-    if (!p->forwardScan && !p->hadError) {
-        int slashLine = aetherConstIntSlashLine(value);
-        if (slashLine > 0)
-            aetherSemanticReportCoded("TYPE-001", "type", slashLine,
-                                      "in a const, `/` between two Ints keeps only the Int part (`10 / 4` is 2), "
-                                      "though it gives a Real everywhere else: write `div` for the Int part, or "
-                                      "a Real operand (`10.0 / 4`) for 2.5.", 0);
+    /* `const H: Real = 10 / 4;` folded to 2, where `/` on two Ints is a Real
+     * everywhere else (D4); the engine folds it as a Real since D140. A const
+     * typed Int gets what a `let` of that type gets, the Real's Int part
+     * (`const X: Int = 10 / 4;` is 2, as `let y: Int = 10 / 4;` is). */
+    if (!p->forwardScan && !p->hadError && declaredTypeName && strcmp(declaredTypeName, "Int") == 0 &&
+        aetherConstIntSlashLine(value) > 0) {
+        Value cv = evaluateCompileTimeValue(value);
+        if (isRealType(VALUE_TYPE(cv))) {
+            double d = (double)AS_REAL(cv);
+            if (d == d && d > -9.2e18 && d < 9.2e18) {
+                long long iv = (long long)d;
+                int at = nameTok->line;
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%lld", iv < 0 ? -iv : iv);
+                AST *num = newASTNode(AST_NUMBER, newToken(TOKEN_INTEGER_CONST, buf, at, 0));
+                setTypeAST(num, TYPE_INT64);
+                num->i_val = iv < 0 ? -iv : iv;
+                if (iv < 0) {
+                    AST *neg = newASTNode(AST_UNARY_OP, newToken(TOKEN_MINUS, "-", at, 0));
+                    setLeft(neg, num);
+                    setTypeAST(neg, TYPE_INT64);
+                    num = neg;
+                }
+                freeAST(value);
+                value = num;
+            }
+        }
+        freeValue(&cv);
     }
 
     AST *node = newASTNode(AST_CONST_DECL, nameTok);

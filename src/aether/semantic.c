@@ -2301,6 +2301,12 @@ static const char *nextSignificantChar(const char *cursor, const char *lineEnd) 
     return NULL;
 }
 
+/* `Int`, `Real`, `Text` or `Bool`, a scalar a TOON handle must not stand in for. */
+static int scalarTypeWord(const char *s, size_t n) {
+    return (n == 3 && strncmp(s, "Int", 3) == 0) ||
+           (n == 4 && (strncmp(s, "Real", 4) == 0 || strncmp(s, "Text", 4) == 0 || strncmp(s, "Bool", 4) == 0));
+}
+
 /* D90: the handle parameters of the program's own functions, so a call can
  * be checked like a builtin's. `fn count(n: ToonNode)` called with a ToonDoc
  * compiled (both lower to Int) and returned the getter's fallback. */
@@ -2308,6 +2314,7 @@ static const char *nextSignificantChar(const char *cursor, const char *lineEnd) 
 typedef struct {
     char *name;
     int kinds[AETHER_FN_HANDLE_PARAMS_MAX]; /* an AETHER_HANDLE_* kind, or -1 */
+    unsigned char scalar[AETHER_FN_HANDLE_PARAMS_MAX]; /* Int, Real, Text or Bool (D138) */
     int count;
     int ret;       /* the handle kind it returns, or AETHER_HANDLE_NONE */
     int ambiguous; /* two functions of this name (a method, a nested fn) disagree */
@@ -2384,13 +2391,18 @@ static void collectFnHandleSig(const char *body, const char *end, AetherFnHandle
         const char *typeStart = skipInlineSpaces(colon + 1, end);
         const char *typeEnd = typeStart;
         while (typeEnd < end && (isalnum((unsigned char)*typeEnd) || *typeEnd == '_')) typeEnd++;
+        int scalar = 0;
         if (typeEnd < end && *typeEnd != '[') {
             size_t tl = (size_t)(typeEnd - typeStart);
             if (tl == 7 && strncmp(typeStart, "ToonDoc", 7) == 0) kind = AETHER_HANDLE_DOC;
             else if (tl == 8 && strncmp(typeStart, "ToonNode", 8) == 0) kind = AETHER_HANDLE_NODE;
             else if (tl == 7 && strncmp(typeStart, "MStream", 7) == 0) kind = AETHER_HANDLE_MSTREAM;
+            else scalar = scalarTypeWord(typeStart, tl);
         }
-        if (sig.count < AETHER_FN_HANDLE_PARAMS_MAX) sig.kinds[sig.count++] = kind;
+        if (sig.count < AETHER_FN_HANDLE_PARAMS_MAX) {
+            sig.scalar[sig.count] = (unsigned char)scalar;
+            sig.kinds[sig.count++] = kind;
+        }
         if (kind >= 0) any = 1;
         for (scan = typeEnd; scan < end; scan++) {
             if (*scan == '"' || *scan == '\'') {
@@ -2409,7 +2421,8 @@ static void collectFnHandleSig(const char *body, const char *end, AetherFnHandle
     AetherFnHandleSig *seen = findFnHandleSig(table, nameStart, (size_t)(nameEnd - nameStart));
     if (seen) {
         if (seen->count != sig.count || seen->ret != sig.ret ||
-            memcmp(seen->kinds, sig.kinds, sizeof(int) * (size_t)sig.count) != 0)
+            memcmp(seen->kinds, sig.kinds, sizeof(int) * (size_t)sig.count) != 0 ||
+            memcmp(seen->scalar, sig.scalar, (size_t)sig.count) != 0)
             seen->ambiguous = 1;
         return;
     }
@@ -2825,6 +2838,95 @@ static void validateHandleStatement(const char *body, const char *end, int line,
 
 /* A call to one of the program's functions: each argument that is a bare
  * handle variable must be the handle its parameter declares. */
+/* D138: a ToonDoc or ToonNode where a scalar is meant compiled, a handle being
+ * the Int it lowers to: it printed or stored the handle's number. TOON-001, as
+ * `let n: Int = toon_root(doc);` already is (the typed pass sees a handle
+ * variable as that Int, so the checks are here). */
+static void reportHandleAsScalar(int kind, const char *value, const char *after, const char *where, int line) {
+    char detail[480];
+    while (after > value && isspace((unsigned char)after[-1])) after--;
+    snprintf(detail, sizeof(detail),
+             "%s, but `%.*s` is a %s, an opaque TOON handle: read a value through a getter, "
+             "`toon_get_int(node, \"key\")` (or toon_get_text, toon_get_real, toon_get_bool).",
+             where, (int)(after - value > 60 ? 60 : after - value), value, opaqueHandleTypeName(kind));
+    reportAetherErrorCoded("TOON-001", "type", line, detail);
+}
+
+/* `count = root;`, `let n: Int = root;` and `let xs: Int[] = [root, 5];` */
+static void validateHandleAsScalar(const char *body, const char *end, int line,
+                                   const AetherHandleScope *scope,
+                                   const AetherScalarBindingTable *scalars) {
+    const char *after;
+    char where[160];
+    int isConst = startsWithWord(body, end, "const");
+    int isLet = isConst || startsWithWord(body, end, "let");
+    const char *c = body;
+    if (isLet) {
+        c = skipInlineSpaces(body + (isConst ? 5 : 3), end);
+        if (startsWithWord(c, end, "mut")) c = skipInlineSpaces(c + 3, end);
+    }
+    const char *ns = c;
+    while (c < end && (isalnum((unsigned char)*c) || *c == '_')) c++;
+    const char *ne = c;
+    if (ne == ns || !scope || !scope->names) return;
+    c = skipInlineSpaces(c, end);
+    const char *ts, *te;
+    int list = 0;
+    if (isLet) {
+        if (c >= end || *c != ':') return; /* `let r = root;`: another name for the handle */
+        ts = skipInlineSpaces(c + 1, end);
+        te = ts;
+        while (te < end && (isalnum((unsigned char)*te) || *te == '_')) te++;
+        c = te;
+        if (c + 1 < end && c[0] == '[' && c[1] == ']') {
+            list = 1;
+            c += 2;
+        }
+        c = skipInlineSpaces(c, end);
+    } else {
+        if (findOpaqueBinding(scope->names, ns, (size_t)(ne - ns))) return;
+        const AetherScalarBinding *b = scalars ? findScalarBinding(scalars, ns, (size_t)(ne - ns)) : NULL;
+        if (!b || !b->typeName) return;
+        ts = b->typeName;
+        te = ts + strlen(ts);
+    }
+    if (!scalarTypeWord(ts, (size_t)(te - ts))) return;
+    if (c >= end || *c != '=' || (c + 1 < end && c[1] == '=')) return;
+    const char *value = skipInlineSpaces(c + 1, end);
+    snprintf(where, sizeof(where), "'%.*s' is %s%.*s%s", (int)(ne - ns > 60 ? 60 : ne - ns), ns,
+             list ? "a list of " : "", (int)(te - ts), ts, list ? " values" : "");
+    if (!list) {
+        int kind = opaqueExprKind(value, end, scope, &after);
+        if ((kind == AETHER_HANDLE_DOC || kind == AETHER_HANDLE_NODE) && handleExprIsWhole(after, end))
+            reportHandleAsScalar(kind, value, after, where, line);
+        return;
+    }
+    if (value >= end || *value != '[') return;
+    const char *past = pastMatchingBracket(value, end);
+    for (c = value + 1; past && c < past;) {
+        const char *es = skipInlineSpaces(c, past);
+        int kind = opaqueExprKind(es, past, scope, &after);
+        if ((kind == AETHER_HANDLE_DOC || kind == AETHER_HANDLE_NODE) && handleExprIsWhole(after, end)) {
+            reportHandleAsScalar(kind, es, after, where, line);
+            return;
+        }
+        int depth = 0;
+        for (c = es; c < past; c++) {
+            if (*c == '"' || *c == '\'') {
+                const char *q = skipQuotedString(c, NULL);
+                c = q > c ? q - 1 : c;
+            } else if (*c == '(' || *c == '[' || *c == '{') {
+                depth++;
+            } else if (*c == ')' || *c == ']' || *c == '}') {
+                if (depth-- == 0) break;
+            } else if (*c == ',' && depth == 0) {
+                break;
+            }
+        }
+        c++;
+    }
+}
+
 static void validateUserCallHandleArgs(const char *callName, size_t callNameLen,
                                        const char *openParen, const char *lineEnd, int line,
                                        const AetherOpaqueBindingTable *opaqueBindings,
@@ -2866,6 +2968,15 @@ static void validateUserCallHandleArgs(const char *callName, size_t callNameLen,
                 snprintf(detail, sizeof(detail), "call to '%.*s' expects",
                          (int)(callNameLen > 60 ? 60 : callNameLen), callName);
                 reportHandleMixup(detail, sig->kinds[index], kind, argStart, past, line);
+            }
+        } else if (sig->scalar[index]) {
+            /* D138: `count(root)` into `fn count(n: Int)` passed the handle's number. */
+            const char *past;
+            int kind = opaqueExprKind(argStart, lineEnd, scope, &past);
+            if ((kind == AETHER_HANDLE_DOC || kind == AETHER_HANDLE_NODE) && handleExprIsWhole(past, lineEnd)) {
+                snprintf(detail, sizeof(detail), "this parameter of '%.*s' is not a handle",
+                         (int)(callNameLen > 60 ? 60 : callNameLen), callName);
+                reportHandleAsScalar(kind, argStart, past, detail, line);
             }
         }
         /* On to the `,` that ends this argument, or the call's `)`. */
@@ -3231,6 +3342,52 @@ static void validatePrimaryHelperArgType(const char *callName,
     reportAetherErrorCoded("TOON-001", "type", line, detail);
 }
 
+/* D138: `root == 0` compared the handle's number, and `println(root)` printed it. */
+static void validateHandleCompareOrPrint(const char *lineStart, const char *lineEnd, const char *name,
+                                         size_t nameLen, const char *prevSig, const char *nextSig, int line,
+                                         const AetherOpaqueBinding *binding) {
+    if (!binding || (binding->kind != AETHER_HANDLE_DOC && binding->kind != AETHER_HANDLE_NODE)) return;
+    char where[200];
+    int number = 0;
+    if (nextSig && nextSig + 1 < lineEnd && (nextSig[0] == '=' || nextSig[0] == '!') && nextSig[1] == '=') {
+        const char *o = skipInlineSpaces(nextSig + 2, lineEnd);
+        if (o < lineEnd && *o == '-') o++;
+        number = o < lineEnd && isdigit((unsigned char)*o);
+    } else if (prevSig && *prevSig == '=' && prevSig > lineStart && (prevSig[-1] == '=' || prevSig[-1] == '!')) {
+        const char *o = prevSig - 2;
+        while (o > lineStart && isspace((unsigned char)*o)) o--;
+        number = o >= lineStart && isdigit((unsigned char)*o);
+    }
+    if (number) {
+        reportHandleAsScalar(binding->kind, name, name + nameLen, "this compares with a number", line);
+        return;
+    }
+    if (!prevSig || !nextSig || !(*prevSig == '(' || *prevSig == ',') || !(*nextSig == ')' || *nextSig == ','))
+        return;
+    /* the call around this argument */
+    int depth = 0;
+    const char *o = name;
+    while (o > lineStart) {
+        o--;
+        if (*o == ')' || *o == ']') depth++;
+        else if (*o == '(' || *o == '[') {
+            if (depth == 0) break;
+            depth--;
+        }
+    }
+    if (o <= lineStart && *o != '(') return;
+    if (*o != '(') return;
+    const char *ce = o;
+    while (ce > lineStart && isspace((unsigned char)ce[-1])) ce--;
+    const char *cs = ce;
+    while (cs > lineStart && (isalnum((unsigned char)cs[-1]) || cs[-1] == '_')) cs--;
+    size_t cl = (size_t)(ce - cs);
+    if (cs > lineStart && cs[-1] == '.') return;
+    if (!((cl == 7 && strncmp(cs, "println", 7) == 0) || (cl == 5 && strncmp(cs, "print", 5) == 0))) return;
+    snprintf(where, sizeof(where), "`%.*s` prints its arguments", (int)cl, cs);
+    reportHandleAsScalar(binding->kind, name, name + nameLen, where, line);
+}
+
 typedef enum { AETHER_SCAN_HANDLES, AETHER_SCAN_REST } AetherScanWhat;
 
 static void validateAetherSource(const char *source,
@@ -3273,6 +3430,7 @@ static void validateAetherSource(const char *source,
         if (!handlesOnly) {
             validateScalarReturnBindingLine(body, lineEnd, line, scalarBindings);
             validateScalarAssignmentLine(body, lineEnd, line, scalarBindings);
+            validateHandleAsScalar(body, lineEnd, line, &handles, scalarBindings);
         }
         if (!noHandles)
             validateHandleStatement(body, lineEnd, line, &handles,
@@ -3392,6 +3550,8 @@ static void validateAetherSource(const char *source,
                                  start);
                         reportAetherErrorCoded(opaqueHandleCode(arithKind), "type", line, detail);
                     }
+                    validateHandleCompareOrPrint(lineStart, lineEnd, start, nameLen, prevSig, nextSig, line,
+                                                 findOpaqueBinding(opaqueBindings, start, nameLen));
                 }
 
                 lastWord = start;
@@ -3865,15 +4025,14 @@ static bool aetherConstRenameHint(const char *ns, const char *name, int line, in
  * 2026-12-05). `after` is the end of the name, or of the tuple's `)`. */
 /* `not` as a parameter or `let` name compiled, and only reading it failed
  * ("expected an expression after 'not'"), where `xor`, `div` and `mod` are
- * SYN-001 (the campaign, 2026-12-16). A warning: a program that never reads
- * the name ran (D75). */
+ * SYN-001: SYN-001 too (D135). */
 static void aetherWarnOperatorWordName(const char *name, int line, const char *what) {
     if (!name || strcmp(name, "not") != 0) return;
     char detail[200];
     snprintf(detail, sizeof(detail),
              "'not' is an operator word, so a %s named 'not' cannot be read: `not` starts a negation. "
              "Rename it (e.g. `notValue`).", what);
-    aetherSemanticReportCoded("SYN-001", "declaration", line, detail, 0);
+    aetherSemanticReportCoded("SYN-001", "declaration", line, detail, 1);
 }
 
 static void checkLetName(const char *name, const char *after, const char *lineEnd, int line,
@@ -4237,8 +4396,8 @@ static void validateNoDuplicateLocals(const char *source) {
             }
             /* `for` is `loop` written another way (spec), but this scan knew
              * only `loop`: `for Count in 0..3` beside a `count` compiled, and
-             * `count` read the loop's `Count` inside it (the campaign,
-             * 2026-12-16). A warning for `for`, since such programs ran (D75). */
+             * `count` read the loop's `Count` inside it: `for` is checked as
+             * `loop` is (D134). */
             bool isFor = startsWithWord(word, lineEnd, "for");
             if (isFor || startsWithWord(word, lineEnd, "loop")) {
                 const char *scan = skipInlineSpaces(word + (isFor ? 3 : 4), lineEnd);
@@ -4253,26 +4412,16 @@ static void validateNoDuplicateLocals(const char *source) {
                         const AetherLocalDecl *g = outer ? NULL
                                                          : findGlobalValue(&globals, name, line);
                         char detail[320];
-                        if (isFor && (outer || g)) {
-                            char what[160];
-                            if (outer)
-                                snprintf(what, sizeof(what), "'%s' (line %d)", outer->name, outer->line);
+                        if (outer) {
+                            if (strcmp(outer->name, name) != 0)
+                                snprintf(detail, sizeof(detail),
+                                         "loop variable '%s' reuses the name of '%s' (line %d): names that "
+                                         "differ only in case are one name.", name, outer->name, outer->line);
                             else
-                                describeGlobal(g, what, sizeof(what));
-                            bool caseOnly = strcmp(outer ? outer->name : g->name, name) != 0;
-                            snprintf(detail, sizeof(detail),
-                                     "loop variable '%s' reuses the name of %s; the loop gets its own "
-                                     "'%s'%s. With `loop` this is an error: pick a new loop variable name.",
-                                     name, what, name,
-                                     caseOnly ? ", and names that differ only in case are one name, so "
-                                                "inside the loop the outer name reads the loop's value"
-                                              : ", so the outer one is left unchanged");
-                            aetherSemanticReportCoded("NAME-001", "redeclaration", line, detail, 0);
-                        } else if (outer) {
-                            snprintf(detail, sizeof(detail),
-                                     "loop variable '%s' reuses the name of '%s' (line %d); the "
-                                     "loop gets its own '%s', so the outer one is left "
-                                     "unchanged.", name, outer->name, outer->line, name);
+                                snprintf(detail, sizeof(detail),
+                                         "loop variable '%s' reuses the name of '%s' (line %d); the "
+                                         "loop gets its own '%s', so the outer one is left "
+                                         "unchanged.", name, outer->name, outer->line, name);
                             char rhint[2400];
                             reportNameCollision(line, detail,
                                                 aetherFortranSearchLoopHint(line, rhint, sizeof(rhint)) ||
@@ -4292,9 +4441,7 @@ static void validateNoDuplicateLocals(const char *source) {
                         }
                         free(name);
                     }
-                    /* Not for `for`: a `let` of the same name in its body
-                     * would turn into an error (D75). */
-                    if (!isFor) declListPush(&decls, nameStart, scan, depth + 1, line, AETHER_DECL_LOOP);
+                    declListPush(&decls, nameStart, scan, depth + 1, line, AETHER_DECL_LOOP);
                 }
                 cursor = scan > word ? scan : word + (isFor ? 3 : 4);
                 atStmtStart = 0;
@@ -5211,9 +5358,8 @@ static void aetherCheckBuiltinArity(const AST *node,
     }
     /* The rest of the fixed-arity math helpers, each read off its
      * `arg_count != N` guard in pscal-core (builtin.c, ext_builtins/math):
-     * `atan2(y)` and `odd(1, 2)` compiled and stopped only when reached (the
-     * campaign, 2026-12-16). Warnings: an error would refuse a program whose
-     * call never runs (D75; D96 made its fourteen errors by a decision row). */
+     * `atan2(y)` and `odd(1, 2)` compiled and stopped only when reached:
+     * BUILT-002, as D96's fourteen are (D137). */
     {
         static const AetherBuiltinArity kArityWarn[] = {
             {"atan2", 5, 2, 2},   {"arctan", 6, 1, 1}, {"arcsin", 6, 1, 1}, {"arccos", 6, 1, 1},
@@ -5226,10 +5372,10 @@ static void aetherCheckBuiltinArity(const AST *node,
             if (given != kArityWarn[i].minArgs) {
                 char detail[256];
                 snprintf(detail, sizeof(detail),
-                         "'%s' takes %d argument%s, but %d %s given: the call stops the program when it runs.",
+                         "'%s' takes %d argument%s, but %d %s given.",
                          display, kArityWarn[i].minArgs, kArityWarn[i].minArgs == 1 ? "" : "s", given,
                          given == 1 ? "was" : "were");
-                aetherSemanticReportCoded("BUILT-002", "builtin", line, detail, 0);
+                aetherReportBuiltinArityError(display, line, detail);
             }
             return;
         }
@@ -6776,8 +6922,7 @@ static void parWalk(const ParIndex *ix, ParAliases *al, const AST *n) {
     /* A par loop's workers, `h[k] = spawn __aether_parloop_N(...)`: a global
      * the body writes was not checked, where a `par { }` block's is PAR-001.
      * 8 workers adding to one Int lost most updates, and appending to a
-     * global list stopped with a spurious ARR-003 (the campaign, 2026-12-17).
-     * A warning: such programs ran (D75). */
+     * global list stopped with a spurious ARR-003: PAR-001 (D136). */
     if (n->type == AST_ASSIGN && n->right && n->right->type == AST_THREAD_SPAWN && n->right->left &&
         n->right->left->type == AST_PROCEDURE_CALL && n->right->left->token &&
         n->right->left->token->value &&
@@ -6796,7 +6941,7 @@ static void parWalk(const ParIndex *ix, ParAliases *al, const AST *n) {
                      "own slot, `out[i] = ...` of a list the loop passes, and combine after the loop.",
                      acc.written.items[0]);
             int line = call->token->line;
-            aetherSemanticReportCoded("PAR-001", "par", line > 0 ? line : 1, msg, 0);
+            aetherSemanticReportCoded("PAR-001", "par", line > 0 ? line : 1, msg, 1);
         }
         parSetFree(&acc.written);
         parSetFree(&acc.used);

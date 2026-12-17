@@ -1,0 +1,6 @@
+// A Bool index read element 0 or 1: TYPE-001 (D130; a warning before).
+fn main() -> Void {
+    let word: Text = "ab";
+    let second: Bool = true;
+    fx { println(word[second]); }
+}

@@ -1,0 +1,7 @@
+// toon_encode of a TOON handle wrote the handle's number: TOON-001 (D138; a
+// warning before).
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"cfg\": {\"a\": 1}}");
+    let cfg: ToonNode = toon_key(toon_root(doc), "cfg");
+    fx { println(toon_encode(cfg), " ", toon_encode([1, 2])); }
+}

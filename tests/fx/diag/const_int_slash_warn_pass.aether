@@ -1,8 +1,0 @@
-// `/` between two Ints in a const keeps the Int part, unlike `/` elsewhere (D4):
-// a warning, since 2.5 or an error would change a program that runs (D75).
-const BASE: Int = 10;
-const H: Real = BASE / 4;
-const T = 1 / 3;
-const OK: Real = 10.0 / 4;
-const D: Int = 10 div 4;
-fn main() -> Void { fx { println(H, " ", T, " ", OK, " ", D); } }

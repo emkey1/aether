@@ -1,1 +1,3 @@
-[AETH-RUNTIME-ARG-COUNT] arccos expects 1 argument.
+:3: [BUILT-002]
+'arccos' takes 1 argument, but 2 were given
+!AETH-RUNTIME-ARG-COUNT

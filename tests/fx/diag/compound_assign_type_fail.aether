@@ -1,0 +1,21 @@
+// `n += "a"` on an Int compiled and left Text in the Int; `b += 1` on a Bool
+// ran, where `n = n + "a"` is TYPE-001: TYPE-001 for a name, an element and
+// a field target (D129; a warning before, fields unchecked).
+type P { n: Int; }
+fn main() -> Void {
+    let n: Int = 1;
+    n += "a";
+    let xs: Int[] = [1];
+    xs[0] += "x";
+    let p: P = new P { n: 2 };
+    p.n += "y";
+    let b: Bool = true;
+    b += 1;
+    let t: Text = "q";
+    t += "r";
+    t += 5;
+    let r: Real = 1.0;
+    r += 2;
+    n += 3;
+    fx { println(n, " ", xs[0], " ", p.n, " ", b, " ", t, " ", r); }
+}

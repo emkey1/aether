@@ -6,51 +6,24 @@ g2b_025_compound_assign	diff-cache-read	F18 cached run lost a record's vtable sl
 g2b_019_const_real_mixed	uncoded	F19 Real const with an Int operand (pin)
 g2b_019_const_real_mixed	rejects-valid	F19 (pin)
 g2b_019_const_real_mixed	wrong-output	F19 (pin)
-g2b_012_void_post_after_ret	trap-missing	F15 Void @post skipped on `ret;` (backlog probe; owner's row)
-g2b_012_void_post_after_ret	wrong-output	F15
-g2b_018_const_decls	wrong-output	F20 `/` in a const is Int division (warning now; owner's row)
-g2c_009_map_element_array_param	wrong-output	F21 map element to a writing array parameter (warning now; owner's row)
 g2c_019_file_lines_edges	wrong-output	F22 read_lines drops a lone `\r` ending the file (low; doc nuance)
-g2c_023_reject_dup_negative_key	accepts-invalid	F23 same key in another form (warning now; owner's row)
 g3a_013_reject_fn_case_of_imported_fn	wrong-code	F24 a case-only clash with an imported fn is SCOPE-001, NAME-001 in one file (ideas: names differing only by case)
 g3b_017_reject_par_shared_after_64	accepts-invalid	F25 PAR-001's sharing check stops at 64 branches (low)
-g3c_005_compound_text_into_int	accepts-invalid	F26 compound assignment operand check (warning now; owner's row)
-g3c_006_compound_text_into_int_element	accepts-invalid	F26
-g3c_009_text_index_bool	accepts-invalid	F27 Bool index (warning now; owner's row)
-g3c_010_record_eq_scalar	accepts-invalid	F28 record compared with a scalar (warning now; owner's row)
-g3c_011_record_ordering	accepts-invalid	F28 records ordered with `<` (warning now; owner's row)
 g3c_012_method_arity	accepts-invalid	F29 a method's arity is checked at run time (coded AETH-RUNTIME-ARG-COUNT)
 g3c_013_element_method_unknown	accepts-invalid	F29 an element receiver's unknown method is checked at run time
-g2b_018_const_decls	unexpected-diag	F20
-g2c_009_map_element_array_param	unexpected-diag	F21
-g2c_012_map_row_array_param	unexpected-diag	F21
+g2c_012_map_row_array_param	unexpected-diag	F21 a map's element is written back since D141, `m[k][i]` still goes in as a copy (ARR-001 warning)
 g2c_012_map_row_array_param	wrong-output	F21
 g2b_004_nested_fn_shadowed_call	rejects-valid	F5 deliberate SCOPE-001 for a call where a block shadows a captured name (guide says so since 2026-12-16-2)
 g2b_004_nested_fn_shadowed_call	wrong-output	F5
 g2b_022_reject_nested_call_before_decl	accepts-invalid	F4 a nested fn called before its declaration runs (guide: after); harmless, owner
-g4a_010_dotted_empty_segments	wrong-output	F30 empty dotted-path segments are dropped (strtok_r); output change, owner
 g4a_018_array_of_uneven_objects	meta-wrap	F31 a TOON call wrapped over lines inside a quantifier is SYN-001 (per-line passes, L3 family)
 g4a_018_array_of_uneven_objects	meta-lap-args	F31
-g4a_020_reject_encode_toon_node	accepts-invalid	F32 toon_encode of a handle (warning now; owner's row)
-g4a_021_reject_node_into_int	accepts-invalid	F33 a ToonNode used as an Int (assignment, Int parameter, compare, println)
 g4a_022_reject_encode_tuple	accepts-invalid	F34 toon_encode of a tuple compiles and stops at run time
-g4b_002_mkdir_existing_file	wrong-output	F35 mkdir of an existing file returns 0 (owner's row)
-g4c_004_const_negative_zero	wrong-output	F36 the constant pool merges -0.0 and 0.0 (owner's row)
-g4c_010_minmax_clamp_mixed	wrong-output	F37 min/max/clamp of Bools print 1/0
 g4c_011_nan_eq_arrays_maps	wrong-output	F38 NaN arrays equal themselves only by name
-g4c_022_reject_atan2_one_arg	accepts-invalid	F39 math helper arity (warning now; owner's row extends D96)
-g5a_012_const_negate_min_trap	trap-missing	F40 const Int arithmetic wraps past the range (TYPE-001 warning now; a stop needs an owner row)
-g5a_012_const_negate_min_trap	unexpected-diag	F40
-g5a_012_const_negate_min_trap	wrong-output	F40
 g5c_020_long_identifiers	long-stderr	F41 type and field names of 255+ characters cannot be read (engine MAX_SYMBOL_LENGTH; SYN-001 warning now)
 g5c_020_long_identifiers	uncoded-json	F41
 g5c_020_long_identifiers	rejects-valid	F41
 g5c_020_long_identifiers	wrong-output	F41
-g5c_022_reject_for_var_case_of_global	accepts-invalid	F42 a `for` variable reusing a name (NAME-001 warning now; `loop` is an error; owner row)
-g5c_024_reject_not_as_name	accepts-invalid	F43 `not` as a parameter or let name (SYN-001 warning now; owner row)
-g5b_007_map_literal_many_entries	wrong-output	F44 a map literal of 128+ entries keeps only n mod 128 (SYN-001 warning now; owner row beside D103)
 g5b_021_long_flat_expression	crash	F45 the compiler overflows the C stack near 3,400 flat terms (ledger)
-g5b_007_map_literal_many_entries	unexpected-diag	F44
 g5b_021_long_flat_expression	rejects-valid	F45
 g5b_021_long_flat_expression	wrong-output	F45
-g6c_015_reject_par_loop_global_write	accepts-invalid	F46 a par loop body writing a global (PAR-001 warning now; a par block's is an error; owner row)

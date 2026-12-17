@@ -1,0 +1,14 @@
+// A map's array passed to a function that writes its array parameter went in
+// as a copy, and the write was lost (D141): `f(m[k])` writes it back.
+fn setFirst(xs: Int[], v: Int) -> Void { xs[0] = v; }
+fn grow(xs: Int[]) -> Int { xs = xs + [9]; ret length(xs); }
+type R { m: Map[Text, Int[]]; }
+fn main() -> Void {
+    let m: Map[Text, Int[]] = {"k": [1, 2]};
+    setFirst(m["k"], 3);
+    let k: Text = "k";
+    setFirst(m[k], 7);
+    let r: R = new R { m: {"z": [1]} };
+    let n: Int = grow(r.m["z"]);
+    fx { println(m["k"][0], " ", m["k"][1], " ", n, " ", length(r.m["z"])); }
+}

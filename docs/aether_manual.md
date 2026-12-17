@@ -1635,7 +1635,12 @@ fn main() -> Void {
 
 Three places keep a written parameter a copy, and the write an `ARR-001`
 error: a `@pure` function (its caller's array may not change), a function of
-an imported module, and a map parameter. A `par` loop gives each worker its
+an imported module, and a map parameter. An array held in a map is written
+back after the call: `setFirst(m["k"], 3)` changes `m["k"]`, as
+`let row = m["k"]; setFirst(row, 3); m["k"] = row;` does (decision D141, in
+`2026-12-17-1`; before it the map kept its old array). A deeper path,
+`setFirst(m["k"][1], 3)`, still passes a copy, with an `ARR-001` warning that
+gives that rewrite. A `par` loop gives each worker its
 own copy of the `xs[i]` it passes, so a call there that writes an array
 parameter is `PAR-001`; keep each row in a record and write its field instead.
 Throwing away an array that a call returns, such as a bare `sorted(xs);`
@@ -1786,7 +1791,9 @@ Three annotations go directly above a function:
 - `@pre condition`: checked when the function is called.
 - `@post condition`: checked when it returns, with the return value available
   as `result`. Only the clause gives `result` that meaning: in the body, and
-  in every other function, `result` is an ordinary name.
+  in every other function, `result` is an ordinary name. A `Void` function's
+  `@post` is checked at each `ret;` as at its closing brace (decision D139;
+  before `2026-12-17-1` an early `ret;` skipped it).
 - `@pure`: checked at compile time. The function has no effects and calls only
   pure functions ([§10](#10-effects-and-fx)).
 
@@ -2216,9 +2223,9 @@ deleted: true, exists: false
 | `write_file(path, text)`, `append_file(path, text)` | create or replace; add to the end. Write the `"\n"` yourself |
 | `file_exists(path) -> Bool` | |
 | `delete_file(path) -> Bool`, `rename_file(from, to) -> Bool` | `true` on success |
-| `mkdir(path) -> Int`, `rmdir(path) -> Int` | `0` on success; `mkdir` of an existing directory is `0` |
+| `mkdir(path) -> Int`, `rmdir(path) -> Int` | `0` on success; `mkdir` of an existing directory is `0`, and of an existing file the error number (`EEXIST`) |
 | `get_current_dir() -> Text` | |
-| `read_line() -> Text`, `read_all_stdin() -> Text` | one line of standard input (`""` at the end), or all that remains |
+| `read_line() -> Text`, `read_all_stdin() -> Text` | one line of standard input (`""` at the end), or all that remains; a `\r` is dropped only before a line's `\n` (CRLF), and a lone `\r` stays |
 | `args() -> Text[]` | the program's command-line arguments |
 | `get_env(name) -> Text`, `get_env_int(name, fallback) -> Int` | an environment variable (`""` or the fallback when unset) |
 | `clock_ms() -> Int`, `now_text() -> Text` | milliseconds since 1970; the local time as `YYYY-MM-DD HH:MM:SS` |
@@ -2473,7 +2480,9 @@ true true array
 - `toon_get_text`, `toon_get_int`, `toon_get_real` and `toon_get_bool` read a
   field. The `_or` forms take a fallback, used when the key is missing, null,
   or of another type. A key may be a dotted path through objects:
-  `"service.port"`.
+  `"service.port"`. Every dot separates two segments, so `"a..b"` reads the
+  empty key between them (decision D146; before `2026-12-17-1` it read
+  `"a.b"`).
 - A missing key never crashes: it gives a missing node, on which every `_or`
   getter returns its fallback and `toon_len` is 0. `toon_has_key` tells a
   missing key from a present one.

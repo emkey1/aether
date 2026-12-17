@@ -1,0 +1,14 @@
+// A ToonNode where an Int is expected compiled, and the handle's number was
+// used (D138): TOON-001, with the getters as the hint.
+fn takes(n: Int) -> Int { ret n + 1; }
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"a\": 1}");
+    let root: ToonNode = toon_root(doc);
+    let count: Int = 0;
+    count = root;
+    let k: Int = takes(root);
+    let xs: Int[] = [root, 5];
+    let same: Bool = root == 0;
+    let n: Int = toon_get_int(root, "a");
+    fx { println(root); println(count, k, xs[0], same, n); }
+}

@@ -1,0 +1,10 @@
+// mkdir of a path that is a regular file took EEXIST as success and returned 0
+// (D142): it returns the error number. A directory that is already there is
+// still 0.
+fn main() -> Void {
+    fx {
+        write_file("plain.txt", "x");
+        println(mkdir("plain.txt") != 0);
+        println(mkdir("dir"), " ", mkdir("dir"));
+    }
+}

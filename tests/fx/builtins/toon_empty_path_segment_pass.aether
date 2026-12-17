@@ -1,0 +1,12 @@
+// An empty segment in a TOON path was dropped, so "a..b" read a.b (D146): it
+// names the empty key, and with no such key the path is missing.
+fn main() -> Void {
+    let doc = toon_parse("{\"a\": {\"b\": 7, \"\": {\"b\": 3}}}");
+    let r = toon_root(doc);
+    fx {
+        println(toon_get_int(r, "a.b"), " ", toon_get_int(r, "a..b"));
+        let other = toon_parse("{\"a\": {\"b\": 7}}");
+        let s = toon_root(other);
+        println(toon_has_key(s, "a..b"), " ", toon_get_int_or(s, "a..b", -1), " ", toon_has_key(s, ".a"));
+    }
+}

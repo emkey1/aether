@@ -1,0 +1,9 @@
+// read_line() cut a line at a lone `\r`, losing the rest (D143): only a `\r`
+// before the line's `\n` (CRLF) is stripped.
+fn main() -> Void {
+    fx {
+        let a: Text = read_line();
+        let b: Text = read_line();
+        println(a.length, " ", b.length, " ", b);
+    }
+}

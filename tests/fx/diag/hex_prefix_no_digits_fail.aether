@@ -1,0 +1,6 @@
+// `0x` with no hex digit read as 0 (spec 1.3 wants digits): SYN-001 since D127,
+// a warning before.
+fn main() -> Void {
+    let x: Int = 0x;
+    fx { println(x + 0xff); }
+}

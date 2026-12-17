@@ -1,4 +1,0 @@
-:4: warning: [NAME-001]
-the key -1 appears twice
-:5: warning: [NAME-001]
-the key 255 appears twice

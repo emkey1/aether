@@ -1,0 +1,5 @@
+:9: [TYPE-001] Too many arguments for 'f': it takes 1, and this call gives 2.
+:10: [TYPE-001] Not enough arguments for 'f': it takes 1, and this call gives 0.
+:11: [TYPE-001] Too many arguments for 'g'
+!:12:
+!expects 2 arguments

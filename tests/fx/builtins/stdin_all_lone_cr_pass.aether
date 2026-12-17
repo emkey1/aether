@@ -1,0 +1,4 @@
+// read_all_stdin() dropped what followed a lone `\r` on each line (D143).
+fn main() -> Void {
+    fx { let s: Text = read_all_stdin(); println(s.length); }
+}

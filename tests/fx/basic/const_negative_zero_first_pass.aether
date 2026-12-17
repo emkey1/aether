@@ -1,0 +1,4 @@
+// -0.0 first in the pool: 0.0 printed -0.0 (D144).
+const NZ: Real = -0.0;
+const PZ: Real = 0.0;
+fn main() -> Void { fx { println(NZ, " ", PZ); } }

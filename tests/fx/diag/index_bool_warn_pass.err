@@ -1,2 +1,0 @@
-warning: [TYPE-001]
-an index is an Int, but this value is Bool

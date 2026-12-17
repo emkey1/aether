@@ -1,5 +1,0 @@
-// `0x` with no hex digit reads as 0 (spec 1.3 wants digits): a warning.
-fn main() -> Void {
-    let x: Int = 0x;
-    fx { println(x + 0xff); }
-}

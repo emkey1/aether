@@ -1,6 +1,0 @@
-:4: warning: [TYPE-001]
-:5: warning: [TYPE-001]
-:7: warning: [TYPE-001]
-!:3: warning
-!:6: warning
-a const wraps around

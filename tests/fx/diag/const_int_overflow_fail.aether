@@ -1,0 +1,7 @@
+// Const Int arithmetic past the Int range wrapped, where a let stops:
+// TYPE-001 (D133; a warning before).
+const LO: Int = -9223372036854775807 - 1;
+const NEG: Int = -LO;
+const A: Int = 4611686018427387904 * 2;
+const OK: Int = 9223372036854775807 - 1;
+fn main() -> Void { const C: Int = 3037000500 * 3037000500; fx { println(NEG, " ", A, " ", OK, " ", C); } }

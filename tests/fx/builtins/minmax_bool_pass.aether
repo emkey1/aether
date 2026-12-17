@@ -1,0 +1,6 @@
+// max, min and clamp of Bools printed 1 and 0 (D145): they are Bools.
+fn main() -> Void {
+    let a: Bool = true;
+    let b: Bool = false;
+    fx { println(max(a, b), " ", min(a, b), " ", clamp(b, a, a), " ", max(3, 4)); }
+}

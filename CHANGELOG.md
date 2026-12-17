@@ -15,6 +15,52 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-17-1
+
+The front end on `1.21-dev`, with the next pscal-core and rea pins; not a release. The owner's decisions D127 to D150
+of 2026-12-17 on what the bug-hunting campaign found. **Freeze breaks** (D97, Q7, as D96 was): the warnings of
+`2026-12-16-1` below are errors now, so a program that held one of these forms and ran correctly no longer compiles,
+and D140, D141, D144, D145 and D147 change what a program that compiled prints.
+
+- Errors that were warnings: `0x` with no hex digit, SYN-001 (D127); a value after `ret` in a `-> Void` function,
+  FLOW-002 (D128); a compound assignment that `x = x + v` would refuse, TYPE-001, now for a field target too
+  (`p.n += "y"`) (D129); a Bool index, TYPE-001 (D130); a record compared with a scalar or ordered with `<`, TYPE-001
+  (D131); one map key written in two forms, NAME-001 (D132); const Int arithmetic past the Int range, TYPE-001
+  (D133); a `for` variable that reuses a name, NAME-001, as for `loop` (D134); `not` as a parameter or `let` name,
+  SYN-001 (D135); a par loop whose body writes a global, PAR-001 (D136); a wrong argument count on `atan2`,
+  `arctan`, `arcsin`, `arccos`, `cotan`, `sinh`, `cosh`, `tanh`, `odd`, `factorial` and `fibonacci`, BUILT-002
+  (D137); a `ToonNode` or `ToonDoc` where an Int is expected (assigned, passed, in an Int array, compared with a
+  number, printed) and `toon_encode` of a handle, TOON-001 with the getters as the hint (D138). The fixtures are
+  renamed `_fail` (`hex_prefix_no_digits_fail`, `void_ret_value_fail`, `compound_assign_type_fail`,
+  `index_bool_fail`, `record_compare_fail`, `map_key_same_value_fail`, `const_int_overflow_fail`,
+  `for_loop_name_reuse_fail`, `not_as_name_fail`, `par_loop_global_write_fail`, `math_helper_arity_fail`,
+  `toon_encode_handle_fail`, `toon_handle_as_int_fail`).
+- A `Void` function's `@post` is checked at every `ret;`, as at its closing brace (D139): an early `ret;` skipped it
+  (`void_post_early_ret_fail`, from the backlog).
+- `/` between two Ints in a `const` folds to a Real, as `/` does everywhere (D4, D140): `const H: Real = 10 / 4;`
+  is 2.5, where it was 2; a const typed `Int` keeps the Int part, as a `let` does (`const_int_slash_pass`).
+- A map's element passed to a function that writes its array parameter is written back after the statement
+  (D141, extending D122): `setFirst(m["k"], 3)` and `setFirst(r.m["k"], 3)` change the map, which kept its old
+  array. A deeper path (`m["k"][1]`, `m["k"].f`) keeps the ARR-001 warning (`map_element_array_write_back_pass`,
+  `map_element_array_param_warn_pass`).
+- A map literal of 128 or more entries keeps every entry (D147): it kept only the last `n mod 128`, and an
+  Int-keyed one of 200 stopped with the uncoded "makeValueForType called with unhandled type"; the SYN-001 warning
+  is gone (`map_literal_128_pass`, `map_literal_200_int_pass`).
+- A wrong argument count on an extension method (`fn f(self: C, by: Int)`) is TYPE-001 at compile time, too many or
+  too few, whatever it returns (D149): `c.f(2, 3)` passed its values shifted, and `c.f()` stopped with the uncoded
+  "Function 'c.t.f' expects 2 arguments, got 0." (`extension_method_arity_fail`).
+- Engine (with the next pin): `mkdir` of a path that is a regular file returns its error number, where it returned 0
+  (D142, `mkdir_on_file_pass`); `read_line()` and `read_all_stdin()` keep a lone `\r` and strip one only before a
+  line's `\n`, where the rest of the line was lost (D143, `stdin_lone_cr_pass`, `stdin_all_lone_cr_pass`); a const
+  `-0.0` keeps its sign, and `0.0` beside it stays `0.0` (D144, `const_negative_zero_pass`); `max`, `min` and `clamp`
+  of Bools print `true` and `false`, where they printed 1 and 0 (D145, `minmax_bool_pass`); an empty segment in a
+  TOON path names the empty key, so `"a..b"` no longer reads `"a.b"` (D146, `toon_empty_path_segment_pass`).
+- Kept (D148): `[v; n]` makes at most 2,000,000 values and `read_lines` reads at most 2,000,000 lines.
+- Spec: an if-expression may be the left operand of a binary operator, `if c { a } else { b } + 10` is
+  `(if c { a } else { b }) + 10` (D150, `G.IfExpr.3`). Docs: the full guide's FLOW-002 line; the spec's `0x`,
+  const `/`, `min`/`max` of Bools and map-element write-back; the manual's `mkdir`, `read_line`, TOON path,
+  `@post` and D141 lines.
+
 ## 2026-12-16-1
 
 The front end on `1.21-dev`, over pscal-core `28b52143` and rea `d25acd75`; not a release. From the first round of the

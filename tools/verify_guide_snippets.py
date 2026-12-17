@@ -233,13 +233,37 @@ def _context_params(bound):
     return head + sep + params + close + tail
 
 
+# A fragment that returns a value (`ret "ready";`) is a body of a function of
+# that type: a value after `ret` in a Void function is FLOW-002 since D128.
+RET_TYPES = [(r'"', "Text", '""'), (r"\d+\.\d", "Real", "0.0"), (r"\d", "Int", "0"),
+             (r"(true|false)\b", "Bool", "false")]
+
+
+def frag_ret_type(src):
+    """(type, default) of the fragment's first `ret <literal>;`, or (None, None)."""
+    m = re.search(r"\bret\s+(-?\s*)?(\S)", src)
+    if not m or m.group(2) == ";":
+        return None, None
+    rest = src[m.start(2):]
+    for pat, typ, default in RET_TYPES:
+        if re.match(pat, rest):
+            return typ, default
+    return None, None
+
+
 def wrap(src):
     if re.search(r"\bfn\s+main\s*\(", src):
         return "whole", src
     if re.search(r"^\s*(fn|type|mod|use|const|@)", src, re.M):
         return "decl", src + "\n" + MAIN_CALLED
     body = "\n".join("    " + x for x in src.split("\n"))
-    return "frag", context_for(src) + body + "\n    ret;\n}\n" + MAIN
+    ctx = context_for(src)
+    typ, default = frag_ret_type(src)
+    if typ:
+        head, sep, tail = ctx.partition("fn snippetFrag(")
+        tail = tail.replace(") -> Void {", f") -> {typ} {{", 1)
+        return "frag", head + sep + tail + body + f"\n    ret {default};\n}}\n" + MAIN
+    return "frag", ctx + body + "\n    ret;\n}\n" + MAIN
 
 
 def wrap_fx(src):

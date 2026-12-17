@@ -1,6 +1,0 @@
-// A wrong argument count on the math helpers D96 left out compiled and stopped
-// only when reached: BUILT-002 warnings (D75; the campaign, 2026-12-16).
-fn main() -> Void {
-    if false { fx { println(atan2(1.0), " ", odd(1, 2), " ", sinh(1.0, 2.0), " ", factorial()); } }
-    fx { println(atan2(1.0, 1.0) > 0.7, " ", odd(3), " ", factorial(5), " ", arctan(0.0)); }
-}

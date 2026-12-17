@@ -1,9 +1,9 @@
-// campaign: area=traps oracle=out expect=trap=AETH-RUNTIME-INT-OVERFLOW doc=full:307,350 spec:637
+// campaign: area=traps oracle=out expect=reject=TYPE-001 doc=full:307,350 spec:637
 // note: a const's value is an ordinary Int expression (spec:637) and an Int
 // note: result outside the 64-bit range stops the program (full:307). LO is
 // note: -MAX - 1, exactly MIN, which fits; NEG is -LO, which is 2^63 and does
-// note: not, so it must stop with INT-OVERFLOW (as `let x: Int = -lo;` does at
-// note: run time) instead of folding to MIN when the program is compiled.
+// note: not, so it must not fold to MIN when the program is compiled: since
+// note: D133 the const is TYPE-001 (`let x: Int = -lo;` stops at run time).
 const LO: Int = -9223372036854775807 - 1;
 const NEG: Int = -LO;
 
