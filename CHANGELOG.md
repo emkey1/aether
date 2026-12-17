@@ -15,7 +15,11 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
-## 2026-12-17-1
+## 2026-12-17-2
+
+This version and `2026-12-16-1` below were built on the campaign branch, whose commits print
+`2026-12-17-1` for this one (`2bf3ef5`); `main`'s `2026-12-17-1` (`system_info`) came between them, and `main`
+gains both with this version.
 
 The front end on `1.21-dev`, with the next pscal-core and rea pins; not a release. The owner's decisions D127 to D150
 of 2026-12-17 on what the bug-hunting campaign found. **Freeze breaks** (D97, Q7, as D96 was): the warnings of
@@ -71,6 +75,17 @@ and D140, D141, D144, D145 and D147 change what a program that compiled prints.
   `(if c { a } else { b }) + 10` (D150, `G.IfExpr.3`). Docs: the full guide's FLOW-002 line; the spec's `0x`,
   const `/`, `min`/`max` of Bools and map-element write-back; the manual's `mkdir`, `read_line`, TOON path,
   `@post` and D141 lines.
+
+## 2026-12-17-1
+
+One builtin, over pscal-core's new `SystemInfo`:
+
+- `system_info() -> Text` and `system_info(key: Text) -> Text`: the machine's CPUs, memory, NUMA nodes and
+  GPUs as `key=value` lines (`cpu.logical`, `cpu.physical`, `cpu.performance`, `cpu.efficiency`, each kind of
+  core, `memory.mb`, `memory.available.mb`, each NUMA node's CPUs and memory, and each GPU's name, vendor,
+  cores, memory and node), or with a key that value alone and `""` for an unknown key. For sizing work, such as one `par` worker per performance core. An effect of class `proc`, so it
+  belongs in `fx` (FX-001). The run-together `systeminfo` is refused with SCOPE-001 naming it (D72).
+  pscal-core's `docs/pscal_vm_builtins.md` lists the keys.
 
 ## 2026-12-16-1
 
@@ -180,6 +195,7 @@ silent readings now warn. No program that compiled before changes what it prints
 - Docs: the spec says how a Real literal out of range reads (`L.lit.14`) and that `println` of a map quotes an Int key
   too; the full guide says the same of maps, that a slice whose target or bounds hold a call writes a copy, and the
   FLOW-002 warning.
+
 
 ## 2026-12-12-1
 

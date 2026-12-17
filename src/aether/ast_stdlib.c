@@ -72,6 +72,7 @@ static const AetherRemovedBuiltin kAetherRemovedBuiltins[] = {
     { "fileexists", "write `file_exists(...)`: builtin names are snake_case (D72)" },
     { "formatfloat", "write `format_float(...)`: builtin names are snake_case (D72)" },
     { "getcurrentdir", "write `get_current_dir(...)`: builtin names are snake_case (D72)" },
+    { "systeminfo", "write `system_info(...)`: builtin names are snake_case (D72)" },
     { "getenv", "write `get_env(...)`: builtin names are snake_case (D72)" },
     { "getenvint", "write `get_env_int(...)`: builtin names are snake_case (D72)" },
     { "realtostr", "write `real_to_text(...)`: builtin names are snake_case (D72)" },

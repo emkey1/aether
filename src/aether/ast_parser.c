@@ -2787,6 +2787,7 @@ static const char *aliasBuiltinName(const char *name) {
          * spellings are removed from Aether (ast_stdlib.c). */
         { "format_float", "formatfloat" },
         { "get_current_dir", "getcurrentdir" },
+        { "system_info", "systeminfo" },
         { "get_env", "getenv" },
         { "get_env_int", "getenvint" },
         { "real_to_text", "realtostr" },

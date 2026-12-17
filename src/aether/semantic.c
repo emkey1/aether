@@ -4720,6 +4720,7 @@ static const AetherBuiltinArity kAetherBuiltinArity[] = {
     {"getenv", 6, 1, 1},
     {"getenvint", 9, 2, 2},
     {"getcurrentdir", 13, 0, 0},
+    {"systeminfo", 10, 0, 1},
     {"dnslookup", 9, 1, 1},
     {"httpsession", 11, 0, 0},
     {"httpclose", 9, 1, 1},
