@@ -1,0 +1,7 @@
+// Bitwise operators in a const were SYN-001 "cannot call a function or read a
+// variable" (the campaign, 2026-12-16). Folded as at run time.
+const MASK: Int = (1 << 4) | (1 << 1);
+const X: Int = MASK ^ -1;
+const H: Int = -16 >> 2;
+const Z: Int = 1 << 64;
+fn main() -> Void { const L: Int = 6 & 3; fx { println(MASK, " ", X, " ", H, " ", Z, " ", L); } }

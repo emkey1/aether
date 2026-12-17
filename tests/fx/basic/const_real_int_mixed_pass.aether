@@ -1,0 +1,7 @@
+// A Real const with an Int operand was the uncoded "Mixing real and integer
+// in constant expression" (the campaign, 2026-12-16).
+const RATE: Int = 3;
+const D: Real = RATE * 2.5;
+const O: Real = 1 + 0.25;
+const Q: Real = 7.0 / 2;
+fn main() -> Void { fx { println(D, " ", O, " ", Q, " ", D + 1); } }

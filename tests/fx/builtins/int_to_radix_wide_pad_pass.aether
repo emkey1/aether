@@ -1,0 +1,7 @@
+// int_to_hex and int_to_bin padded to at most 64 digits (the campaign, 2026-12-16).
+fn main() -> Void {
+    fx {
+        println(length(int_to_bin(5, 70)), " ", length(int_to_hex(5, 200)), " ", int_to_hex(255, 4));
+        println(int_to_bin(-1, 66)[0..4], " ", length(int_to_bin(-1, 66)), " ", int_to_hex(-1));
+    }
+}

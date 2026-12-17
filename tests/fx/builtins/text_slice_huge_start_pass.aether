@@ -1,0 +1,7 @@
+// `s[a..]` with a start near the Int maximum overflowed into a negative bound,
+// ARR-003, where a start past the end gives "" (the campaign).
+fn main() -> Void {
+    let s: Text = "abc";
+    let a: Int = 9223372036854775807 - 5;
+    fx { println("[", s[a..], "] [", s[5..], "]"); }
+}

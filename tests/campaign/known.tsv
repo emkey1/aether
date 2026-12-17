@@ -1,11 +1,4 @@
 # program	kind	finding (see the campaign report; a row is a triaged finding, not a new one)
-# Engine fixes on pscal-core campaign-fixes wait for the pin; on a build from that branch they pass.
-h022_ord_chr	wrong-output	F8
-g2a_004_hex_bin_bitcount	wrong-output	F17 int_to_hex/int_to_bin padding stopped at 64 (pin)
-g2b_025_compound_assign	diff-cache-read	F18 cached run lost a record's vtable slot (pin)
-g2b_019_const_real_mixed	uncoded	F19 Real const with an Int operand (pin)
-g2b_019_const_real_mixed	rejects-valid	F19 (pin)
-g2b_019_const_real_mixed	wrong-output	F19 (pin)
 g2c_019_file_lines_edges	wrong-output	F22 read_lines drops a lone `\r` ending the file (low; doc nuance)
 g3a_013_reject_fn_case_of_imported_fn	wrong-code	F24 a case-only clash with an imported fn is SCOPE-001, NAME-001 in one file (ideas: names differing only by case)
 g3b_017_reject_par_shared_after_64	accepts-invalid	F25 PAR-001's sharing check stops at 64 branches (low)

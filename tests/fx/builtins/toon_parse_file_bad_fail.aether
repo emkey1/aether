@@ -1,0 +1,3 @@
+// toon_parse_file of a file that is not JSON stopped with no code (the campaign,
+// 2026-12-16).
+fn main() -> Void { fx { let d = toon_parse_file("bad.json"); println(toon_len(toon_root(d))); } }

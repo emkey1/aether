@@ -1,0 +1,17 @@
+// A cached run lost a record's vtable slot when the type had a method: each
+// field read the next one's declared type, so `ps[0].x += 1` on an Int field
+// printed 6.0, and an Int overflow went unnoticed (the campaign, 2026-12-16).
+type Pt {
+    x: Int = 0;
+    y: Real = 0.0;
+    fn set() -> Void { self.y = 1.5; }
+}
+type H { pts: Pt[] = []; }
+fn main() -> Void {
+    let ps: Pt[] = [new Pt { x: 5 }];
+    ps[0].x += 1;
+    let h: H = new H { pts: [new Pt(), new Pt { x: 41 }] };
+    h.pts[1].x = h.pts[1].x + 1;
+    h.pts[0].set();
+    fx { println(ps[0].x, " ", h.pts[1].x, " ", h.pts[0].y); }
+}

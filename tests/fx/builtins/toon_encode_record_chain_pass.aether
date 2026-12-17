@@ -1,0 +1,15 @@
+// toon_encode stopped on an acyclic chain of 22 records: its depth guard
+// counted three walk steps per record (the campaign, 2026-12-16).
+type Node { v: Int; kids: Node[] = []; }
+fn chain(n: Int) -> Node {
+    let root: Node = new Node { v: 0 };
+    let cur: Node = root;
+    loop i in 1..n { let k: Node = new Node { v: i }; cur.kids = cur.kids + [k]; cur = k; }
+    ret root;
+}
+fn main() -> Void {
+    let t: Text = toon_encode(chain(100));
+    fx { println(length(t)); }
+    let deep: Text = toon_encode(chain(120));
+    fx { println(length(deep)); }
+}

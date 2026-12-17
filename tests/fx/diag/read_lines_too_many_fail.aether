@@ -1,0 +1,11 @@
+// read_lines of a file over 2,000,000 lines stopped with "read_lines: 'x' has
+// too many lines." and no code (the campaign, 2026-12-17).
+fn main() -> Void {
+    fx { write_file("read_lines_too_many.txt", repeat("x\n", 2000001)); }
+    fx {
+        let (none, ok) = try_read_lines("read_lines_too_many.txt");
+        println(length(none), " ", ok);
+        let ls: Text[] = read_lines("read_lines_too_many.txt");
+        println(length(ls));
+    }
+}

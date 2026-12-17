@@ -1,0 +1,8 @@
+// chr of a surrogate printed U+FFFD, but the value kept the surrogate, so it
+// compared unequal to "�" until stored in a local (the campaign, F8): the
+// builtin returns U+FFFD itself.
+fn main() -> Void {
+    fx {
+        println(chr(55296) == "�", " ", chr(55296) == chr(57343), " ", ord(chr(55296)));
+    }
+}

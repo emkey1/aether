@@ -1,0 +1,7 @@
+// exit with a Text argument printed AETH-RUNTIME-ARG-TYPE and then exited 0 (the
+// engine's halt went on after its error; the campaign, 2026-12-16).
+fn main() -> Int {
+    let code: Text = "3";
+    fx { println("before"); exit(code); println("after"); }
+    ret 0;
+}

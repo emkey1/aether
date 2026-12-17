@@ -1,0 +1,7 @@
+// toon_len of a number node stopped with the uncoded "YyjsonGetLength requires
+// an array or object value handle." (the campaign): AETH-RUNTIME-LEN.
+fn main() -> Void {
+    let doc = toon_parse("{\"n\": 5}");
+    let r = toon_root(doc);
+    fx { println(toon_len(toon_key(r, "n"))); }
+}

@@ -1,0 +1,18 @@
+// An extension method (`fn f(self: T, ...)`) called above its definition was
+// "Function 'c.counter.bumpext' expects 0 arguments, got 2." with no code
+// (rea: the campaign, 2026-12-17).
+type Counter { hits: Int = 0; }
+fn main() -> Void {
+    let c: Counter = new Counter {};
+    let r: Int = c.bumpExt(2);
+    let s: Int = bumpExt(c, 3);
+    c.reset();
+    let t: Text = c.label("n");
+    fx { println(r, " ", s, " ", c.hits, " ", t); }
+}
+fn bumpExt(self: Counter, by: Int) -> Int {
+    self.hits = self.hits + by;
+    ret self.hits;
+}
+fn reset(self: Counter) -> Void { self.hits = 1; }
+fn label(self: Counter, p: Text) -> Text { ret p + int_to_text(self.hits); }

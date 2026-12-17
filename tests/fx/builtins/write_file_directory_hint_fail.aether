@@ -1,0 +1,8 @@
+// write_file to a path that is a directory said "the directory must exist:
+// create it with mkdir(dir) first" (the campaign): the hint follows the cause.
+fn main() -> Void {
+    fx {
+        let rc: Int = mkdir("out");
+        write_file("out", "x");
+    }
+}
