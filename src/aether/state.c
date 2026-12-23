@@ -60,6 +60,7 @@ void aetherInstallFrontendHooks(void) {
         .swapReportPath = aetherSemanticSwapReportPath,
         .foreignLibraryHint = aetherForeignLibraryHint,
         .unknownFieldHint = aetherUnknownFieldHint,
+        .readTokens = aetherReadTokens,
     };
     reaSetFrontendHooks(&hooks);
     /* Builtin names given at run time (task_spawn("dns_lookup", ...),
