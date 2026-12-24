@@ -2488,6 +2488,22 @@ static bool aetherIsAetherTextKeyword(const ReaToken *t) {
     return false;
 }
 
+/* The tokens as the parser gets them, for --explore. */
+void aetherReadTokens(const char *source,
+                      void (*each)(void *context, const char *start, size_t length, const char *kind),
+                      void *context) {
+    AetherParser p;
+    aetherParserInit(&p, source, NULL);
+    p.forwardScan = true; /* the parse itself has the say about a `//` */
+    for (aetherAdvance(&p); p.current.type != REA_TOKEN_EOF; aetherAdvance(&p)) {
+        const ReaToken *t = &p.current;
+        const char *kind = t->type == AE_TOKEN_DOTDOT ? "DOTDOT"
+                         : aetherIsAetherTextKeyword(t) ? "KEYWORD"
+                                                        : reaTokenTypeToString(t->type);
+        each(context, t->start, t->length, kind);
+    }
+}
+
 /* Classify a token that turned up where an Aether *member name* (a `type` field
  * or a `fn` name) was expected but is a reserved word -- so the diagnostic can
  * name the collision instead of a bare "unexpected token" / "expected function

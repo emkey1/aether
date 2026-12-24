@@ -4,6 +4,10 @@
 #include "ast/ast.h"
 
 AST *parseAether(const char *source);
+/* The tokens of source as the parser gets them, in order, with no diagnostics. */
+void aetherReadTokens(const char *source,
+                      void (*each)(void *context, const char *start, size_t length, const char *kind),
+                      void *context);
 
 /* The Aether recursive-descent parser. Builds the shared pscal AST directly
  * from Aether source; parseAether() is a thin wrapper over it. (The legacy
