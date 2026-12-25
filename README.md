@@ -100,6 +100,53 @@ This puts the `aether` binary in `<prefix>/bin`, the example programs in
 their install rules to standalone builds, so only Aether's own artifacts are
 installed.
 
+## Running programs
+
+```sh
+aether prog.aether                 # compile (cached) and run
+aether --native prog.aether        # translate to C, compile, run that
+aether --bundle prog.aether -o prog   # one executable, the bytecode inside
+aether --build prog.aether -o prog    # one executable, the C translation inside
+```
+
+- `--no-cache` compiles fresh and neither reads nor writes the bytecode cache
+  (`~/.pscal/bc_cache`); `--prune-cache` removes entries whose source is gone.
+- `-O0` turns off the compiler's and the VM's optimizations (debugging, A/B
+  timing) and implies `--no-cache`. They are on by default: the VM fuses
+  common instruction runs into 43 superinstructions when a program loads,
+  takes fast paths for loops and element access, and keeps small records on
+  a per-thread free list.
+- `--native` translates the program to C, compiles it with the system C
+  compiler (`$PSCAL_CC`, else `$CC`, else `cc`) and runs that, cached in
+  `~/.pscal/native_cache`. If a step fails it runs in the VM, with a notice.
+  It needs the VM's headers, which the umbrella build of
+  [PSCAL](https://github.com/emkey1/pscal) provides and installs to
+  `<prefix>/lib/pscal-native`; a build of this repository alone runs the
+  program in the VM.
+- `--bundle` writes a copy of the `aether` binary with the bytecode appended,
+  instead of running it. The copy needs no compiler and no imports at run
+  time, and takes the program's arguments. `--build` also puts in the
+  program translated to C (a C compiler is needed to build it, not to run it;
+  no `-O0` yet). This is for distribution, not source protection: strings in
+  the program stay readable. On macOS the appended data leaves the code
+  signature invalid under strict checks; the file runs, but it cannot be
+  re-signed or notarized. Not available in the iOS app. See
+  [bundled executables](https://github.com/emkey1/pscal/blob/main/Docs/bundled_executables.md).
+- `--deny LIST` refuses builtins of these effect classes: `io`, `net`,
+  `proc`, `clock`, `random`, `ext`, `sys`, `all`; a refused call stops the
+  program with one line naming it. `--fx-record FILE` and `--fx-replay FILE`
+  record the results of effectful builtins and replay them.
+- `--explore=FILE` writes every step of the compile (tokens, trees, bytecode)
+  as JSON and exits; `--step=FILE` and `--step-from=FILE` run the program one
+  stop at a time, writing the VM's state as JSON (see pscal-core's
+  `src/vm/step.h`).
+- `--dump-ast-json`, `--dump-bytecode`, `--dump-bytecode-only` and
+  `--vm-trace-head=N` show the tree, the bytecode or the first N instructions.
+- `--check-cost` times each call of a function with an `@cost` budget and
+  warns at exit about each budget a call ran over.
+
+`aether --help` prints every option.
+
 ## Test
 
 The `.aether` conformance corpus lives in [`tests/`](tests/) and runs under CTest:

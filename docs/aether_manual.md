@@ -214,6 +214,12 @@ program, where `args()` returns it (§17). Programs conventionally end in
 | `--no-cache` | compile fresh; neither read nor write the bytecode cache |
 | `--bundle [-o OUT]` | write the program as one executable (a copy of `aether` with the compiled program appended) instead of running it; OUT defaults to the source name without its extension. Distribution, not protection: strings in the program stay readable. See [bundled executables](https://github.com/emkey1/pscal/blob/main/Docs/bundled_executables.md) |
 | `-O0` | turn off the compiler and VM optimizations (for debugging and timing comparisons); implies `--no-cache`. Output is the same, except bytecode offsets in error and warning locations |
+| `--native` | translate the program to C, compile it with the system C compiler (`$PSCAL_CC`, else `$CC`, else `cc`) and run that, cached in `$HOME/.pscal/native_cache`. Output is the same. If a step fails, the program runs in the VM with a notice. Desktop only; a build of this repository alone, without the PSCAL umbrella's headers, always runs in the VM |
+| `--build [-o OUT]` | as `--bundle`, with the program translated to C and compiled inside; the executable runs that and needs no compiler. Not with `-O0` yet |
+| `--check-cost` | time each call of a `fn` with an `@cost` budget and warn at exit about each budget a call ran over; implies `--no-cache` |
+| `--fx-record FILE`, `--fx-replay FILE` | record the results of effectful builtins to FILE, or replay them from it, for a deterministic rerun |
+| `--explore=FILE` | write every step of the compile (tokens, trees, bytecode) to FILE as JSON (`-` for standard output) and exit |
+| `--step=FILE`, `--step-from=FILE` | run the program one stop at a time, writing the VM's state as JSON before each stop; `--step-from` reads how far to go next (`step`, `line`, `over`, `out`, `run`, ...) |
 | `--verbose` | say whether the cache was used |
 | `--diagnostics-json`, `--diagnostics-toon` | print errors and warnings as JSON or TOON records (§15) |
 | `--verbose-compat` | also print quiet compatibility warnings |
