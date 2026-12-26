@@ -19,11 +19,11 @@
   "score": {
     "tool": "training/models/dory2/tools/score_board.sh",
     "variants": {
-      "base": "the published BF16 checkpoint",
-      "tuned": "RUN/merged"
+      "base": "the published checkpoint as a BF16 GGUF (the llama.cpp fork's converter), served by the Dory2.0 llama.cpp fork c7a2009 with Metal on a build Mac",
+      "tuned": "RUN/merged, served by the vLLM fork on the training host"
     },
     "loops": 2,
-    "server": "vLLM fork dory2-rebase-20261103 (ff70447), eager, per_loop KV cache, max-model-len 16384",
+    "server": "tuned: vLLM fork dory2-rebase-20261103 (ff70447), eager, per_loop KV cache, max-model-len 16384; base: llama.cpp fork c7a2009, BF16, f16 KV cache, ctx 16384. The two engines agree to within bf16 noise (README.md, Reference parity), so the pair is compared across engines.",
     "grader_version": "2026-12-08-11",
     "docs": "none",
     "repeats": 1,
@@ -41,6 +41,6 @@
       "frontier_spec": "bench/tasks_frontier_spec.json",
       "sealed_toon": "bench/tasks_sealed_toon.json"
     },
-    "smoke": "2026-12-26: base smoke 0 of 3 (it writes plausible non-Aether code without a guide), no empty output or reasoning trace"
+    "smoke": "2026-12-26: base smoke on the vLLM fork 0 of 3 (plausible non-Aether code without a guide), no empty output or reasoning trace; that partial base run was stopped to leave the training host's GPU to training."
   }
 }

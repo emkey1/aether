@@ -1,5 +1,6 @@
 #!/bin/bash
-# Score Dory2.0 models on the Aether board, served by NVIDIA's vLLM fork.
+# Score Dory2.0 models on the Aether board, served by NVIDIA's vLLM fork or the Dory2.0
+# llama.cpp fork (the two agree to within bf16 noise: README.md, "Reference parity").
 #
 #   score_board.sh OUT BENCH NAME=MODEL [NAME=MODEL ...]
 #
@@ -7,11 +8,14 @@
 # BENCH  host copy of the harness: tools/aether_doc_bench.py, tools/aether_oracle_check.py,
 #        tools/fleet_env.py, bench/, docs/, VERSION, plus smoke_tasks.json and
 #        check_generations.py as tools/aether_train_run.py writes them
-# MODEL  the model directory as the serving container sees it
+# MODEL  ENGINE=vllm: the model directory as the serving container sees it;
+#        ENGINE=llamacpp: a GGUF file on this host
 #
 # Environment: GRADER (the aether binary, required), GRADER_VERSION_WANT (default
 # 2026-12-08-11), VLLM_CONTAINER (a running container with the fork installed and
-# the models mounted; default dory2-vllm), PORT (default 18019), LOOPS (default 2).
+# the models mounted; default dory2-vllm), PORT (default 18019), LOOPS (default 2),
+# ENGINE (vllm, the default, or llamacpp), LLAMA_SERVER (the fork's llama-server binary,
+# for ENGINE=llamacpp; it runs on this host, Metal or CUDA).
 #
 # The board is the one the other Aether runs report: the eight suites below, no guide,
 # one repeat, two repairs, temperature 0, 8192 output tokens, seed base 42. Each model
@@ -26,6 +30,14 @@ WANT=${GRADER_VERSION_WANT:-2026-12-08-11}
 C=${VLLM_CONTAINER:-dory2-vllm}
 PORT=${PORT:-18019}
 LOOPS=${LOOPS:-2}
+ENGINE=${ENGINE:-vllm}
+case "$ENGINE" in
+  vllm) ;;
+  llamacpp) [ -x "${LLAMA_SERVER:-}" ] || { echo "set LLAMA_SERVER to the fork's llama-server"; exit 2; } ;;
+  *) echo "ENGINE must be vllm or llamacpp"; exit 2 ;;
+esac
+sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+SERVER_PID=""
 SUITES="v2_pos=bench/tasks_v2_pos.json hard_v2=bench/tasks_hard_v2.json hard_nontoon=bench/tasks_hard_nontoon.json
 cs=bench/tasks_cs.json frontier=bench/tasks_frontier.json frontier_algo=bench/tasks_frontier_algo.json
 frontier_spec=bench/tasks_frontier_spec.json sealed_toon=bench/tasks_sealed_toon.json"
@@ -33,28 +45,43 @@ LEAK='["<think", "thinking"]'
 mkdir -p "$OUT"
 LOG="$OUT/score.log"
 log() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*" | tee -a "$LOG"; }
-stop_server() { docker exec "$C" pkill -f "vllm serve" >/dev/null 2>&1; sleep 10; }
+stop_server() {
+  if [ "$ENGINE" = vllm ]; then docker exec "$C" pkill -f "vllm serve" >/dev/null 2>&1; sleep 10
+  elif [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; SERVER_PID=""; fi
+}
 trap 'stop_server; log "served model stopped"' EXIT
 FAILED=""
 
 [ -x "$GRADER" ] || { log "ABORT grader missing: $GRADER"; exit 2; }
 GV=$("$GRADER" --version 2>&1 | head -1)
-GRADER_SHA=$(sha256sum "$GRADER" | cut -d' ' -f1)
+GRADER_SHA=$(sha256 "$GRADER")
 log "grader $GV sha256 $GRADER_SHA"
 case "$GV" in *"$WANT"*) ;; *) log "ABORT grader is not language $WANT"; exit 2 ;; esac
-[ "$(docker inspect -f '{{.State.Running}}' "$C" 2>/dev/null)" = true ] || docker start "$C" >/dev/null
+if [ "$ENGINE" = vllm ]; then
+  [ "$(docker inspect -f '{{.State.Running}}' "$C" 2>/dev/null)" = true ] || docker start "$C" >/dev/null
+fi
 
 for PAIR in "$@"; do
   NAME=${PAIR%%=*}; MODEL=${PAIR#*=}
   PENDING=0
   for S in $SUITES; do [ -f "$OUT/${NAME}__${S%%=*}.done" ] || PENDING=1; done
   [ $PENDING -eq 0 ] && { log "SKIP $NAME (every suite done)"; continue; }
-  log "=== $NAME: serving $MODEL at loops $LOOPS"
+  log "=== $NAME: serving $MODEL at loops $LOOPS ($ENGINE)"
   stop_server
-  docker exec -d "$C" bash -c "vllm serve $MODEL --served-model-name $NAME --host 127.0.0.1 --port $PORT \
-    --hf-overrides '{\"n_recurrent_loops\": $LOOPS, \"recurrent_kv_cache_mode\": \"per_loop\"}' \
-    --gpu-memory-utilization 0.3 --max-model-len 16384 --enforce-eager --no-enable-prefix-caching \
-    > /work/score_server_$NAME.log 2>&1"
+  if [ "$ENGINE" = vllm ]; then
+    docker exec -d "$C" bash -c "vllm serve $MODEL --served-model-name $NAME --host 127.0.0.1 --port $PORT \
+      --hf-overrides '{\"n_recurrent_loops\": $LOOPS, \"recurrent_kv_cache_mode\": \"per_loop\"}' \
+      --gpu-memory-utilization 0.3 --max-model-len 16384 --enforce-eager --no-enable-prefix-caching \
+      > /work/score_server_$NAME.log 2>&1"
+  else
+    # The parity runs' settings, with the scoring context; --jinja for the chat template's kwargs.
+    "$LLAMA_SERVER" -m "$MODEL" --alias "$NAME" --host 127.0.0.1 --port "$PORT" \
+      -ngl 999 --ctx-size 16384 --parallel 1 --batch-size 512 --ubatch-size 512 \
+      --cache-type-k f16 --cache-type-v f16 --flash-attn on --no-context-shift --jinja \
+      --override-kv "dory2.num_loops=int:$LOOPS,dory2.recurrent_kv_cache_mode=str:per_loop" \
+      > "$OUT/server_$NAME.log" 2>&1 &
+    SERVER_PID=$!
+  fi
   READY=0
   for i in $(seq 1 180); do
     curl -s --max-time 5 "http://127.0.0.1:$PORT/v1/models" 2>/dev/null | grep -q "\"$NAME\"" && { READY=1; break; }
