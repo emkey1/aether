@@ -200,3 +200,14 @@ What I could not reproduce or check:
   `--override-kv "dory2.num_loops=int:N,dory2.recurrent_kv_cache_mode=str:per_loop"`.
 * `tools/parity_check.py MODEL --reference vllm|llamacpp --url URL --loops N --json OUT`
   for each loop count, then `tools/summarize_parity.py DIR TAG`.
+
+## Training on Aether
+
+`tools/train_dory2.py` fine-tunes the port with LoRA on an Aether dataset built by
+`tools/aether_train_run.py dataset` (the `aether_instruction_sft.jsonl` and
+`aether_repair_sft.jsonl` files). It is a plain PyTorch loop, because the Unsloth
+trainer of the other families cannot load this architecture. It is resumable from
+its own checkpoints, keeps chosen steps' adapters, stops on divergence (exit 6) or on
+low host memory (exit 7), and ends with the final adapter and a merged bf16 model.
+Run records are in `runs/`; the first is `runs/dory2-4b-v1.json` (loops 2, dataset
+v3f-20261213, the recent runs' recipe).
