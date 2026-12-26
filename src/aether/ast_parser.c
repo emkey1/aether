@@ -15000,7 +15000,8 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
                 if (strstr(braceless, "cout") || strstr(braceless, "cerr")) {
                     char cd[160], ch[480];
                     const char *pb = NULL, *pe = NULL;
-                    if (aetherCoutHint(p->lexer.source, braceless, cd, sizeof(cd), ch, sizeof(ch))) {
+                    /* no source: `braceless` is a copy, with no lines above it to look at */
+                    if (aetherCoutHint(NULL, braceless, cd, sizeof(cd), ch, sizeof(ch))) {
                         pb = strstr(ch, "`println(");
                         if (!pb) pb = strstr(ch, "`print(");
                         pe = pb ? strchr(pb + 1, '`') : NULL;
