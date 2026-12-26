@@ -41,6 +41,112 @@
       "frontier_spec": "bench/tasks_frontier_spec.json",
       "sealed_toon": "bench/tasks_sealed_toon.json"
     },
-    "smoke": "2026-12-26: base smoke on the vLLM fork 0 of 3 (plausible non-Aether code without a guide), no empty output or reasoning trace; that partial base run was stopped to leave the training host's GPU to training."
+    "smoke": "2026-12-26: base smoke on the vLLM fork 0 of 3 (plausible non-Aether code without a guide), no empty output or reasoning trace; that partial base run was stopped to leave the training host's GPU to training.",
+    "results": {
+      "base": {
+        "v2_pos": {
+          "cases": 35,
+          "first_attempt": 0,
+          "final": 5
+        },
+        "hard_v2": {
+          "cases": 14,
+          "first_attempt": 0,
+          "final": 0
+        },
+        "hard_nontoon": {
+          "cases": 5,
+          "first_attempt": 0,
+          "final": 1
+        },
+        "cs": {
+          "cases": 19,
+          "first_attempt": 0,
+          "final": 5
+        },
+        "frontier": {
+          "cases": 15,
+          "first_attempt": 0,
+          "final": 0
+        },
+        "frontier_algo": {
+          "cases": 14,
+          "first_attempt": 0,
+          "final": 6
+        },
+        "frontier_spec": {
+          "cases": 12,
+          "first_attempt": 0,
+          "final": 5
+        },
+        "sealed_toon": {
+          "cases": 12,
+          "first_attempt": 0,
+          "final": 0
+        },
+        "total": {
+          "cases": 126,
+          "first_attempt": 0,
+          "final": 22
+        }
+      },
+      "tuned": {
+        "v2_pos": {
+          "cases": 35,
+          "first_attempt": 32,
+          "final": 34
+        },
+        "hard_v2": {
+          "cases": 14,
+          "first_attempt": 11,
+          "final": 13
+        },
+        "hard_nontoon": {
+          "cases": 5,
+          "first_attempt": 2,
+          "final": 3
+        },
+        "cs": {
+          "cases": 19,
+          "first_attempt": 14,
+          "final": 18
+        },
+        "frontier": {
+          "cases": 15,
+          "first_attempt": 10,
+          "final": 12
+        },
+        "frontier_algo": {
+          "cases": 14,
+          "first_attempt": 1,
+          "final": 3
+        },
+        "frontier_spec": {
+          "cases": 12,
+          "first_attempt": 2,
+          "final": 2
+        },
+        "sealed_toon": {
+          "cases": 12,
+          "first_attempt": 3,
+          "final": 4
+        },
+        "total": {
+          "cases": 126,
+          "first_attempt": 75,
+          "final": 89
+        }
+      }
+    },
+    "scored": "2026-12-26",
+    "triage": "Every base first attempt is a coded compile error (126 of 126): without a guide the base writes another language, and its 22 finals come from the repair loop reading the diagnostics. Tuned first attempts fail mostly on coded errors (SCOPE-001, ARR-003) and some silent wrong output; no empty output, reasoning leak or infrastructure failure in either run. Base repairs beat tuned finals on frontier_algo (6 vs 3) and frontier_spec (5 vs 2)."
+  },
+  "training": {
+    "finished": "2026-12-26",
+    "steps": 1212,
+    "epochs": 3,
+    "best_eval_loss": 0.0822,
+    "final_train_loss": 0.0319,
+    "peak_gib": 16.71
   }
 }
