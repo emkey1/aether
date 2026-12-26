@@ -211,3 +211,7 @@ its own checkpoints, keeps chosen steps' adapters, stops on divergence (exit 6) 
 low host memory (exit 7), and ends with the final adapter and a merged bf16 model.
 Run records are in `runs/`; the first is `runs/dory2-4b-v1.json` (loops 2, dataset
 v3f-20261213, the recent runs' recipe).
+
+`tools/score_board.sh` scores models on the board the other runs report (eight suites, no
+guide, two repairs, the 1.2 grader), each served by NVIDIA's vLLM fork at a fixed loop
+count, with a three-task smoke check first; it resumes like the run driver's score stage.

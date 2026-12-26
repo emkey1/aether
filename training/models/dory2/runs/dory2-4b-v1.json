@@ -1,14 +1,46 @@
 {
-  "_note": "First Aether LoRA run of NVIDIA's Dory2.0-4B (owner, 2026-12-26: \"start a LoRA training run of Dory on Aether at loops=2\"). Trained with this directory's tools/train_dory2.py, since the Unsloth trainer that tools/aether_train_run.py drives cannot load the custom architecture; the recipe follows the recent runs (r 32, alpha 64, lr 1e-4, batch 1 x 8, 3 epochs, seed 3407, 60 held-out cases, divergence stop 3x). LoRA on the mixers' attention, GDP and MLP projections; loop-conditioning adapters, seam and state update frozen (README.md). Loss on the answer only, chat template with thinking off. Adapters of steps 411 and 822 (ends of epochs 1 and 2) are kept. Scoring is not part of this run's launch.",
+  "_note": "First Aether LoRA run of NVIDIA's Dory2.0-4B (owner, 2026-12-26: \"start a LoRA training run of Dory on Aether at loops=2\"). Trained with this directory's tools/train_dory2.py, since the Unsloth trainer that tools/aether_train_run.py drives cannot load the custom architecture; the recipe follows the recent runs (r 32, alpha 64, lr 1e-4, batch 1 x 8, 3 epochs, seed 3407, 60 held-out cases, divergence stop 3x). LoRA on the mixers' attention, GDP and MLP projections; loop-conditioning adapters, seam and state update frozen (README.md). Loss on the answer only, chat template with thinking off. Adapters of steps 411 and 822 (ends of epochs 1 and 2) are kept. Scored on the board (owner, 2026-12-26: \"score it on the board when it finishes\") with tools/score_board.sh: the merged model and the base, each served by NVIDIA's vLLM fork at loops 2.",
   "tag": "dory2-4b-v1",
   "hf_repo": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
   "host": "the training host",
   "image": "aether-unsloth-qwen4exp:u202612-tf524",
   "loops": 2,
   "precision": "bf16 weights, bf16 LoRA",
-  "dataset": {"id": "v3f-20261213", "aether_version": "2026-12-08-11",
-              "records": 3292, "train_records": 3232, "eval_records": 60},
+  "dataset": {
+    "id": "v3f-20261213",
+    "aether_version": "2026-12-08-11",
+    "records": 3292,
+    "train_records": 3232,
+    "eval_records": 60
+  },
   "command": "python3 training/models/dory2/tools/train_dory2.py MODEL --instruction-jsonl DATA/aether_instruction_sft.jsonl --repair-jsonl DATA/aether_repair_sft.jsonl --output-dir RUN --loops 2 --epochs 3 --learning-rate 1e-4 --grad-accum 8 --lora-r 32 --lora-alpha 64 --eval-cases 60 --eval-steps 25 --save-steps 25 --keep-steps 411,822 --seed 3407 --divergence-stop-ratio 3.0 --min-available-gb 6",
   "smoke": "2026-12-26: 3 steps then a resume to step 4 on the same data (4 held-out cases): eval loss 0.501 -> 0.401, about 14 s a step, peak 11.9 GiB allocated; checkpoint, keep and final adapter written; resume picked up step 3's adapter and optimizer.",
-  "launched": "2026-12-26"
+  "launched": "2026-12-26",
+  "score": {
+    "tool": "training/models/dory2/tools/score_board.sh",
+    "variants": {
+      "base": "the published BF16 checkpoint",
+      "tuned": "RUN/merged"
+    },
+    "loops": 2,
+    "server": "vLLM fork dory2-rebase-20261103 (ff70447), eager, per_loop KV cache, max-model-len 16384",
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "seed_base": 42,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json",
+      "frontier": "bench/tasks_frontier.json",
+      "frontier_algo": "bench/tasks_frontier_algo.json",
+      "frontier_spec": "bench/tasks_frontier_spec.json",
+      "sealed_toon": "bench/tasks_sealed_toon.json"
+    },
+    "smoke": "2026-12-26: base smoke 0 of 3 (it writes plausible non-Aether code without a guide), no empty output or reasoning trace"
+  }
 }
