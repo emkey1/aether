@@ -29,6 +29,9 @@ GRADER=${GRADER:?set GRADER to the aether binary}
 WANT=${GRADER_VERSION_WANT:-2026-12-08-11}
 C=${VLLM_CONTAINER:-dory2-vllm}
 PORT=${PORT:-18019}
+DOCS=${DOCS:-none}          # guide variant: none, medium, full
+CTX=${CTX:-16384}            # served context; the full guide needs about 64k
+GPU_MEM=${GPU_MEM:-0.3}      # vLLM share, lower it to serve several at once
 LOOPS=${LOOPS:-2}
 ENGINE=${ENGINE:-vllm}
 case "$ENGINE" in
@@ -46,7 +49,7 @@ mkdir -p "$OUT"
 LOG="$OUT/score.log"
 log() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*" | tee -a "$LOG"; }
 stop_server() {
-  if [ "$ENGINE" = vllm ]; then docker exec "$C" pkill -f "vllm serve" >/dev/null 2>&1; sleep 10
+  if [ "$ENGINE" = vllm ]; then docker exec "$C" pkill -f "vllm serve .* --port $PORT " >/dev/null 2>&1; sleep 10
   elif [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; SERVER_PID=""; fi
 }
 trap 'stop_server; log "served model stopped"' EXIT
@@ -71,12 +74,12 @@ for PAIR in "$@"; do
   if [ "$ENGINE" = vllm ]; then
     docker exec -d "$C" bash -c "vllm serve $MODEL --served-model-name $NAME --host 127.0.0.1 --port $PORT \
       --hf-overrides '{\"n_recurrent_loops\": $LOOPS, \"recurrent_kv_cache_mode\": \"per_loop\"}' \
-      --gpu-memory-utilization 0.3 --max-model-len 16384 --enforce-eager --no-enable-prefix-caching \
-      > /work/score_server_$NAME.log 2>&1"
+      --gpu-memory-utilization $GPU_MEM --max-model-len $CTX --enforce-eager --no-enable-prefix-caching \
+      > /work/score_server_${NAME}_$PORT.log 2>&1"
   else
     # The parity runs' settings, with the scoring context; --jinja for the chat template's kwargs.
     "$LLAMA_SERVER" -m "$MODEL" --alias "$NAME" --host 127.0.0.1 --port "$PORT" \
-      -ngl 999 --ctx-size 16384 --parallel 1 --batch-size 512 --ubatch-size 512 \
+      -ngl 999 --ctx-size "$CTX" --parallel 1 --batch-size 512 --ubatch-size 512 \
       --cache-type-k f16 --cache-type-v f16 --flash-attn on --no-context-shift --jinja \
       --override-kv "dory2.num_loops=int:$LOOPS,dory2.recurrent_kv_cache_mode=str:per_loop" \
       > "$OUT/server_$NAME.log" 2>&1 &
@@ -98,7 +101,7 @@ for PAIR in "$@"; do
 JSON
   run_suite() {  # suite tasks repeats repairs
     python3 -u "$B/tools/aether_doc_bench.py" --destinations-config "$DEST" --tasks "$2" \
-      --docs none --repeats "$3" --repair-attempts "$4" --seed-base 42 \
+      --docs "$DOCS" --repeats "$3" --repair-attempts "$4" --seed-base 42 \
       --aether-bin "$GRADER" --aether-bin-sha256 "$GRADER_SHA" --allow-skew --keep-loaded \
       --resume --output-json "$OUT/${NAME}__$1.json" --text-summary >> "$LOG" 2>&1
   }
