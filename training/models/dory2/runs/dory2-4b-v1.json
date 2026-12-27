@@ -139,7 +139,179 @@
       }
     },
     "scored": "2026-12-26",
-    "triage": "Every base first attempt is a coded compile error (126 of 126): without a guide the base writes another language, and its 22 finals come from the repair loop reading the diagnostics. Tuned first attempts fail mostly on coded errors (SCOPE-001, ARR-003) and some silent wrong output; no empty output, reasoning leak or infrastructure failure in either run. Base repairs beat tuned finals on frontier_algo (6 vs 3) and frontier_spec (5 vs 2)."
+    "triage": "Every base first attempt is a coded compile error (126 of 126): without a guide the base writes another language, and its 22 finals come from the repair loop reading the diagnostics. Tuned first attempts fail mostly on coded errors (SCOPE-001, ARR-003) and some silent wrong output; no empty output, reasoning leak or infrastructure failure in either run. Base repairs beat tuned finals on frontier_algo (6 vs 3) and frontier_spec (5 vs 2).",
+    "guide_boards": {
+      "note": "Same board, harness and grader as score.results, with a guide in the prompt. Tuned on the training host (vLLM fork, bf16, loops 2, 8 requests at a time); base on a Mac (llama.cpp fork, BF16 GGUF, loops 2, as for score.results). Medium guide 2026-12-08-1 at 32k context; full guide at 64k.",
+      "date": "2026-12-27",
+      "medium": {
+        "tuned": {
+          "per_suite": {
+            "v2_pos": {
+              "first_attempt": 31,
+              "final": 34
+            },
+            "hard_v2": {
+              "first_attempt": 8,
+              "final": 11
+            },
+            "hard_nontoon": {
+              "first_attempt": 0,
+              "final": 1
+            },
+            "cs": {
+              "first_attempt": 14,
+              "final": 15
+            },
+            "frontier": {
+              "first_attempt": 10,
+              "final": 12
+            },
+            "frontier_algo": {
+              "first_attempt": 3,
+              "final": 4
+            },
+            "frontier_spec": {
+              "first_attempt": 1,
+              "final": 2
+            },
+            "sealed_toon": {
+              "first_attempt": 3,
+              "final": 4
+            }
+          },
+          "total": {
+            "cases": 126,
+            "first_attempt": 70,
+            "final": 83
+          }
+        },
+        "base": {
+          "per_suite": {
+            "v2_pos": {
+              "first_attempt": 27,
+              "final": 31
+            },
+            "hard_v2": {
+              "first_attempt": 7,
+              "final": 8
+            },
+            "hard_nontoon": {
+              "first_attempt": 0,
+              "final": 0
+            },
+            "cs": {
+              "first_attempt": 8,
+              "final": 8
+            },
+            "frontier": {
+              "first_attempt": 4,
+              "final": 7
+            },
+            "frontier_algo": {
+              "first_attempt": 1,
+              "final": 1
+            },
+            "frontier_spec": {
+              "first_attempt": 2,
+              "final": 2
+            },
+            "sealed_toon": {
+              "first_attempt": 0,
+              "final": 0
+            }
+          },
+          "total": {
+            "cases": 126,
+            "first_attempt": 49,
+            "final": 57
+          }
+        }
+      },
+      "full": {
+        "tuned": {
+          "per_suite": {
+            "v2_pos": {
+              "first_attempt": 34,
+              "final": 35
+            },
+            "hard_v2": {
+              "first_attempt": 5,
+              "final": 11
+            },
+            "hard_nontoon": {
+              "first_attempt": 1,
+              "final": 1
+            },
+            "cs": {
+              "first_attempt": 14,
+              "final": 14
+            },
+            "frontier": {
+              "first_attempt": 9,
+              "final": 11
+            },
+            "frontier_algo": {
+              "first_attempt": 5,
+              "final": 5
+            },
+            "frontier_spec": {
+              "first_attempt": 2,
+              "final": 2
+            },
+            "sealed_toon": {
+              "first_attempt": 3,
+              "final": 5
+            }
+          },
+          "total": {
+            "cases": 126,
+            "first_attempt": 73,
+            "final": 84
+          }
+        },
+        "base": {
+          "per_suite": {
+            "v2_pos": {
+              "first_attempt": 27,
+              "final": 31
+            },
+            "hard_v2": {
+              "first_attempt": 6,
+              "final": 8
+            },
+            "hard_nontoon": {
+              "first_attempt": 0,
+              "final": 1
+            },
+            "cs": {
+              "first_attempt": 9,
+              "final": 10
+            },
+            "frontier": {
+              "first_attempt": 2,
+              "final": 5
+            },
+            "frontier_algo": {
+              "first_attempt": 0,
+              "final": 2
+            },
+            "frontier_spec": {
+              "first_attempt": 2,
+              "final": 2
+            },
+            "sealed_toon": {
+              "first_attempt": 0,
+              "final": 1
+            }
+          },
+          "total": {
+            "cases": 126,
+            "first_attempt": 46,
+            "final": 60
+          }
+        }
+      }
+    }
   },
   "training": {
     "finished": "2026-12-26",
