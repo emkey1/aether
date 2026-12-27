@@ -1,0 +1,26 @@
+{
+ "_note": "Third Aether LoRA run of Dory2.0-4B (owner, 2026-12-27: \"Go ahead with the loops 4 teaching loops 2 plan\"): dory2-4b-v1's recipe, unchanged, on v3h-20261227, which is v3f-20261213 plus 176 pairs dory2-4b-v1 wrote at loops 4 with no guide, on pool tasks it fails at loops 2 (training/distill/sd2-20261227). dory2-4b-v2's guide-taught pairs are left out, so v2 and v3 each test one teacher against v1. Adapters at the ends of epochs 1 and 2 (steps 426 and 852) are kept for inspection only.",
+ "tag": "dory2-4b-v3",
+ "hf_repo": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+ "host": "the training host",
+ "image": "aether-unsloth-qwen4exp:u202612-tf524",
+ "loops": 2,
+ "precision": "bf16 weights, bf16 LoRA",
+ "dataset": {
+  "id": "v3h-20261227",
+  "aether_version": "2026-12-08-11",
+  "records": 3468,
+  "train_records": 3408,
+  "eval_records": 60,
+  "built_from": "v3f-20261213 + training/distill/sd2-20261227/pairs.json (176); every v3f record's messages are in v3h unchanged and none is dropped; no fv3 prompt is in it"
+ },
+ "command": "python3 training/models/dory2/tools/train_dory2.py MODEL --instruction-jsonl DATA/aether_instruction_sft.jsonl --repair-jsonl DATA/aether_repair_sft.jsonl --output-dir RUN --loops 2 --epochs 3 --learning-rate 1e-4 --grad-accum 8 --lora-r 32 --lora-alpha 64 --eval-cases 60 --eval-steps 25 --save-steps 25 --keep-steps 426,852 --seed 3407 --divergence-stop-ratio 3.0 --min-available-gb 6",
+ "reading": {
+  "fixed": "2026-12-27, before training",
+  "primary": "fv3-20261105's held-out tasks (1,022 after its known defects), no guide, no repair, one pass each at temperature 0, seed 42, loops 2: dory2-4b-v3 minus dory2-4b-v1 on first attempts, paired (tools/aether_paired.py, 95% bootstrap interval). v1's side is its 2026-12-27 run for dory2-4b-v2's reading (799 of 1,022), same server settings. Interval above zero: v3 is better; below zero: v3 is worse; otherwise no readable difference, and v1 stays.",
+  "secondary": "the 126-case board (no guide, two repairs, repeats 1) at loops 2 against v1's 75/89, and at loops 4 against v1's 93/102, to see whether teaching loops 2 costs the deeper setting; read beside the board's noise of about 7 tasks, not as a verdict.",
+  "form": "the last step, merged, bf16, the vLLM fork, as v1 was scored"
+ },
+ "launched": "2026-12-27, 1,278 steps (426 an epoch)",
+ "evaluation": "queued on the training host after training: v3 on fv3 at loops 2 (no guide, no repair, 8 requests at a time, the vLLM fork with eager mode, max-model-len 16384), then the board at loops 2 and at loops 4"
+}
