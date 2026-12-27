@@ -1,3 +1,6 @@
+# f3-20261103: distillation tasks, third batch (2026-11-03)
+
+This batch had no README when it was recorded; this file holds only the note below.
 
 ## Known defects
 
