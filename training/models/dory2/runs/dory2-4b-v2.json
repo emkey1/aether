@@ -22,5 +22,46 @@
     "form": "the last step, merged, bf16, loops 2, the vLLM fork, as v1 was scored"
   },
   "launched": "2026-12-27, 1,257 steps (419 an epoch), about 12 s a step, peak 12.5 GiB at the start",
-  "evaluation": "queued on the training host after training: v1 then v2 on fv3 (no guide, no repair, 8 requests at a time, the vLLM fork with eager mode, max-model-len 16384), then v2 on the board"
+  "evaluation": "queued on the training host after training: v1 then v2 on fv3 (no guide, no repair, 8 requests at a time, the vLLM fork with eager mode, max-model-len 16384), then v2 on the board",
+  "result": {
+    "date": "2026-12-27",
+    "training": "1,257 steps, exit 0; last eval loss 0.1124 (v1's held-out cases differ, not comparable)",
+    "primary": {
+      "tasks": 1022,
+      "v2_first": 786,
+      "v1_first": 799,
+      "difference_points": -1.27,
+      "interval_95": [
+        -3.72,
+        1.17
+      ],
+      "gained": 72,
+      "lost": 85,
+      "sign_test_p": 0.338,
+      "failure_classes": {
+        "v2": {
+          "coded_error": 86,
+          "crash_hang": 2,
+          "silent_wrong": 148
+        },
+        "v1": {
+          "coded_error": 64,
+          "crash_hang": 1,
+          "silent_wrong": 158
+        }
+      },
+      "unmeasured": 0
+    },
+    "secondary_board_of_126": {
+      "v2": {
+        "first": 77,
+        "final": 86
+      },
+      "v1": {
+        "first": 75,
+        "final": 89
+      }
+    },
+    "verdict": "no readable difference, so by the fixed rule dory2-4b-v1 stays. One run an arm: the interval covers the tasks, not the spread between training runs."
+  }
 }

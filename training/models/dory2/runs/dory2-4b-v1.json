@@ -311,6 +311,38 @@
           }
         }
       }
+    },
+    "loop_boards": {
+      "_note": "2026-12-27, the same 126-case board and vLLM fork at other loop counts, one pass each; dory2-4b-v1 was trained at loops 2 only. The board's noise is about 7 tasks.",
+      "no_guide_first_final": {
+        "loops1": [
+          58,
+          64
+        ],
+        "loops2": [
+          75,
+          89
+        ],
+        "loops3": [
+          87,
+          99
+        ],
+        "loops4": [
+          93,
+          102
+        ]
+      },
+      "base_medium_guide_first_final": {
+        "loops2": [
+          49,
+          57
+        ],
+        "loops4": [
+          51,
+          70
+        ]
+      },
+      "base_note": "the base model's loops-2 board ran on llama.cpp (BF16 GGUF) and its loops-4 board on the vLLM fork, so that pair is a rough comparison"
     }
   },
   "training": {
