@@ -1,0 +1,22 @@
+{
+  "dataset_id": "v3g-20261227",
+  "built_at": "2026-12-27T09:03:23+00:00",
+  "umbrella_commit": "ecd5f4f65ba6875942678ebf5bf7563c164648e6",
+  "umbrella_dirty": false,
+  "aether_version": "2026-12-08-11",
+  "aether_sha256": "f109948a0e562fccc04a94ffdc0f9e850c9d9f93287d9a414268177ecdfe6f91",
+  "repair_manifest": "training/seed_repair_pairs.json",
+  "max_python_pairs": 220,
+  "system_message": false,
+  "instruction_manifests": null,
+  "records": {
+    "instruction": 3329,
+    "repair": 82
+  },
+  "files": {
+    "aether_instruction_sft.jsonl": "ed0f78a49bce82eff0228cdcce202775060ed35d55fc9c7c8916d32d822e045b",
+    "aether_repair_sft.jsonl": "9079b19bcc89e9a50bf724324abbd3303751d5d0283bf7fda06c2cc0b2f32227",
+    "aether_training_mix.json": "b661a23727be3c0f399e23a6c872087b4ef4996ecb77292465ddd761809c13a5",
+    "aether_build_report.json": "1831da070600d742816d602a7781e1010781fa8be606c56c1b4cb7767cb3d74b"
+  }
+}
