@@ -1,0 +1,60 @@
+{
+ "ok": true,
+ "pool": "large-open",
+ "requests_by_model": {
+  "mimo-v2.6-flash": 642,
+  "qwen38-flash-next": 1962
+ },
+ "source_batches": {
+  "f1-20261103": {
+   "ok": true,
+   "pool": "large-open",
+   "requests_by_model": {
+    "mimo-v2.6-flash": 124
+   },
+   "checked_at": "2026-11-03T06:27:33Z"
+  },
+  "f2-20261103": {
+   "ok": true,
+   "pool": "large-open",
+   "requests_by_model": {
+    "mimo-v2.6-flash": 184
+   },
+   "checked_at": "2026-11-03T10:01:14Z"
+  },
+  "f3-20261103": {
+   "ok": true,
+   "pool": "large-open",
+   "requests_by_model": {
+    "mimo-v2.6-flash": 334
+   },
+   "checked_at": "2026-11-04T06:17:52Z"
+  },
+  "fl12-20261212": {
+   "ok": true,
+   "pool": "large-open",
+   "requests_by_model": {
+    "qwen38-flash-next": 351
+   },
+   "checked_at": "2026-12-12T17:49:51Z"
+  },
+  "fl12b-20261212": {
+   "ok": true,
+   "pool": "large-open",
+   "requests_by_model": {
+    "qwen38-flash-next": 1021
+   },
+   "checked_at": "2026-12-13T04:28:59Z"
+  },
+  "cv1b-20261212": {
+   "ok": true,
+   "pool": "large-open",
+   "requests_by_model": {
+    "qwen38-flash-next": 590
+   },
+   "checked_at": "2026-12-13T06:59:26Z"
+  }
+ },
+ "_note": "tasks and Python outputs were written in the source batches; their provenance checks are copied here",
+ "checked_at": "2026-12-13T06:59:26Z"
+}
