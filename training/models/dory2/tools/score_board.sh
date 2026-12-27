@@ -32,6 +32,7 @@ PORT=${PORT:-18019}
 DOCS=${DOCS:-none}          # guide variant: none, medium, full
 CTX=${CTX:-16384}            # served context; the full guide needs about 64k
 GPU_MEM=${GPU_MEM:-0.3}      # vLLM share, lower it to serve several at once
+SERVE=${SERVE:-1}            # 0: use a server already listening on PORT as NAME, and leave it running
 LOOPS=${LOOPS:-2}
 ENGINE=${ENGINE:-vllm}
 case "$ENGINE" in
@@ -49,6 +50,7 @@ mkdir -p "$OUT"
 LOG="$OUT/score.log"
 log() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*" | tee -a "$LOG"; }
 stop_server() {
+  [ "$SERVE" = 0 ] && return 0
   if [ "$ENGINE" = vllm ]; then docker exec "$C" pkill -f "vllm serve .* --port $PORT " >/dev/null 2>&1; sleep 10
   elif [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; SERVER_PID=""; fi
 }
@@ -71,7 +73,8 @@ for PAIR in "$@"; do
   [ $PENDING -eq 0 ] && { log "SKIP $NAME (every suite done)"; continue; }
   log "=== $NAME: serving $MODEL at loops $LOOPS ($ENGINE)"
   stop_server
-  if [ "$ENGINE" = vllm ]; then
+  if [ "$SERVE" = 0 ]; then :
+  elif [ "$ENGINE" = vllm ]; then
     docker exec -d "$C" bash -c "vllm serve $MODEL --served-model-name $NAME --host 127.0.0.1 --port $PORT \
       --hf-overrides '{\"n_recurrent_loops\": $LOOPS, \"recurrent_kv_cache_mode\": \"per_loop\"}' \
       --gpu-memory-utilization $GPU_MEM --max-model-len $CTX --enforce-eager --no-enable-prefix-caching \
