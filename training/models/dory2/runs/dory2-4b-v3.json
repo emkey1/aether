@@ -22,5 +22,125 @@
   "form": "the last step, merged, bf16, the vLLM fork, as v1 was scored"
  },
  "launched": "2026-12-27, 1,278 steps (426 an epoch)",
- "evaluation": "queued on the training host after training: v3 on fv3 at loops 2 (no guide, no repair, 8 requests at a time, the vLLM fork with eager mode, max-model-len 16384), then the board at loops 2 and at loops 4"
+ "evaluation": "queued on the training host after training: v3 on fv3 at loops 2 (no guide, no repair, 8 requests at a time, the vLLM fork with eager mode, max-model-len 16384), then the board at loops 2 and at loops 4",
+ "result": {
+  "date": "2026-12-27",
+  "training": "1,278 steps, exit 0; last eval loss 0.1000 (each dataset holds out its own cases, not comparable with v1 or v2)",
+  "primary": {
+   "tasks": 1022,
+   "v3_first": 803,
+   "v1_first": 799,
+   "difference_points": 0.39,
+   "interval_95": [
+    -1.86,
+    2.64
+   ],
+   "gained": 73,
+   "lost": 69,
+   "sign_test_p": 0.801,
+   "failure_classes": {
+    "v3": {
+     "coded_error": 66,
+     "crash_hang": 3,
+     "silent_wrong": 150
+    },
+    "v1": {
+     "coded_error": 64,
+     "crash_hang": 1,
+     "silent_wrong": 158
+    }
+   }
+  },
+  "secondary_board_of_126": {
+   "loops2": {
+    "v3": {
+     "first": 76,
+     "final": 85,
+     "per_suite_first_final": {
+      "v2_pos": [
+       33,
+       35
+      ],
+      "hard_v2": [
+       9,
+       11
+      ],
+      "hard_nontoon": [
+       2,
+       2
+      ],
+      "cs": [
+       15,
+       15
+      ],
+      "frontier": [
+       7,
+       10
+      ],
+      "frontier_algo": [
+       5,
+       5
+      ],
+      "frontier_spec": [
+       3,
+       4
+      ],
+      "sealed_toon": [
+       2,
+       3
+      ]
+     }
+    },
+    "v1": {
+     "first": 75,
+     "final": 89
+    }
+   },
+   "loops4": {
+    "v3": {
+     "first": 91,
+     "final": 100,
+     "per_suite_first_final": {
+      "v2_pos": [
+       34,
+       34
+      ],
+      "hard_v2": [
+       12,
+       13
+      ],
+      "hard_nontoon": [
+       3,
+       3
+      ],
+      "cs": [
+       17,
+       18
+      ],
+      "frontier": [
+       10,
+       12
+      ],
+      "frontier_algo": [
+       5,
+       7
+      ],
+      "frontier_spec": [
+       5,
+       6
+      ],
+      "sealed_toon": [
+       5,
+       7
+      ]
+     }
+    },
+    "v1": {
+     "first": 93,
+     "final": 102
+    }
+   }
+  },
+  "verdict": "no readable difference, so by the fixed rule dory2-4b-v1 stays. The board shows no readable cost at loops 4 either (91/100 against 93/102). The interval still allows a gain of up to 2.6 points. One run an arm: the interval covers the tasks, not the spread between training runs."
+ }
 }

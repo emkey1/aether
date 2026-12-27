@@ -333,6 +333,10 @@
         ]
       },
       "base_medium_guide_first_final": {
+        "loops1": [
+          17,
+          20
+        ],
         "loops2": [
           49,
           57
@@ -342,7 +346,7 @@
           70
         ]
       },
-      "base_note": "the base model's loops-2 board ran on llama.cpp (BF16 GGUF) and its loops-4 board on the vLLM fork, so that pair is a rough comparison"
+      "base_note": "the base model's loops-2 board ran on llama.cpp (BF16 GGUF) and its loops-1 and loops-4 boards on the vLLM fork, so loops 2 against the other two is a rough comparison"
     }
   },
   "training": {
