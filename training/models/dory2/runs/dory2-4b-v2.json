@@ -20,5 +20,7 @@
     "primary": "fv3-20261105's held-out tasks (1,022 after its known defects; nothing in v3g comes from them), no guide, no repair, one pass each at temperature 0, seed 42: dory2-4b-v2 minus dory2-4b-v1 on first attempts, paired (tools/aether_paired.py, 95% bootstrap interval). Interval above zero: v2 is better; below zero: v2 is worse; otherwise no readable difference, and v1 stays.",
     "secondary": "the 126-case board as dory2-4b-v1 was scored (no guide, two repairs, repeats 1), first attempt and final; read beside the board's noise of about 7 tasks, not as a verdict.",
     "form": "the last step, merged, bf16, loops 2, the vLLM fork, as v1 was scored"
-  }
+  },
+  "launched": "2026-12-27, 1,257 steps (419 an epoch), about 12 s a step, peak 12.5 GiB at the start",
+  "evaluation": "queued on the training host after training: v1 then v2 on fv3 (no guide, no repair, 8 requests at a time, the vLLM fork with eager mode, max-model-len 16384), then v2 on the board"
 }
