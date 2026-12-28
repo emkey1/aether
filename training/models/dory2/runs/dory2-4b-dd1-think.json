@@ -1,0 +1,19 @@
+{
+ "_note": "Does reasoning help the depth-distillation pilot at loops 4? (owner, 2026-12-28: \"Run the reasoning test on the pilot at loops 4 please\"). Every fine-tune here was trained with reasoning off.",
+ "tag": "dory2-4b-dd1-think",
+ "model": "dory2-4b-dd1",
+ "machine": "the second test machine, both arms",
+ "tasks": "fv3's 1,022 held-out tasks after its known defects, no guide, first attempts, no repairs, loops 4",
+ "arms": {
+  "reasoning": "enable_thinking true, temperature 1.0 and top_p 0.95 (the model's own defaults), seed 42, up to 32,768 output tokens, 40,960 context, 24 requests at once",
+  "no_reasoning": "enable_thinking false, temperature 0, seed 42, up to 8,192 output tokens, 16,384 context, 8 at once (as every fv3 run here)"
+ },
+ "smoke": "16 tasks (15 finished when read): 12 solved, all closed their reasoning, none cut, 3,279 tokens on average. Only the settings and the time were taken from it.",
+ "reading": {
+  "fixed": "2026-12-28, before the full runs",
+  "primary": "reasoning minus no reasoning, paired, 95% bootstrap interval. Above zero: reasoning helps; below: it hurts; otherwise no readable difference.",
+  "large": "a gain of 5 points or more would mean the next training should include reasoning, as each arm is about 150 tasks short of full marks.",
+  "also": "output tokens per task and the time taken, and how many answers were cut at the limit.",
+  "limits": "the arms differ in temperature as well as reasoning, each at the setting it would be used with; one run an arm; no guide, so it says nothing about reasoning with a guide."
+ }
+}
