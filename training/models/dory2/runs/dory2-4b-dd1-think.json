@@ -65,6 +65,117 @@
    "primary": "tasks solved after repair, reasoning minus no reasoning, paired, 95% bootstrap interval; above zero helps, below hurts, otherwise no readable difference",
    "also": "first attempts, FX-001 failures fixed by repair, tokens per task",
    "limits": "126 tasks and one run an arm: only a gap of about 7 tasks or more can be read"
+  },
+  "result": {
+   "date": "2026-12-28",
+   "tasks": 126,
+   "reasoning_first_final": [
+    81,
+    113
+   ],
+   "no_reasoning_first_final": [
+    88,
+    103
+   ],
+   "final_difference_points": 7.94,
+   "final_interval_95": [
+    -0.79,
+    16.67
+   ],
+   "final_gained_lost": [
+    21,
+    11
+   ],
+   "first_difference_points": -5.56,
+   "first_interval_95": [
+    -15.08,
+    3.97
+   ],
+   "first_gained_lost": [
+    17,
+    24
+   ],
+   "verdict": "no readable difference after repair (the interval includes zero), leaning towards reasoning",
+   "per_suite_first_final": {
+    "reasoning": {
+     "v2_pos": [
+      24,
+      32
+     ],
+     "hard_v2": [
+      11,
+      13
+     ],
+     "hard_nontoon": [
+      4,
+      4
+     ],
+     "cs": [
+      16,
+      19
+     ],
+     "frontier": [
+      12,
+      14
+     ],
+     "frontier_algo": [
+      6,
+      13
+     ],
+     "frontier_spec": [
+      5,
+      10
+     ],
+     "sealed_toon": [
+      3,
+      8
+     ]
+    },
+    "no_reasoning": {
+     "v2_pos": [
+      34,
+      35
+     ],
+     "hard_v2": [
+      13,
+      14
+     ],
+     "hard_nontoon": [
+      2,
+      2
+     ],
+     "cs": [
+      16,
+      17
+     ],
+     "frontier": [
+      8,
+      12
+     ],
+     "frontier_algo": [
+      5,
+      7
+     ],
+     "frontier_spec": [
+      4,
+      7
+     ],
+     "sealed_toon": [
+      6,
+      9
+     ]
+    }
+   },
+   "fx001": "14 of reasoning's first attempts failed on FX-001; 9 of those tasks were solved after repair",
+   "left_after_repair": "failures without a compiler code: 1 with reasoning, 16 without",
+   "tokens_per_task_all_attempts": {
+    "reasoning": 5809,
+    "no_reasoning": 673
+   },
+   "minutes": {
+    "reasoning": 88,
+    "no_reasoning": 16
+   }
   }
  }
 }
