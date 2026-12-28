@@ -26,5 +26,65 @@
   ],
   "which_weights": "if confirmed, dd1 stays the candidate whichever of the two scores higher, so that the choice does not favour a lucky run.",
   "why_the_second_machine": "it repeats its own scores to within 2 tasks and holds two v1 runs; scores are never compared across machines."
+ },
+ "result": {
+  "date": "2026-12-28",
+  "training": "6 rounds, 360 steps, 2,880 answers, about 4.7 hours beside other work, no failures",
+  "primary": {
+   "tasks": 1022,
+   "loops": 2,
+   "dd2_first": 805,
+   "v1_first": 782,
+   "difference_points": 2.25,
+   "interval_95": [
+    0.1,
+    4.4
+   ],
+   "gained": 77,
+   "lost": 54,
+   "sign_test_p": 0.0542,
+   "verdict": "the interval is above zero, so by the fixed rule the gain repeats and depth distillation is confirmed at loops 2; narrowly",
+   "against_v1_repeat": {
+    "v1_first": 784,
+    "difference_points": 2.05,
+    "interval_95": [
+     -0.1,
+     4.31
+    ],
+    "note": "not the reading; just reaches zero"
+   }
+  },
+  "secondary": {
+   "both_seeds_against_both_v1_runs": {
+    "difference_points": 3.18,
+    "interval_95": [
+     1.32,
+     5.09
+    ],
+    "runs": {
+     "dd1": 826,
+     "dd2": 805,
+     "v1": [
+      782,
+      784
+     ]
+    }
+   },
+   "dd2_minus_dd1": {
+    "difference_points": -2.05,
+    "interval_95": [
+     -4.11,
+     0.0
+    ]
+   },
+   "held_kl_to_next_end": {
+    "loops1": 0.0411,
+    "loops2": 0.00906,
+    "loops3": 0.0045,
+    "loops4_drift": 0.00307
+   },
+   "other_loops": "running"
+  },
+  "chosen": "dd1, as fixed"
  }
 }
