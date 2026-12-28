@@ -19,7 +19,7 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           fetch-depth: 0          # aether_doc_refs resolves commits in all three repos
@@ -28,7 +28,7 @@ jobs:
       - name: Python packages for the doc gates
         run: python3 -m pip install --user -r tools/requirements-docs.txt
       - name: Tokenizer cache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/aether-tokenizers
           key: tokenizers-${{ hashFiles('tools/fetch_tokenizers.sh') }}
@@ -56,7 +56,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           fetch-depth: 0
