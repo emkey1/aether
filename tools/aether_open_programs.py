@@ -42,6 +42,14 @@ models are compared item by item.
             strings), and --pair NEW:OLD paired differences with a bootstrap
             interval and McNemar's exact test.
 
+The tool lap (docs/proposals/2026-12-28-piece-checking.md) is I9-F with tools:
+`generate --specs FILE --arm a1|a2` lets the model call tools before its final
+program, through a plain-text protocol that works with every destination kind
+(one growing prompt per turn, the reply's `TOOL: <name>` line asks for a tool).
+Arm a0 is today's first attempt; a1 has check_program and run_program; a2 adds
+check_piece (tools/aether_runner.py). The arms differ only in the tool list.
+Reported, not deciding, until a decision row adopts the lap.
+
 The programs are model outputs and do not become training data without the
 owner's decision (D98). The frozen specifications never become training data
 and are never read for task writing.
@@ -65,6 +73,7 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import aether_doc_bench as adb  # noqa: E402
+import aether_runner as runner  # noqa: E402
 
 REPO_ROOT = adb.REPO_ROOT
 SCHEMA = "aether-open-programs/1"
@@ -358,11 +367,20 @@ def program_step(key: str, spec: dict[str, Any], dest: adb.Destination, doc_name
                     expected_stdout=spec["expected_stdout"])
     pp = adb.build_prompt(doc_name, doc_text, task)
     pc = cats.get("program_call", {})
+    if ARMS.get(getattr(args, "arm", "a0") or "a0"):
+        return tool_program_step(key, spec, task, pp, dest, pc, args, item)
     preply = call_model(pp, dest, float(pc.get("temperature", 0.0)), pc.get("seed", 42), args.max_tokens)
     item["program_reply"] = preply
     if preply["error"]:
         return False
-    source = adb.sanitize_code(preply["text"] or "", "aether")
+    grade_reply(key, spec, preply["text"], args, item)
+    return True
+
+
+def grade_reply(key: str, spec: dict[str, Any], text: str | None, args: argparse.Namespace,
+                item: dict[str, Any]) -> None:
+    """Grade the program in a final reply (None: no program, as after a tool-call overrun)."""
+    source = adb.sanitize_code(text or "", "aether") if text is not None else ""
     item["source_code"] = source
     if source.strip():
         item["grade"] = grade_program(f"open_{key}".replace("-", "_"), source, spec["expected_stdout"], args)
@@ -370,6 +388,134 @@ def program_step(key: str, spec: dict[str, Any], dest: adb.Destination, doc_name
     else:  # e.g. the budget went on hidden reasoning: no program, which counts as not compiling
         item["grade"] = {"compiled": False, "no_program": True, "runs_cleanly": False, "prints_spec": False,
                          "prints_spec_exact": False, "compile_stderr": "", "compile_diagnostics": None}
+
+
+# --------------------------------------------------------------------------- the tool lap
+
+TOOL_PROTOCOL = "aether-tools/1"
+ARMS: dict[str, tuple[str, ...]] = {
+    "a0": (),
+    "a1": ("check_program", "run_program"),
+    "a2": ("check_program", "run_program", "check_piece"),
+}
+TOOL_CALLS_DEFAULT = 6
+TRANSCRIPT_LIMIT = 24000      # characters of earlier turns in a prompt; the oldest go first
+REQUEST_ECHO_LIMIT = 8000     # characters of one earlier request's input, as adb's repair prompt keeps a program
+
+TOOL_DESCRIPTIONS = {
+    "check_program": ("check_program: the input is a complete program. It is compiled but not run; the result is "
+                      "\"compiles\" or its diagnostics."),
+    "run_program": ("run_program: the input is a complete program. It is compiled and run as the grader runs it; the "
+                    "result is its exit status, stdout and stderr."),
+    "check_piece": ("check_piece: the input is one or more declarations (`fn`, `type`, `const`), then a line "
+                    "`CONTEXT:`, then what they use: the rest of the program so far, or signatures such as "
+                    "`fn weight(x: Int) -> Int` for functions not written yet (it may be empty). The piece is compiled "
+                    "against the context, with every function body in the context replaced by a stub, and needs no "
+                    "`main`; the result is \"compiles\" or the piece's diagnostics."),
+}
+
+_TOOL_LINE_RE = re.compile(r"^[ \t>*_`#-]*TOOL:[ \t*_`]*([A-Za-z_]+)[ \t*_`]*$", re.M)
+_CONTEXT_LINE_RE = re.compile(r"^[ \t*_`#]*CONTEXT:[ \t*_`]*", re.M)  # code may follow on the same line
+
+
+def parse_tool_request(raw: str | None) -> dict[str, str] | None:
+    """The tool request in a reply, or None when the reply is a final program. A request is a line
+    `TOOL: <name>` (markdown around it tolerated) followed by the input; check_piece's input splits at a
+    line `CONTEXT:`. Code fences around an input are dropped, as from a program."""
+    text = adb.strip_reasoning_block(adb.decode_bytelevel_artifacts(raw or ""))
+    end = text.find(adb.OUTPUT_END_MARKER)
+    if end != -1:
+        text = text[:end]
+    m = _TOOL_LINE_RE.search(text)
+    if not m:
+        return None
+    name, body = m.group(1), text[m.end():]
+    if name == "check_piece":
+        cm = _CONTEXT_LINE_RE.search(body)
+        piece, context = (body[:cm.start()], body[cm.end():]) if cm else (body, "")
+        return {"tool": name, "piece": adb.sanitize_code(piece, "aether"),
+                "context": adb.sanitize_code(context, "aether")}
+    return {"tool": name, "program": adb.sanitize_code(body, "aether")}
+
+
+def render_request(req: dict[str, str]) -> str:
+    """A request as the transcript shows it again: the canonical form, each input capped."""
+    lim = REQUEST_ECHO_LIMIT
+    if req["tool"] == "check_piece":
+        return (f"TOOL: check_piece\n{adb.truncate_for_prompt(req.get('piece', ''), lim)}\nCONTEXT:\n"
+                f"{adb.truncate_for_prompt(req.get('context', ''), lim)}")
+    return f"TOOL: {req['tool']}\n{adb.truncate_for_prompt(req.get('program', ''), lim)}"
+
+
+def tool_prompt(base_prompt: str, tools: tuple[str, ...], budget: int, turns: list[dict[str, Any]],
+                left: int) -> str:
+    """The first-attempt prompt with its final label replaced by the tool block, the earlier turns and
+    the calls left."""
+    label = base_prompt.rfind("Aether source:")
+    head = base_prompt[:label] if label != -1 else base_prompt + "\n"
+    out = [head.rstrip("\n"), "",
+           f"Tools: before your final program you may make up to {budget} tool calls, one per reply. To make one, "
+           f"reply with a line `TOOL: <name>`, then the tool's input, then a final line containing exactly "
+           f"`{adb.OUTPUT_END_MARKER}`; the result comes in the next prompt. Any reply without a `TOOL:` line is "
+           "your final program and is graded as it stands. The tools:"]
+    out.extend(f"- {TOOL_DESCRIPTIONS[t]}" for t in tools)
+    if turns:
+        blocks = [f"[Your reply {t['turn'] + 1}]\n{render_request(t['request'])}\n[Result {t['turn'] + 1}]\n{t['result']}"
+                  for t in turns]
+        dropped = 0
+        while len(blocks) > 1 and sum(len(b) + 2 for b in blocks) > TRANSCRIPT_LIMIT:
+            blocks.pop(0)
+            dropped += 1
+        out += ["", "Your earlier tool calls and their results:", ""]
+        if dropped:
+            out += [f"[{dropped} earlier tool call{'s' if dropped != 1 else ''} omitted]", ""]
+        out.append("\n\n".join(blocks))
+    out.append("")
+    if left > 0:
+        out.append(f"Tool calls left: {left}. Reply with one tool call or with your final program.")
+    else:
+        out.append("No tool calls are left: reply with your final program. A tool call now counts as no program.")
+    out += ["", "Your reply:", ""]
+    return "\n".join(out)
+
+
+def tool_program_step(key: str, spec: dict[str, Any], task: adb.Task, base_prompt: str, dest: adb.Destination,
+                      pc: dict[str, Any], args: argparse.Namespace, item: dict[str, Any]) -> bool:
+    """program_step for a tool arm: turns until a reply holds no tool request, at most budget + 1 calls.
+    Turn t uses the program call's seed + t at its temperature. False when a call failed (retried on resume)."""
+    tools = ARMS[args.arm]
+    budget = int(args.tool_calls)
+    flags = adb.aether_flags(args, task)
+    temperature = float(pc.get("temperature", 0.0))
+    seed0 = pc.get("seed", 42)
+    turns: list[dict[str, Any]] = []
+    item.pop("overrun", None)
+    final_text: str | None = None
+    for t in range(budget + 1):
+        left = budget - t
+        prompt = tool_prompt(base_prompt, tools, budget, turns, left)
+        reply = call_model(prompt, dest, temperature, None if seed0 is None else int(seed0) + t, args.max_tokens)
+        item["program_reply"] = reply
+        if reply["error"]:
+            item["turns"] = turns
+            return False
+        req = parse_tool_request(reply["text"])
+        if req is None:
+            final_text = reply["text"] or ""
+            break
+        if left == 0:
+            item["overrun"] = True
+            break
+        if req["tool"] in tools:
+            result = runner.run_tool(req["tool"], req, args.aether_bin, flags, args.timeout_seconds)
+        else:
+            result = {"text": f"no tool named {req['tool']} here; the tools are: {', '.join(tools)}",
+                      "meta": {"unknown_tool": True}}
+        turns.append({"turn": t, "reply": reply, "tool": req["tool"], "request": req,
+                      "prompt_sha256": adb.sha256_text(prompt), "result": result["text"], "meta": result["meta"]})
+    item["turns"] = turns
+    item["tool_calls"] = len(turns)
+    grade_reply(key, spec, final_text, args, item)
     return True
 
 
@@ -379,6 +525,10 @@ def cmd_generate(args: argparse.Namespace) -> int:
     if fixed and args.specs_only:
         raise SystemExit("--specs (programs for frozen specifications) and --specs-only (a spec writer) exclude each other")
     mode = "fixed" if fixed else ("specs_only" if args.specs_only else None)
+    if ARMS[args.arm] and not fixed:
+        raise SystemExit(f"--arm {args.arm} (the tool lap) takes --specs: tools are an I9-F lap")
+    if args.tool_calls < 1:
+        raise SystemExit("--tool-calls must be at least 1")
     dests = load_destinations(args.destinations_config)
     if len(dests) != 1:
         raise SystemExit("generate takes a destinations file with exactly one destination (the model under test)")
@@ -415,11 +565,14 @@ def cmd_generate(args: argparse.Namespace) -> int:
     if fixed:
         header.update(specs_file=pathlib.Path(fixed["_path"]).name, specs_version=fixed["version"],
                       specs_sha256=fixed["_sha256"])
+    if ARMS[args.arm]:
+        header.update(arm=args.arm, tools=list(ARMS[args.arm]), tool_calls_max=args.tool_calls,
+                      tool_protocol=TOOL_PROTOCOL)
     if out is None:
         out = {**header, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "items": {}}
     else:
         for key in ("categories_sha256", "destination", "model", "docs", "doc_sha256", "aether_sha256",
-                    "mode", "spec_seed_base", "specs_sha256"):
+                    "mode", "spec_seed_base", "specs_sha256", "arm", "tools", "tool_calls_max", "tool_protocol"):
             if out.get(key) != header.get(key):
                 raise SystemExit(f"resume: {key} differs ({out.get(key)!r} in {args.out}, {header.get(key)!r} now)")
     items = out["items"]
@@ -508,8 +661,10 @@ def generate_fixed(args: argparse.Namespace, cats: dict[str, Any], fixed: dict[s
         item["done"] = True
         save_json(args.out, out)
         g = item["grade"]
+        tools = (f" tool_calls={item['tool_calls']}" + (" overrun" if item.get("overrun") else "")
+                 if "tool_calls" in item else "")
         print(f"{key}: compiles={g.get('compiled')} clean={g.get('runs_cleanly')} prints_spec={g.get('prints_spec')}"
-              f" copied={is_copied(item.get('copied'))}", flush=True)
+              f" copied={is_copied(item.get('copied'))}{tools}", flush=True)
 
 
 # --------------------------------------------------------------------------- oracle
@@ -791,8 +946,27 @@ def fixed_rows(run: dict[str, Any], fixed: dict[str, Any], cats: dict[str, Any])
             "required_used": sum(1 for f in req_of[s["category"]] if used.get(f)), "required": len(req_of[s["category"]]),
             "features": sorted(f for f, v in used.items() if v),
             "lines": len([ln for ln in src.splitlines() if ln.strip()]),
+            **tool_fields(item),
         })
     return rows
+
+
+def tool_fields(item: dict[str, Any]) -> dict[str, Any]:
+    """A tool-lap item's tool use, for its report row; nothing for a first-attempt item."""
+    if "tool_calls" not in item:
+        return {}
+    turns = item.get("turns") or []
+    replies = [t.get("reply") or {} for t in turns] + [item.get("program_reply") or {}]
+    usage = [r.get("usage") for r in replies]
+    return {
+        "tool_calls": int(item["tool_calls"]),
+        "tools_called": [t.get("tool") for t in turns],
+        "check_piece_ok": sum(1 for t in turns if t.get("tool") == "check_piece" and (t.get("meta") or {}).get("ok")),
+        "overrun": bool(item.get("overrun")),
+        "prompt_tokens": sum(int((u or {}).get("prompt_tokens") or 0) for u in usage),
+        "completion_tokens": sum(int((u or {}).get("completion_tokens") or 0) for u in usage),
+        "model_seconds": round(sum(float(r.get("elapsed") or 0) for r in replies), 1),
+    }
 
 
 def mcnemar_exact(b: int, c: int) -> float:
@@ -821,6 +995,30 @@ def paired_difference(new: list[bool], old: list[bool], seed: int = 7, resamples
             "reading": "better" if lo > 0 else ("worse" if hi < 0 else "not separable")}
 
 
+def tool_use_table(tool_runs: list[tuple[str, dict[str, Any], list[dict[str, Any]]]]) -> list[str]:
+    out = [f"Tool use (budget per program in brackets). Passes after a tool call: of the programs whose final version "
+           "came after at least one call.", "",
+           "| Run | Arm | Calls | Mean per program | Programs using a tool | check_program | run_program | check_piece "
+           "(compiles) | Overruns | Passes after a tool call | Tokens in / out | Model time |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for name, run, rows in tool_runs:
+        done = [r for r in rows if not r["missing"]]
+        calls = sum(r.get("tool_calls", 0) for r in done)
+        used = [r for r in done if r.get("tool_calls")]
+        per = Counter(t for r in done for t in r.get("tools_called", []))
+        piece_ok = sum(r.get("check_piece_ok", 0) for r in done)
+        tin = sum(r.get("prompt_tokens", 0) for r in done)
+        tout = sum(r.get("completion_tokens", 0) for r in done)
+        out.append(f"| {name} | {run.get('arm')} ({run.get('tool_calls_max')}) | {calls} | "
+                   f"{calls / len(done) if done else 0:.2f} | {pct(len(used), len(done))} | {per['check_program']} | "
+                   f"{per['run_program']} | {per['check_piece']} ({piece_ok}) | {sum(r.get('overrun', False) for r in done)} | "
+                   f"{sum(r['passes'] for r in used)} of {len(used)} | "
+                   + (f"{tin / 1000:.0f}K / {tout / 1000:.0f}K" if tin or tout else "not reported")
+                   + f" | {sum(r.get('model_seconds', 0) for r in done) / 60:.0f} min |")
+    out.append("")
+    return out
+
+
 def cmd_report_fixed(args: argparse.Namespace) -> int:
     cats = load_categories(args.categories)
     fixed = load_fixed_specs(args.specs, cats)
@@ -842,6 +1040,12 @@ def cmd_report_fixed(args: argparse.Namespace) -> int:
                f"by both judges ({', '.join('`' + m + '`' for m in fixed['oracle'].get('models') or [])}). "
                "First attempt only; no repairs. Deciding (D126).")
     out.append("")
+    tool_runs = [(name, run, rows) for name, run, rows in runs if run.get("tools")]
+    if tool_runs:
+        out.append("Runs of the tool lap (" + ", ".join(f"{name}: arm {run.get('arm')}" for name, run, _ in tool_runs)
+                   + ") are not first attempts: the model may call tools before its final program. They are reported, "
+                   "not deciding, until a decision row adopts the tool lap (docs/proposals/2026-12-28-piece-checking.md).")
+        out.append("")
     out.append("A program passes when it compiles, runs cleanly and prints the confirmed output, without holding more "
                "than half of the output's digit-bearing lines as fixed strings (counted under Copied).")
     out.append("")
@@ -889,6 +1093,8 @@ def cmd_report_fixed(args: argparse.Namespace) -> int:
             out.append(f"| {new} − {old} | {d['both']} | {d['new_only']} | {d['old_only']} | {d['neither']} | "
                        f"{d['difference']:+.1f} | [{d['low']:+.1f}, {d['high']:+.1f}] | {d['mcnemar_p']:.3g} | {d['reading']} |")
         out.append("")
+    if tool_runs:
+        out += tool_use_table(tool_runs)
     for name, run, rows in runs:
         out.append(f"## {name}")
         out.append("")
@@ -1150,6 +1356,11 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--seed-base", type=int, default=None, help="the specification seeds' base (default: the category file's)")
     g.add_argument("--specs", type=pathlib.Path, default=None,
                    help="a frozen fixed-spec file: one program per specification, no specification step (I9-F)")
+    g.add_argument("--arm", choices=sorted(ARMS), default="a0",
+                   help="the tool lap (with --specs): a0 today's first attempt, a1 check_program and run_program, "
+                        "a2 those and check_piece")
+    g.add_argument("--tool-calls", type=int, default=TOOL_CALLS_DEFAULT,
+                   help=f"tool calls allowed before the final program (a1, a2; default {TOOL_CALLS_DEFAULT})")
     g.add_argument("--out", type=pathlib.Path, required=True)
 
     o = sub.add_parser("oracle", help="Python implementations by the two oracle models")
