@@ -1,0 +1,19 @@
+// --max-steps stops a loop that never ends, and names the line and the calls that led there.
+fn step(k: Int) -> Int {
+    ret k;
+}
+
+fn work(n: Int) -> Int {
+    let k: Int = n;
+    loop k > 0 {
+        k = step(k);
+    }
+    ret k;
+}
+
+fn main() -> Void {
+    fx { println("start"); }
+    let v: Int = work(3);
+    fx { println(v); }
+    ret;
+}

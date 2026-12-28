@@ -1,0 +1,19 @@
+// Each branch counts its own steps: four of them may take more than the limit together.
+type Sum { value: Int = 0; }
+
+fn add(s: Sum, n: Int) -> Void {
+    let total: Int = 0;
+    loop i in 0..n { total = total + 1; }
+    s.value = total;
+    ret;
+}
+
+fn main() -> Void {
+    let a: Sum = new Sum();
+    let b: Sum = new Sum();
+    let c: Sum = new Sum();
+    let d: Sum = new Sum();
+    par { add(a, 9000); add(b, 9000); add(c, 9000); add(d, 9000); }
+    fx { println(a.value + b.value + c.value + d.value); }
+    ret;
+}

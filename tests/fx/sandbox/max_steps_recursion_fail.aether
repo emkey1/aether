@@ -1,0 +1,10 @@
+// The calls of a recursion are named once, and the call that started it after them.
+fn down(n: Int) -> Int {
+    if n < 0 { ret 0; }
+    ret down(n + 1) + 1;
+}
+
+fn main() -> Void {
+    fx { println(down(1)); }
+    ret;
+}

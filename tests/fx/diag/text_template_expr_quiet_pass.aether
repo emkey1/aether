@@ -1,0 +1,23 @@
+// Braces that hold no Aether expression over names in scope: no FMT-001 (2026-12-28).
+type C { red: Int = 1; }
+fn main() -> Void {
+    let x: Int = 1;
+    let y: Int = 2;
+    let user: Text = "u";
+    let name: Text = "v";
+    let c: C = new C();
+    let row: Text = "row {x + 1}";
+    fx {
+        println("{\"x\": 1, \"y\": [1, 2]}");
+        println("body { color: red; }");
+        println("{x, y} {1, 2, 3} {1 + 2} {}");
+        println("{x: 1} {x:5}");
+        println("{user-name} {user/name}");
+        println("{x <= y} {x == y} {x -> y} {x => y} {x | y}");
+        println("fn f() { x + y }");
+        println("{unknown(x)} {x + z} {nope + 1}");
+        println("{x + } {+ x} {x y} {x +");
+        println("{c.red()} {user.trim()}");
+        println(replace(row, "{x + 1}", "8"));
+    }
+}

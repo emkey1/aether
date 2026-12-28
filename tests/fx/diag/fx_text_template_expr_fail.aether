@@ -1,0 +1,6 @@
+// The FX-001 hint repeated the braces, so the line it gave compiled and printed them (2026-12-28).
+fn find(xs: Int[], t: Int) -> Int { ret t; }
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    println("find 13: {find(xs, 13)}");
+}

@@ -237,6 +237,20 @@ install(FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE
         ${CMAKE_CURRENT_SOURCE_DIR}/NOTICE
         DESTINATION ${CMAKE_INSTALL_DOCDIR})
+# The skill for coding agents: SKILL.md with the card and the guides beside it, copied
+# from docs/ here so there is one source, and VERSION so a copy made elsewhere can tell
+# that it is out of date (tools/check_skill.py checks the installed folder).
+set(AETHER_SKILL_DIR ${CMAKE_INSTALL_DATADIR}/aether/skills/aether)
+install(FILES
+        ${CMAKE_CURRENT_SOURCE_DIR}/skills/aether/SKILL.md
+        ${CMAKE_CURRENT_SOURCE_DIR}/VERSION
+        DESTINATION ${AETHER_SKILL_DIR})
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/docs/aether_card.md
+        DESTINATION ${AETHER_SKILL_DIR}/references RENAME card.md)
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/docs/aether_for_llms_medium_contexts.md
+        DESTINATION ${AETHER_SKILL_DIR}/references RENAME guide.md)
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/docs/aether_for_llms_and_others.md
+        DESTINATION ${AETHER_SKILL_DIR}/references RENAME full_guide.md)
 
 # ---- Test -------------------------------------------------------------------
 # `ctest` runs the .aether corpus in tests/ against the binary just built.
@@ -369,6 +383,21 @@ else()
         ENVIRONMENT "AETHER_BIN=$<TARGET_FILE:aether>"
         TIMEOUT 300
         LABELS "guide")
+
+    # The skill for coding agents: its program prints what it says, and the folder
+    # `cmake --install` makes holds this checkout's card and guides.
+    add_test(NAME aether_skill_snippets
+             COMMAND ${AETHER_DOCS_PYTHON}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/verify_guide_snippets.py --run-outputs
+                     ${CMAKE_CURRENT_SOURCE_DIR}/skills/aether/SKILL.md)
+    set_tests_properties(aether_skill_snippets PROPERTIES
+        ENVIRONMENT "AETHER_BIN=$<TARGET_FILE:aether>"
+        LABELS "guide")
+    add_test(NAME aether_skill
+             COMMAND ${AETHER_DOCS_PYTHON}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_skill.py
+                     --aether $<TARGET_FILE:aether> --build-dir ${CMAKE_BINARY_DIR})
+    set_tests_properties(aether_skill PROPERTIES LABELS "guide")
 
     # The full guide's generated builtin appendix matches what this build
     # registers. Skipped (77) on a non-canonical build such as SDL.

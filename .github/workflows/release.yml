@@ -3,7 +3,7 @@ name: Release
 # A release-label tag (D75: 1.0, 1.01, 1.0-beta17; dev labels are never
 # tagged) becomes a DRAFT GitHub release with:
 # - aether-<label>-<platform>.tar.gz for macOS arm64 and Linux x86_64: the
-#   `cmake --install` tree (bin/aether, share/aether/examples, share/doc/aether)
+#   `cmake --install` tree (bin/aether, share/aether/examples and skills, share/doc/aether)
 #   plus LICENSE, NOTICE and, under licenses/, the notices of what the binary
 #   links in (rea, pscal-core, yyjson, nextvi);
 # - aether-<label>-src.tar.gz: every tracked file of the tag with the rea and

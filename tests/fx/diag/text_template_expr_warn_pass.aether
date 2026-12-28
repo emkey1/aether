@@ -1,0 +1,30 @@
+// A call, arithmetic and `:.2f` in the braces of a text printed as written with nothing said (2026-12-28).
+type P { x: Int = 3; fn sum(k: Int) -> Int { ret self.x + k; } }
+fn find(xs: Int[], t: Int) -> Int { ret t; }
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    let n: Int = 7;
+    let avg: Real = 2.5;
+    let s: Text = "ab";
+    let p: P = new P();
+    fx {
+        println("a {find(xs, 12)}");
+        println("b {n + 1}!");
+        println("c {n} and {avg:.2f}");
+        println("d ${n + 1}");
+        println("e {p.sum(2)}");
+        println("f {(n + 1) * 2}, {xs[0] - 1}");
+        println("g {upper(s)} {length(xs)}");
+        println("h {n // 2} {n//2}");
+        println("i {later(n)} {-n}");
+        println("j {avg * n:.1f}");
+        println("k ${n / 2}");
+        println("l {n ** 2}");
+        println("m {str(n + 1)}");
+        println("o {pos(s, s)}");
+        println("p {upper(\"a//b\")}");
+    }
+    let t: Text = "q ${n * 3}";
+    fx { println(t); }
+}
+fn later(a: Int) -> Int { ret a; }

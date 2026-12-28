@@ -204,6 +204,199 @@ static bool aetherFindPlaceholder(AetherParser *p, const char *s, char *out, siz
     return false;
 }
 
+/* An Aether expression in the braces of a text, `{n + 1}`, `{find(xs, 12)}`,
+ * `{(a + b) * 2}`: every name must be in scope, a call must be of a function
+ * of the file, a method of the record or a builtin, and the whole must read as
+ * one arithmetic expression. So JSON, CSS, `{a, b}`, `{x: 1}`, `{user-name}`
+ * over two texts and a comparison (`{lo <= hi}`, a rule in words) stay quiet.
+ * `foreign` is set where the value has no spelling to copy into a hint:
+ * Python's `**`, and a call Aether refuses with a hint of its own (`pos`). */
+typedef struct {
+    AetherParser *p;
+    const char *c, *end;
+    int depth;
+    bool name;     /* a name in scope or a call was read */
+    bool foreign;
+} AetherBraceScan;
+
+static bool aetherBraceSum(AetherBraceScan *b);
+static bool aetherBraceExpr(AetherParser *p, const char *s, const char *end, int *places, bool *foreign);
+
+static void aetherBraceSpaces(AetherBraceScan *b) {
+    while (b->c < b->end && *b->c == ' ') b->c++;
+}
+
+/* `(` arguments `)`, with `b->c` on the `(`. */
+static bool aetherBraceArgs(AetherBraceScan *b) {
+    b->c++;
+    aetherBraceSpaces(b);
+    if (b->c < b->end && *b->c == ')') { b->c++; return true; }
+    for (;;) {
+        if (!aetherBraceSum(b)) return false;
+        aetherBraceSpaces(b);
+        if (b->c >= b->end) return false;
+        char d = *b->c++;
+        if (d == ')') return true;
+        if (d != ',') return false;
+    }
+}
+
+static bool aetherBraceKnownCall(AetherBraceScan *b, const char *n, size_t nl) {
+    char fn[80];
+    if (nl == 0 || nl >= sizeof(fn)) return false;
+    memcpy(fn, n, nl);
+    fn[nl] = '\0';
+    if (aetherAstIsTopLevelUserFunction(fn)) return true;
+    for (const char *c = fn; *c; c++)
+        if (isupper((unsigned char)*c)) return false;
+    if (aetherBuiltinNameRemoved(fn) || strcmp(fn, "str") == 0) b->foreign = true;
+    return aetherRuntimeBuiltinAlias(fn) != NULL || getVmBuiltinID(fn) >= 0;
+}
+
+/* One operand. `text` is set for a bare name whose type is Text. */
+static bool aetherBraceOperand(AetherBraceScan *b, bool *text) {
+    *text = false;
+    aetherBraceSpaces(b);
+    if (b->c < b->end && *b->c == '-') { b->c++; aetherBraceSpaces(b); }
+    if (b->c >= b->end) return false;
+    const char *type = NULL;
+    if (isdigit((unsigned char)*b->c)) {
+        while (b->c < b->end && isdigit((unsigned char)*b->c)) b->c++;
+        if (b->end - b->c > 1 && *b->c == '.' && isdigit((unsigned char)b->c[1])) {
+            b->c++;
+            while (b->c < b->end && isdigit((unsigned char)*b->c)) b->c++;
+        }
+        return b->c >= b->end || !(isalnum((unsigned char)*b->c) || *b->c == '_');
+    }
+    if (*b->c == '"') {
+        for (b->c++; b->c < b->end && *b->c != '"'; b->c++)
+            if (*b->c == '\\' || *b->c == '\n') return false;
+        if (b->c >= b->end) return false;
+        b->c++;
+        return true;
+    }
+    if (*b->c == '(') {
+        b->c++;
+        if (!aetherBraceSum(b)) return false;
+        aetherBraceSpaces(b);
+        if (b->c >= b->end || *b->c != ')') return false;
+        b->c++;
+    } else if (isalpha((unsigned char)*b->c) || *b->c == '_') {
+        const char *n = b->c;
+        while (b->c < b->end && (isalnum((unsigned char)*b->c) || *b->c == '_')) b->c++;
+        size_t nl = (size_t)(b->c - n);
+        if (b->c < b->end && *b->c == '(') {
+            if (!aetherBraceKnownCall(b, n, nl) || !aetherBraceArgs(b)) return false;
+        } else {
+            type = bindingTableGet(b->p->bindings, n, nl);
+            if (!type) return false;
+            *text = strcmp(type, "Text") == 0;
+        }
+        b->name = true;
+    } else {
+        return false;
+    }
+    while (b->c < b->end && (*b->c == '.' || *b->c == '[')) {
+        *text = false;
+        if (*b->c == '[') {
+            b->c++;
+            if (!aetherBraceSum(b)) return false;
+            if (b->end - b->c > 2 && b->c[0] == '.' && b->c[1] == '.') {
+                b->c += 2;
+                if (!aetherBraceSum(b)) return false;
+            }
+            aetherBraceSpaces(b);
+            if (b->c >= b->end || *b->c != ']') return false;
+            b->c++;
+        } else {
+            if (b->end - b->c > 1 && b->c[1] == '.') break; /* a slice's `..` */
+            const char *m = ++b->c;
+            while (b->c < b->end && (isalnum((unsigned char)*b->c) || *b->c == '_')) b->c++;
+            if (b->c == m || isdigit((unsigned char)*m)) return false;
+            if (b->c < b->end && *b->c == '(') {
+                /* a method, of a record's own type and by its name */
+                char key[128];
+                int kl = type ? snprintf(key, sizeof(key), "%s.%.*s", type, (int)(b->c - m), m) : -1;
+                if (kl <= 0 || (size_t)kl >= sizeof(key) || !b->p->funcReturns ||
+                    !bindingTableGet(b->p->funcReturns, key, (size_t)kl))
+                    return false;
+                if (!aetherBraceArgs(b)) return false;
+            }
+        }
+        type = NULL;
+    }
+    return true;
+}
+
+static bool aetherBraceSum(AetherBraceScan *b) {
+    if (++b->depth > 24) return false;
+    bool text = false;
+    if (!aetherBraceOperand(b, &text)) return false;
+    for (;;) {
+        const char *before = b->c;
+        aetherBraceSpaces(b);
+        size_t left = (size_t)(b->end - b->c);
+        bool plus = false;
+        if (left > 4 && (strncmp(b->c, "div ", 4) == 0 || strncmp(b->c, "mod ", 4) == 0) && before != b->c) {
+            b->c += 4;
+        } else if (left > 1 && strchr("+-*/%", *b->c)) {
+            plus = *b->c == '+';
+            if ((*b->c == '*' || *b->c == '/') && b->c[1] == *b->c) {
+                if (*b->c == '*') b->foreign = true;
+                b->c++;
+            }
+            b->c++;
+        } else {
+            b->c = before;
+            break;
+        }
+        bool right = false;
+        if (!aetherBraceOperand(b, &right)) return false;
+        /* `{user-name}`, `{dir/file}`: words, no sum of two texts */
+        if (!plus && (text || right)) return false;
+        text = false;
+    }
+    b->depth--;
+    return true;
+}
+
+/* `n`, `p.name`, `xs[i]`: the forms aetherFindTemplateName reads itself. */
+static bool aetherBraceNameOnly(const char *s, const char *end) {
+    int d = 0;
+    if (!(isalpha((unsigned char)*s) || *s == '_')) return false;
+    for (; s < end; s++) {
+        if (*s == '[') d++;
+        else if (*s == ']') d--;
+        else if (d == 0 && !(isalnum((unsigned char)*s) || *s == '_' || *s == '.')) return false;
+    }
+    return true;
+}
+
+/* The value goes into the call as it is written: an Aether expression whose
+ * `/` means what it means in the text's language (Kotlin's `${a / b}` and
+ * Ruby's `#{a / b}` drop the fraction). */
+static bool aetherBraceAsWritten(AetherParser *p, const char *open, const char *nm) {
+    int places = -1;
+    bool foreign = false;
+    if (!aetherBraceExpr(p, nm, nm + strlen(nm), &places, &foreign) || foreign) return false;
+    return *open == '{' || !strchr(nm, '/');
+}
+
+/* True when `s` up to `end` is such an expression, then a `:.2f` or nothing;
+ * `*places` is the count of a `:.2f`, else -1. */
+static bool aetherBraceExpr(AetherParser *p, const char *s, const char *end, int *places, bool *foreign) {
+    AetherBraceScan b = { p, s, end, 0, false, false };
+    *places = -1;
+    if (s >= end || *s == ' ' || !aetherBraceSum(&b) || !b.name) return false;
+    *foreign = b.foreign;
+    if (b.c == end) return true;
+    if (end - b.c == 4 && b.c[0] == ':' && b.c[1] == '.' && isdigit((unsigned char)b.c[2]) && b.c[3] == 'f') {
+        *places = b.c[2] - '0';
+        return true;
+    }
+    return false;
+}
+
 /* Kotlin's `"n=$n"` and `"${n}"`, Swift's `"\(n)"`, Python's `"{n}"` with no
  * `f`: with `n` a binding in scope, the text printed as written, `n=$n`, and
  * nothing said so (a model tester's Java series, Kotlin and Swift habits
@@ -222,6 +415,39 @@ static bool aetherFindTemplateName(AetherParser *p, const char *s, const char **
         else if (c[0] == '\\' && c[1] == '(') { q = c + 2; closer = ')'; }
         else if (c[0] == '$') q = c + 1;
         else if (bareBrace && c[0] == '{' && (c == s || (c[-1] != '$' && c[-1] != '#'))) { q = c + 1; closer = '}'; }
+        /* `{n + 1}`, `{find(xs, 12)}` and `{avg:.2f}` printed as written with
+         * nothing said, and the hint for `{n}` beside one left it in the text. */
+        const char *shut = q && closer == '}' ? strchr(q, '}') : NULL;
+        int places = -1;
+        bool foreign = false;
+        if (shut && !aetherBraceNameOnly(q, shut) && aetherBraceExpr(p, q, shut, &places, &foreign)) {
+            const char *stop = places < 0 ? shut : shut - 4;
+            size_t w = 0;
+            /* Python's `{str(n)}`: `println` takes the value as it is */
+            if (foreign && places < 0 && strncmp(q, "str(", 4) == 0 && stop[-1] == ')') {
+                int sp = -1;
+                bool sf = false;
+                if (aetherBraceExpr(p, q + 4, stop - 1, &sp, &sf) && sp < 0 && !sf) { q += 4; stop--; }
+            }
+            if (places >= 0) w = (size_t)snprintf(name, nameLen, "format_float(");
+            bool quoted = false;
+            for (const char *r = q; r < stop && w + 12 < nameLen; r++) {
+                if (*r == '"') quoted = !quoted;
+                if (!quoted && r[0] == '/' && r[1] == '/') { /* Python's integer division */
+                    w += (size_t)snprintf(name + w, nameLen - w, "%sdiv%s", r > q && r[-1] == ' ' ? "" : " ",
+                                          r[2] == ' ' ? "" : " ");
+                    r++;
+                } else {
+                    name[w++] = *r;
+                }
+            }
+            if (w + 12 >= nameLen) continue;
+            if (places >= 0) snprintf(name + w, nameLen - w, ", %d)", places);
+            else name[w] = '\0';
+            *start = c;
+            *end = shut + 1;
+            return true;
+        }
         if (!q || !(isalpha((unsigned char)*q) || *q == '_')) continue;
         const char *n0 = q;
         while (isalnum((unsigned char)*q) || *q == '_') q++;
@@ -425,7 +651,7 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
     AST *first = call->children[0];
     if (!first || first->type != AST_STRING || !first->token || !first->token->value) return;
     const char *s = first->token->value, *t0 = NULL, *t1 = NULL;
-    char name[64];
+    char name[128];
     if (!aetherFindTemplateName(p, s, &t0, &t1, name, sizeof(name), true)) return;
     if (!aetherTemplateIsExpr(name)) aetherTemplateLengthWords(p, name, sizeof(name));
     const char *fn = surface && *surface ? surface : (call->type == AST_WRITELN ? "println" : "print");
@@ -445,10 +671,12 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
     size_t k = 0;
     int nvals = 0, exprs = 0;
     bool ok = true;
+    /* the name of a value worked out on a line above: not one in scope */
+    const char *fresh = bindingTableGet(p->bindings, "n", 1) ? "value" : "n";
     const char *cur = s;
     for (int guard = 0; ok && guard < 12; guard++) {
         const char *a0 = NULL, *a1 = NULL;
-        char nm[64];
+        char nm[128];
         bool more = aetherFindTemplateName(p, cur, &a0, &a1, nm, sizeof(nm), true);
         const char *litEnd = more ? a0 : cur + strlen(cur);
         if (litEnd > cur) {
@@ -465,7 +693,8 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
             else args[k++] = '"';
         }
         if (!more || !ok) break;
-        if (aetherTemplateIsExpr(nm) && !aetherTemplateIsPlainCall(nm)) {
+        if (aetherTemplateIsExpr(nm) &&
+            !(a0[0] == '\\' ? aetherTemplateIsPlainCall(nm) : aetherBraceAsWritten(p, a0, nm))) {
             if (exprs++) { ok = false; break; }
             /* Swift's `\(xs.filter { $0.avg > 70 }.count)`: the count's
              * loop, `$0` as `x` (a walk ahead of round 621) */
@@ -494,7 +723,7 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
                     }
                 }
             }
-            snprintf(nm, sizeof(nm), "n");
+            snprintf(nm, sizeof(nm), "%s", fresh);
         } else
             aetherTemplateLengthWords(p, nm, sizeof(nm));
         size_t nl = strlen(nm);
@@ -516,13 +745,13 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
     else if (ok && exprs)
         snprintf(detail, sizeof(detail),
                  "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: work the value out "
-                 "on a line above, `let n = ...;`, and pass it as its own argument: `%s(%s)`%s.",
-                 (int)(t1 - t0) < 60 ? (int)(t1 - t0) : 60, t0, fn, args, endNote);
+                 "on a line above, `let %s = ...;`, and pass it as its own argument: `%s(%s)`%s.",
+                 (int)(t1 - t0) < 60 ? (int)(t1 - t0) : 60, t0, fresh, fn, args, endNote);
     else if (exprs)
         snprintf(detail, sizeof(detail),
                  "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: work each value out "
-                 "on a line above, `let n = ...;`, and pass it as its own argument: `%s(\"...\", n)`%s.",
-                 (int)(t1 - t0) < 60 ? (int)(t1 - t0) : 60, t0, fn, endNote);
+                 "on a line above, `let %s = ...;`, and pass it as its own argument: `%s(\"...\", %s)`%s.",
+                 (int)(t1 - t0) < 60 ? (int)(t1 - t0) : 60, t0, fresh, fn, fresh, endNote);
     else if (ok && nvals > 1)
         snprintf(detail, sizeof(detail),
                  "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass each value as "
@@ -590,7 +819,7 @@ static const char *aetherTemplateValueType(AetherParser *p, const char *expr) {
 
 static void aetherWarnTemplateLiteral(AetherParser *p, AST *lit, int line) {
     const char *s = lit->token->value, *t0 = NULL, *t1 = NULL;
-    char name[64];
+    char name[128];
     if (!aetherFindTemplateName(p, s, &t0, &t1, name, sizeof(name), false)) return;
     char expr[300];
     size_t k = 0;
@@ -598,7 +827,7 @@ static void aetherWarnTemplateLiteral(AetherParser *p, AST *lit, int line) {
     const char *cur = s;
     for (int guard = 0; ok && guard < 12; guard++) {
         const char *a0 = NULL, *a1 = NULL;
-        char nm[64];
+        char nm[128];
         bool more = aetherFindTemplateName(p, cur, &a0, &a1, nm, sizeof(nm), false);
         const char *litEnd = more ? a0 : cur + strlen(cur);
         if (litEnd > cur) {

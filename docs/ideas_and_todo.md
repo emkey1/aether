@@ -21,8 +21,21 @@ Status legend: **idea** (not decided) · **gap** (confirmed limitation) ·
 
 ### Ideas from Blood: lookup, a skill, tests, literal `@pre` checks, a step limit, `dbg` — *idea, 2026-12-28*
 Ranked, with what Aether does today and how to measure each, in section 8 of
-`docs/proposals/2026-12-28-piece-checking.md`. The first, `lookup`, is built as the tool lap's
-arm `a1-lookup` (2026-12-28) and has not been run. None is decided.
+`docs/proposals/2026-12-28-piece-checking.md`. *Built 2026-12-28:* `lookup` (the tool lap's arm `a1-lookup`,
+tried on two models), the literal `@pre` warning, the skill (`skills/aether`) and the step limit (`--max-steps`,
+D153). *Open:* running one function and `test` blocks, which wait for programs long enough to need them (the two trials
+checked only whole programs). *Not built:* `dbg`, since no archived model dropped `@pure` to print.
+
+### FMT-001 does not see a call or arithmetic in braces — *fixed 2026-12-28-2*
+`println("a {n}")` and `println("d {xs[0]}")` got the FMT-001 warning that a text prints as it is, and
+`println("a {find(xs, 12)}")`, `println("b {n + 1}")`, `println("c {length(xs)}")` and `println("d {avg:.2f}")` compiled
+without a word and printed the braces. The FX-001 hint repeated them, and the hint for `{n}` left a `{avg:.2f}` beside it
+in the text. Found by the skill's pass with a model. Fixed in `aetherFindTemplateName` (`src/aether/ast_checks.c`): the
+braces are read as one Aether expression whose names are all in scope. *Left quiet on purpose:* a comparison
+(`{lo <= hi}`, which may be a rule in words), a call of a name that does not exist (`{size(xs)}`), a list in the braces,
+other format marks (`{n:>5}`), and `{n + 1}` in a text kept in a variable, where it may be a mark that `replace` fills.
+*Reach:* none of the 26,095 archived programs changes. Five print such braces, and all five are still half Rust or Python and
+stop at an earlier error. So the gain is for a program under repair, like the one in the skill's pass.
 
 ### Tuples have no `.0`/`.1`/`.2` field access, only destructuring — *fixed 2026-07-19-10*
 `let t = f(); let a: Text = t.0;` used to fail with `[SYN-001] unexpected

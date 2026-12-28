@@ -1,0 +1,7 @@
+// A program that ends within the limit runs as it does without one.
+fn main() -> Void {
+    let total: Int = 0;
+    loop i in 0..1000 { total = total + i; }
+    fx { println(total); }
+    ret;
+}

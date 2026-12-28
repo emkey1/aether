@@ -1,0 +1,19 @@
+[FMT-001]
+`{find(xs, 12)}` in a text prints as it is: Aether puts no values inside a text.
+pass `find(xs, 12)` as its own argument: `println("a ", find(xs, 12))`.
+pass `n + 1` as its own argument: `println("b ", n + 1, "!")`.
+pass each value as its own argument: `println("c ", n, " and ", format_float(avg, 2))`.
+pass `n + 1` as its own argument: `println("d ", n + 1)`.
+pass `p.sum(2)` as its own argument: `println("e ", p.sum(2))`.
+pass each value as its own argument: `println("f ", (n + 1) * 2, ", ", xs[0] - 1)`.
+pass each value as its own argument: `println("g ", upper(s), " ", length(xs))`.
+pass each value as its own argument: `println("h ", n div 2, " ", n div 2)`.
+pass each value as its own argument: `println("i ", later(n), " ", -n)`.
+pass `format_float(avg * n, 1)` as its own argument: `println("j ", format_float(avg * n, 1))`.
+work the value out on a line above, `let value = ...;`, and pass it as its own argument: `println("k ", value)`.
+work the value out on a line above, `let value = ...;`, and pass it as its own argument: `println("l ", value)`.
+pass `n + 1` as its own argument: `println("m ", n + 1)`.
+pass `upper("a//b")` as its own argument: `println("p ", upper("a//b"))`.
+`{pos(s, s)}` in a text prints as it is: Aether puts no values inside a text.
+work the value out on a line above, `let value = ...;`, and pass it as its own argument: `println("o ", value)`.
+`${n * 3}` in a text stays as it is: Aether puts no values inside a text.

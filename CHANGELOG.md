@@ -15,6 +15,28 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-28-2
+
+The front end on `1.22-dev`, with the pscal-core and rea pins that hold the step limit; not a release.
+
+- **A step limit** (D153): `--max-steps N` stops a program that has not finished after N VM steps, with
+  `AETH-RUNTIME-STEP-LIMIT` and exit status 1. The message names the line the program was at and up to three lines of
+  the calls that led there, which for an endless loop in a helper is the call that never returned. The count is of the
+  bytecode as compiled, so one binary stops one program at the same place on every machine. Each `par` branch
+  counts its own steps. Time spent waiting (`read_line`, `sleep`, a request) is not counted. A program run
+  with a limit takes about twice as long, and always runs in the VM, `--native` or not; without the option nothing
+  changes. Rea has the option too, with an uncoded message (`max_steps_*` in `tests/fx/sandbox` and `tests/fx/par`).
+- **More FMT-001 warnings**: a call, arithmetic or `:.2f` in the braces of a text, as `println("b {n + 1}")`,
+  `println("a {find(xs, 12)}")` and `println("c {avg:.2f}")`, printed the braces without a word. They get the warning
+  `{n}` has, and its hint passes the value as its own argument, `format_float(avg, 2)` for the last. The hint for `{n}`
+  beside such braces left them in the text, and so did the FX-001 hint for a `println` outside `fx`; both write the
+  whole call now. `${n + 1}` and `#{n + 1}` are seen too. Every name must be in scope and every call must be of a
+  function of the file, a method or a builtin, so JSON, CSS, `{x, y}` and a rule in words such as `{lo <= hi}` stay quiet.
+  It is a warning: over 26,095 distinct archived programs no verdict and no message changed
+  (`results/decisions/brace_expr_census.py`; `text_template_expr_*` and `fx_text_template_expr_fail` in `tests/fx/diag`).
+- **A skill for coding agents** is installed with the compiler, in `<prefix>/share/aether/skills/aether`: how to check
+  and run a program, what compiles and still surprises, and the card and the guides of the same version beside it.
+
 ## 2026-12-28-1
 
 The front end on `1.22-dev`; not a release, no pin moves.

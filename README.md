@@ -95,10 +95,24 @@ cmake --install build --prefix /usr/local
 ```
 
 This puts the `aether` binary in `<prefix>/bin`, the example programs in
-`<prefix>/share/aether/examples`, and the language docs in
-`<prefix>/share/doc/aether`. The fetched dependencies (rea, pscal-core) guard
+`<prefix>/share/aether/examples`, the language docs in
+`<prefix>/share/doc/aether`, and a skill for coding agents in
+`<prefix>/share/aether/skills/aether`. The fetched dependencies (rea, pscal-core) guard
 their install rules to standalone builds, so only Aether's own artifacts are
 installed.
+
+### With a coding agent
+
+Paste this into the agent, with the prefix you installed under:
+
+> Read /usr/local/share/aether/skills/aether/SKILL.md and follow it whenever you
+> write or fix Aether (`.aether`) code.
+
+The [skill](skills/aether/SKILL.md) says how to check, run and fix a program, and
+has the language card and the guides of the installed version beside it. An agent
+with a skills folder can keep a copy: for Claude Code,
+`cp -R /usr/local/share/aether/skills/aether ~/.claude/skills/`. Copy it again
+after an upgrade.
 
 ## Running programs
 
@@ -134,7 +148,8 @@ aether --build prog.aether -o prog    # one executable, the C translation inside
   [bundled executables](https://github.com/emkey1/pscal/blob/main/Docs/bundled_executables.md).
 - `--deny LIST` refuses builtins of these effect classes: `io`, `net`,
   `proc`, `clock`, `random`, `ext`, `sys`, `all`; a refused call stops the
-  program with one line naming it. `--fx-record FILE` and `--fx-replay FILE`
+  program with one line naming it. `--max-steps N` stops a program that has not
+  finished after N VM steps and names the line it was at. `--fx-record FILE` and `--fx-replay FILE`
   record the results of effectful builtins and replay them.
 - `--explore=FILE` writes every step of the compile (tokens, trees, bytecode)
   as JSON and exits; `--step=FILE` and `--step-from=FILE` run the program one

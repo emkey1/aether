@@ -224,6 +224,7 @@ program, where `args()` returns it (§17). Programs conventionally end in
 | `--diagnostics-json`, `--diagnostics-toon` | print errors and warnings as JSON or TOON records (§15) |
 | `--verbose-compat` | also print quiet compatibility warnings |
 | `--deny LIST` | refuse classes of effects at run time (§21) |
+| `--max-steps N` | stop a program that has not finished after N steps (§21) |
 | `--prune-cache` | delete cache entries whose source file is gone, then exit |
 | `--dump-ext-builtins` | list the extended builtins this build registers |
 
@@ -255,7 +256,8 @@ cmake --install build --prefix /usr/local
 ```
 
 This installs the `aether` binary in `<prefix>/bin`, the examples in
-`<prefix>/share/aether/examples`, and the docs in `<prefix>/share/doc/aether`.
+`<prefix>/share/aether/examples`, the docs in `<prefix>/share/doc/aether`, and a
+skill for coding agents in `<prefix>/share/aether/skills/aether` (§23).
 
 ### Test
 
@@ -1447,7 +1449,9 @@ Inside `print` and `println` only, `value:width:precision` formats a number:
 width `0` means no padding. `println` has no placeholders. `"{}"`, `%d` and
 `f"..."` are `FMT-001` errors, because in other languages they mean
 substitution and here they would print literally. Pass the values as separate
-arguments instead.
+arguments instead. A value in the braces of a text on its own, `println("{n}")` or
+`println("{n + 1}")`, compiles and prints the braces, with an `FMT-001` warning
+when the names in them are in scope.
 
 `println` puts nothing between its arguments: `println(1, 2)` prints `12`.
 
@@ -2803,13 +2807,58 @@ fn main() -> Void {
 no network in this run
 ```
 
+### A step limit
+
+A program that never ends says nothing about it. `--max-steps N` stops one that
+has not finished after N steps, and says where it was:
+
+```aether @trap=AETH-RUNTIME-STEP-LIMIT flags=--max-steps,1000000
+fn find(xs: Int[], target: Int) -> Int {
+    let lo: Int = 0;
+    let hi: Int = length(xs) - 1;
+    loop lo <= hi {
+        let mid: Int = (lo + hi) div 2;
+        if xs[mid] == target { ret mid; }
+        if xs[mid] < target { lo = mid; } else { hi = mid; }
+    }
+    ret -1;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [0, 3, 6, 9, 12];
+    fx {
+        println(find(xs, 6));
+        println(find(xs, 7));
+    }
+}
+```
+
+```text
+2
+prog.aether:7: [AETH-RUNTIME-STEP-LIMIT] the program had not finished after 1000000 steps, the limit --max-steps set; it was at this line, called from line 16.
+hint: a loop or a recursion that never ends is the usual cause: check that each turn changes what its condition tests. If the program is only slow, set a higher limit.
+[Error Location] Offset: 113, Line: 7
+```
+
+The line is where the count ran out, somewhere in the loop, and the calls after
+it lead there: the search on line 16 never came back, because `lo = mid` does not
+shrink the range once `mid` equals `lo`.
+
+A step is one instruction of the virtual machine, and one turn of a small loop
+takes ten to twenty. A recent Mac runs about 100 million a second under a limit,
+half as many as without one. So a limit of 1,000,000,000 stops a runaway program
+in about ten seconds and leaves room for real work. The same binary counts the
+same on every machine, but another version of the compiler may not. Each `par`
+branch counts its own steps, and time spent waiting, for a line of input or a
+reply, is not counted.
+
 ### Exit status
 
 | Status | When |
 |---|---|
 | `0` | `main` returned normally, or a script ran to the end (a script that calls `main();` itself ends with 0 whatever `main` returns: use `exit(n)`) |
 | `n` | `fn main() -> Int` returned `n` with no top-level statements, or the program called `exit(n)` or `halt(n)`; the system keeps `n` modulo 256 (`256` reads as `0`, `-1` as `255`), so keep it from 0 to 255 |
-| `1` | a compile error, a run-time error, a broken contract, or a denied effect |
+| `1` | a compile error, a run-time error, a broken contract, a denied effect, or the `--max-steps` limit |
 | `130` | the program was interrupted (Ctrl-C, SIGINT); it prints nothing more |
 
 ```aether @ok rc=3
@@ -2936,7 +2985,13 @@ meant to stay true; later versions add to the language rather than change it.
   the [medium guide](aether_for_llms_medium_contexts.md) for a typical model,
   the [small guide](aether_for_llms_with_small_contexts.md) when context is
   tight, the [full guide](aether_for_llms_and_others.md) for a frontier model.
-  Run what it writes under `--deny`, and feed any diagnostic back to it.
+  Run what it writes under `--deny` and `--max-steps`, and feed any diagnostic
+  back to it.
+- **Having a coding agent write Aether.** Give it the installed skill, by saying:
+  "Read /usr/local/share/aether/skills/aether/SKILL.md and follow it whenever you
+  write or fix Aether code" (with your own prefix). The folder holds how to check
+  and run a program and the guides of the version you installed. An agent that has
+  a skills folder can keep a copy there, such as `~/.claude/skills/aether`.
 - **Working on Aether itself.** Start with `CLAUDE.md` at the repository root.
 
 ---

@@ -1,0 +1,11 @@
+{"x": 1, "y": [1, 2]}
+body { color: red; }
+{x, y} {1, 2, 3} {1 + 2} {}
+{x: 1} {x:5}
+{user-name} {user/name}
+{x <= y} {x == y} {x -> y} {x => y} {x | y}
+fn f() { x + y }
+{unknown(x)} {x + z} {nope + 1}
+{x + } {+ x} {x y} {x +
+{c.red()} {user.trim()}
+row 8

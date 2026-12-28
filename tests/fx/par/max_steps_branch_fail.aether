@@ -1,0 +1,17 @@
+// A `par` branch that never ends is stopped too, and the program with it.
+fn spin(k: Int) -> Void {
+    loop k > 0 { k = k + 0; }
+    ret;
+}
+
+fn quick() -> Void {
+    let n: Int = 1;
+    n = n + 1;
+    ret;
+}
+
+fn main() -> Void {
+    par { spin(1); quick(); }
+    fx { println("not reached"); }
+    ret;
+}

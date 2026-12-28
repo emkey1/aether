@@ -78,6 +78,10 @@ terminal shows, stderr included. A change to a diagnostic's wording or a
 program's output fails it; copy the printed diff into the manual's `text` block
 after reading it. There are no hidden goldens and no `--update`.
 
+`skills/aether/SKILL.md` is the skill for coding agents, installed with the binary. `cmake --install`
+copies the card, the medium and the full guide beside it, so never copy guide text into it.
+`aether_skill` checks the installed folder and runs its commands; `aether_skill_snippets` runs its program.
+
 `aether_replay` (`tests/run_replay.sh`) replays about 220 real model-written
 benchmark programs frozen in `tests/replay/`. Regenerate them only with
 `python3 tools/export_replay.py` (it reads `bench/results`); a declared

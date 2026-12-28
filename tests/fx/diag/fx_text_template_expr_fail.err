@@ -1,0 +1,3 @@
+[FX-001]
+here, `fx { println("find 13: ", find(xs, 13)); }`
+!fx { println("find 13: {find

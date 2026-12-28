@@ -1,0 +1,16 @@
+a {find(xs, 12)}
+b {n + 1}!
+c {n} and {avg:.2f}
+d ${n + 1}
+e {p.sum(2)}
+f {(n + 1) * 2}, {xs[0] - 1}
+g {upper(s)} {length(xs)}
+h {n // 2} {n//2}
+i {later(n)} {-n}
+j {avg * n:.1f}
+k ${n / 2}
+l {n ** 2}
+m {str(n + 1)}
+o {pos(s, s)}
+p {upper("a//b")}
+q ${n * 3}

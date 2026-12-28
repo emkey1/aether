@@ -1,0 +1,7 @@
+// The limit is a whole number above 0.
+fn main() -> Void {
+    let total: Int = 0;
+    loop i in 0..1000 { total = total + i; }
+    fx { println(total); }
+    ret;
+}

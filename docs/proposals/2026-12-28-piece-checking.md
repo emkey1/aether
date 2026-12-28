@@ -522,10 +522,18 @@ below would have to be measured here.
    - *Blood:* the README gives one sentence to paste into a coding agent, and the skill ships
      inside each release. It is 18 KB, with 94 KB of reference files read on demand. One of its
      tables has the columns "Write" and "Not".
-   - *Aether today:* the card and the small guide hold the same kind of content, but nothing
-     packages them for an agent.
-   - *Where it goes:* roadmap item T4, beside the install script. Ship it with the binary, so the
-     text cannot be newer than the compiler; Blood has an open issue about exactly that.
+   - *Aether, before this note:* the card and the guides held the same kind of content, but nothing
+     packaged them for an agent.
+   - *Built 2026-12-28:* `skills/aether/SKILL.md`, about 120 lines, installed with the compiler. The card
+     and the guides are copied beside it by `cmake --install`, so there is one source, and the text
+     cannot be newer than the compiler; Blood has an open issue about exactly that. `aether_skill`
+     checks the installed folder and runs its commands, and `aether_skill_snippets` runs its program.
+   - *One pass with a model:* a small hosted model (Claude Haiku) got the folder and two tasks, and no other
+     Aether text. It read the card, searched the full guide with `grep`, wrote a report over a
+     CSV file that compiled at the first check and was right, and repaired a broken search in
+     four checks (SYN-001, SYN-001, FX-001 twice, clean). It is one pass, not a measurement. It reported that the
+     compiler's own FX-001 hint repeated a text with `{find(xs, 13)}` in it, and that nothing warned:
+     FMT-001 saw `{n}` and `{xs[0]}`, and not a call or arithmetic in braces. Fixed the same day.
 3. **Tests beside the code.**
    - *Blood:* `test "name" { assert ... }`. A test that takes a seed is a property test, and a
      failure is shrunk to a small input.
@@ -542,14 +550,23 @@ below would have to be measured here.
 5. **A step limit.**
    - *Blood:* `@budget(max_steps: ...)` stops a program after a fixed count, the same on every
      machine, and says why.
-   - *Aether today:* a program that never ends says nothing until the caller's time limit kills it.
-   - *Form:* a run flag that stops with a coded error naming the line. It needs an engine change, so
-     it belongs in an engine batch.
+   - *Aether, before this note:* a program that never ends said nothing until the caller's time limit
+     killed it.
+   - *Built 2026-12-28* (language `2026-12-28-2`, D153): `--max-steps N` stops it with
+     AETH-RUNTIME-STEP-LIMIT, the line and the calls that led there. It is a run option and not an
+     annotation, so no program changes. The benchmark harness and `aether_runner.py` do not use it yet:
+     it would change what a stopped program reports to a model, so it waits for the next paired run.
 6. **A debug print allowed in `@pure` code.**
    - *Blood:* `dbg(expr)` prints to stderr and returns the value.
    - *Aether today:* any print in a `@pure` function is ANN-001, so a model has to remove `@pure` to
      look inside.
-   - *When:* only if tool-lap transcripts show models doing that. It is a new builtin.
+   - *When:* only if transcripts show models doing that. It is a new builtin.
+   - *Looked for 2026-12-28, not found:* in 32,590 pairs of consecutive attempts at one task in
+     `bench/results`, 103 functions lost their `@pure`. Two gained a print with it, and both prints are the
+     program's own output; fifteen printed before and after, and all are a `main` marked `@pure` by
+     mistake (`results/decisions/pure_dropped_census.py`). Those attempts were repairs from a
+     diagnostic, where a model cannot run its own prints, so the tool trials are the better place to
+     look; they have been too small to say. Not built.
 
 ### Aether already has it
 
