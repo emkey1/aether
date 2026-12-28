@@ -329,5 +329,9 @@
    ]
   },
   "verdict": "better than dory2-4b-v1 at loops 2 by the fixed rule, narrowly: the interval starts at 0.10. Clearly better at loops 1. The held-out KL did not predict the loops-2 gain: at loops 2 it ended further from v1's loops 3 than it started (0.0091 against 0.0076). One training run and one test run an arm, and the third candidate read against the same v1 run (after v2 and v3), so a second training seed should confirm the loops-2 gain before it is relied on. dd1 at loops 4 was not run on fv3; there only the board, with its noise of about 7 tasks, checks what the shared weights cost."
+ },
+ "reading_deeper_loops": {
+  "fixed": "2026-12-28, after the first results and before these runs (owner: \"Run them\")",
+  "reading": "fv3 as in the primary reading, dory2-4b-dd1 minus dory2-4b-v1 at loops 4 (v1: 870 of 1,022, already run) and at loops 3 (both new). For each: interval below zero means depth distillation cost that loop count; above zero, it gained; otherwise no readable difference, with the interval saying how large a cost is still possible. It does not change the loops-2 verdict."
  }
 }
