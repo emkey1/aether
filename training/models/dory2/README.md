@@ -215,3 +215,14 @@ v3f-20261213, the recent runs' recipe).
 `tools/score_board.sh` scores models on the board the other runs report (eight suites, no
 guide, two repairs, the 1.2 grader), each served by NVIDIA's vLLM fork at a fixed loop
 count, with a three-task smoke check first; it resumes like the run driver's score stage.
+
+## Depth distillation
+
+NVIDIA's last post-training stage has each loop count learn from the next one up.
+`tools/depth_distill.py` is that method for the port: the model samples answers at loops 1, 2
+and 3, and on those tokens loops 2, 3 and a frozen loops 4 are the teachers, with no reference
+answers. Its docstring says where it differs from NVIDIA's description.
+`tools/depth_distill.sh` alternates sampling (`tools/depth_sample.py`, under the vLLM fork) with
+training rounds, and resumes. `tools/depth_prompts.py` builds the prompt file, and
+`tools/test_depth_distill.py` checks the method on a tiny random model in the training image.
+The first run is `runs/dory2-4b-dd1.json`.

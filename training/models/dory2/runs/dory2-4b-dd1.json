@@ -1,0 +1,29 @@
+{
+ "_note": "Pilot of depth distillation on Aether (owner, 2026-12-28: \"Build the pilot\"), after NVIDIA's post-training stage: loops 2 teach loops 1, loops 3 teach loops 2, loops 4 (frozen at the starting weights) teach loops 3, token by token, on answers the model itself samples at each loop count. It starts from dory2-4b-v1. No reference answer, grader or guide is used in training. tools/depth_distill.py says what follows NVIDIA's description and what differs: the loss is the exact per-token KL whose sampled form is their policy-gradient step, and a LoRA trains instead of all weights.",
+ "tag": "dory2-4b-dd1",
+ "start_model": "dory2-4b-v1 merged (bf16)",
+ "host": "the training host",
+ "image": "aether-unsloth-qwen4exp:u202612-tf524",
+ "precision": "bf16 weights, LoRA r=32 alpha=64 on the mixer projections and the loop-conditioning heads (341 modules, 63.8M parameters)",
+ "prompts": {
+  "count": 1744,
+  "held": 48,
+  "sha256": "d2b9986e93672092720c1ca0479c6a5b89d182fc704a747992aad72329cd29b2",
+  "from": "tasks_passed.json and tasks_failed.json of training/distill/sd1-20261226 and sd1b-20261227, prompts only, as the board asks them with no guide (tools/depth_prompts.py). None is in v3f, fv3 or the board; every prompt matches the hash its filter report recorded.",
+  "command": "depth_prompts.py --tasks (those four files) --exclude-tasks fv3-20261105/tasks_frozen.json and the 8 board suites --check-report (the two filter reports) --held 48 --seed 42"
+ },
+ "command": "ROUNDS=6 COUNT=480 LR=1e-4 tools/depth_distill.sh dory2-4b-dd1 MODEL PROMPTS",
+ "schedule": "6 rounds; each samples 480 fresh answers from the current weights (160 at each of loops 1, 2, 3; temperature 1, at most 2,048 tokens) and trains one pass, 8 answers a step: 360 steps",
+ "smoke": "2026-12-28, 2 rounds of 24 answers: KL per token to the next loop count at the start, on 12 held-out answers: loops 1 0.066, loops 2 0.005, loops 3 0.0016. So loops 1 has the most to learn and loops 2 is already close to loops 3.",
+ "reading": {
+  "fixed": "2026-12-28, before training",
+  "primary": "fv3-20261105's held-out tasks (1,022 after its known defects), no guide, no repair, temperature 0, seed 42, loops 2: dory2-4b-dd1 minus dory2-4b-v1 on first attempts, paired (tools/aether_paired.py, 95% bootstrap interval). v1's side is its 2026-12-27 run (799 of 1,022). Interval above zero: better; below zero: worse; otherwise no readable difference, and v1 stays the loops-2 model.",
+  "secondary": [
+   "the same comparison at loops 1, against a new v1 run at loops 1: whether the method works where the gap to the teacher is widest. It does not decide the loops-2 model.",
+   "v1 at loops 4 on fv3: how much a deeper loop is worth on these tasks, the most this ladder could hand down.",
+   "the 126-case board at loops 2 and loops 4 against v1's 75/89 and 93/102, beside its noise of about 7 tasks: loops 4 has no teacher, so this checks what the shared weights cost it.",
+   "KL per token on held-out answers after each round, to v1 at loops k+1 and at loops 4; at loops 4 it is the drift from v1."
+  ],
+  "limits": "one run an arm; a pilot of 2,880 answers, so no readable difference would not show that a longer run fails."
+ }
+}
