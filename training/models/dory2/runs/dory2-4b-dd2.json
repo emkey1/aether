@@ -83,7 +83,115 @@
     "loops3": 0.0045,
     "loops4_drift": 0.00307
    },
-   "other_loops": "running"
+   "other_loops": {
+    "machine": "the second machine, one run each",
+    "loops1": {
+     "solved": {
+      "v1": 496,
+      "dd1": 586,
+      "dd2": 590
+     },
+     "dd2_minus_v1": {
+      "difference_points": 9.2,
+      "interval_95": [
+       5.97,
+       12.43
+      ]
+     },
+     "dd1_minus_v1": {
+      "difference_points": 8.81,
+      "interval_95": [
+       5.77,
+       11.84
+      ]
+     },
+     "both_minus_v1": {
+      "difference_points": 9.0,
+      "interval_95": [
+       6.26,
+       11.79
+      ]
+     },
+     "dd2_minus_dd1": {
+      "difference_points": 0.39,
+      "interval_95": [
+       -2.35,
+       3.13
+      ]
+     }
+    },
+    "loops3": {
+     "solved": {
+      "v1": 843,
+      "dd1": 854,
+      "dd2": 857
+     },
+     "dd2_minus_v1": {
+      "difference_points": 1.37,
+      "interval_95": [
+       -0.68,
+       3.33
+      ]
+     },
+     "dd1_minus_v1": {
+      "difference_points": 1.08,
+      "interval_95": [
+       -0.88,
+       3.13
+      ]
+     },
+     "both_minus_v1": {
+      "difference_points": 1.22,
+      "interval_95": [
+       -0.49,
+       2.94
+      ]
+     },
+     "dd2_minus_dd1": {
+      "difference_points": 0.29,
+      "interval_95": [
+       -1.86,
+       2.35
+      ]
+     }
+    },
+    "loops4": {
+     "solved": {
+      "v1": 861,
+      "dd1": 858,
+      "dd2": 861
+     },
+     "dd2_minus_v1": {
+      "difference_points": 0.0,
+      "interval_95": [
+       -1.86,
+       1.96
+      ]
+     },
+     "dd1_minus_v1": {
+      "difference_points": -0.29,
+      "interval_95": [
+       -2.15,
+       1.57
+      ]
+     },
+     "both_minus_v1": {
+      "difference_points": -0.15,
+      "interval_95": [
+       -1.81,
+       1.52
+      ]
+     },
+     "dd2_minus_dd1": {
+      "difference_points": 0.29,
+      "interval_95": [
+       -1.57,
+       2.25
+      ]
+     }
+    },
+    "reading": "the loops-1 gain repeats at the same size with both seeds. At loops 3 and 4 neither a gain nor a cost can be read; a cost at loops 4 above 1.8 points is ruled out for the two seeds together."
+   }
   },
   "chosen": "dd1, as fixed"
  }

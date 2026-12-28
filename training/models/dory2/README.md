@@ -226,5 +226,8 @@ answers. Its docstring says where it differs from NVIDIA's description.
 training rounds, and resumes. `tools/depth_prompts.py` builds the prompt file, and
 `tools/test_depth_distill.py` checks the method on a tiny random model in the training image.
 The first run is `runs/dory2-4b-dd1.json`. On fv3's 1,022 held-out tasks it
-solved 823 at loops 2 against 799 for the model it started from (+2.35 points [+0.10, +4.60],
-one training seed, not yet repeated) and 590 against 498 at loops 1 (+9.00 [+6.16, +11.94]).
+solved 823 at loops 2 against 799 for the model it started from (+2.35 points [+0.10, +4.60])
+and 590 against 498 at loops 1 (+9.00 [+6.16, +11.94]). A second training seed
+(`runs/dory2-4b-dd2.json`) repeats both gains. On a second machine the two seeds together gained
++3.18 points [+1.32, +5.09] at loops 2 and +9.00 [+6.26, +11.79] at loops 1, with no readable
+change at loops 3 (+1.22 [-0.49, +2.94]) or loops 4 (-0.15 [-1.81, +1.52]).
