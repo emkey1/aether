@@ -225,4 +225,6 @@ answers. Its docstring says where it differs from NVIDIA's description.
 `tools/depth_distill.sh` alternates sampling (`tools/depth_sample.py`, under the vLLM fork) with
 training rounds, and resumes. `tools/depth_prompts.py` builds the prompt file, and
 `tools/test_depth_distill.py` checks the method on a tiny random model in the training image.
-The first run is `runs/dory2-4b-dd1.json`.
+The first run is `runs/dory2-4b-dd1.json`. On fv3's 1,022 held-out tasks it
+solved 823 at loops 2 against 799 for the model it started from (+2.35 points [+0.10, +4.60],
+one training seed, not yet repeated) and 590 against 498 at loops 1 (+9.00 [+6.16, +11.94]).
