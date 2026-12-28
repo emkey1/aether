@@ -1,0 +1,30 @@
+{
+ "_note": "Second training seed of dory2-4b-dd1 (owner, 2026-12-28: \"Start the second seed when the training host is free please\"), to see whether its loops-2 gain over dory2-4b-v1 repeats. Everything is as in dory2-4b-dd1.json except the seed, which changes the sampled answers, their order and the LoRA's starting weights. The prompts and the held answers are the same.",
+ "tag": "dory2-4b-dd2",
+ "start_model": "dory2-4b-v1 merged (bf16)",
+ "host": "the training host",
+ "image": "aether-unsloth-qwen4exp:u202612-tf524",
+ "precision": "bf16 weights, LoRA r=32 alpha=64 on the mixer projections and the loop-conditioning heads (341 modules, 63.8M parameters)",
+ "prompts": {
+  "same_as": "dory2-4b-dd1",
+  "sha256": "d2b9986e93672092720c1ca0479c6a5b89d182fc704a747992aad72329cd29b2"
+ },
+ "command": "SEED=3907 ROUNDS=6 COUNT=480 LR=1e-4 tools/depth_distill.sh dory2-4b-dd2 MODEL PROMPTS",
+ "seeds": {
+  "dd1": 3407,
+  "dd2": 3907
+ },
+ "schedule": "6 rounds; each samples 480 fresh answers from the current weights (160 at each of loops 1, 2, 3; temperature 1, at most 2,048 tokens) and trains one pass, 8 answers a step: 360 steps",
+ "reading": {
+  "fixed": "2026-12-28, before training",
+  "primary": "fv3's 1,022 held-out tasks, first attempts, no guide, temperature 0, loops 2, on the second machine: dd2 minus dory2-4b-v1, paired, against v1's first run there (782). Interval above zero: the gain repeats, and depth distillation is confirmed at loops 2. Otherwise it is not confirmed, and v1 stays.",
+  "secondary": [
+   "the same at loops 1, 3 and 4, each against a v1 run on the same machine: gains and costs at the other loop counts.",
+   "dd1 and dd2 averaged against v1 at loops 2: the best estimate of the gain.",
+   "dd2 minus dd1 at loops 2: the spread between training seeds.",
+   "held-out KL per token after each round, on the same held answers as dd1."
+  ],
+  "which_weights": "if confirmed, dd1 stays the candidate whichever of the two scores higher, so that the choice does not favour a lucky run.",
+  "why_the_second_machine": "it repeats its own scores to within 2 tasks and holds two v1 runs; scores are never compared across machines."
+ }
+}
