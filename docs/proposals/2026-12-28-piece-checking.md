@@ -471,6 +471,22 @@ Steps 1 and 2 of section 5, with A3 left for later. How they differ from the pla
   a0, a1 and a2. Its replies put code on the `CONTEXT:` line, which the parser now accepts. A tool
   arm reads 5 to 7 times a0's prompt tokens: each turn sends the guide again.
 
+- **Trials** (the same 7 specifications, arms a0, a1, a2 and a1-lookup; not results). They say a full
+  lap on this set would not measure `check_piece`:
+  - *A fine-tune calls no tool.* Gemma 4 12B v5 made none in 21 programs. Its training replies are all
+    bare code, so the other fine-tunes probably do the same (not tried).
+  - *Nobody checked a piece.* Devstral Small 2 with the medium guide checked and ran whole programs
+    and never called `check_piece`. The programs are short: in Gemma v5's I9-F run the median is 46
+    lines and nine in ten have at most 73. Measuring it needs longer programs.
+  - *Check and run helped once.* On one JSON program a1's first draft did not compile; the
+    diagnostic's hint fixed it, and the output was right where a0's was silently wrong. a1's other
+    gain over a0 came without a tool call, so it is chance.
+  - *`lookup` crowded out checking.* 26 of Devstral's 29 calls were lookups, mostly of names its
+    guide already describes. Two programs spent 5 and 6 calls that way, were never checked, and
+    printed wrong output.
+  - *Devstral sometimes wrote its own result.* Four lookup replies went on with an invented
+    `[Result N]`. The tool still answered the name asked for.
+
 ## 8. The rest of Blood
 
 Sections 1 to 6 ask only about checking pieces. This section covers the rest of the language and
