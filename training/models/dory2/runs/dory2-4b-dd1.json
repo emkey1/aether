@@ -394,7 +394,42 @@
     "lost": 47,
     "sign_test_p": 0.752,
     "verdict": "no readable difference; a cost of up to 2.25 points is still possible"
+   },
+   "loops3": {
+    "date": "2026-12-28",
+    "dd1_first": 852,
+    "v1_first": 837,
+    "difference_points": 1.47,
+    "interval_95": [
+     -0.49,
+     3.42
+    ],
+    "gained": 60,
+    "lost": 45,
+    "sign_test_p": 0.172,
+    "verdict": "no readable difference, leaning towards dd1; a cost of more than half a point is unlikely"
    }
+  },
+  "v1_repeat_first_machine": {
+   "date": "2026-12-28",
+   "v1_repeat": 791,
+   "v1_first_run": 799,
+   "difference_points": -0.78,
+   "interval_95": [
+    -1.76,
+    0.2
+   ],
+   "dd1_minus_repeat": {
+    "difference_points": 3.13,
+    "interval_95": [
+     0.78,
+     5.48
+    ],
+    "gained": 87,
+    "lost": 55,
+    "sign_test_p": 0.00904
+   },
+   "note": "v1 at loops 2 has now scored 799 and 791 on the first machine and 782 and 784 on the second, so the 799 behind the primary reading was its highest of four runs; dd1 scored 823 and 826."
   }
  },
  "reading_deeper_loops": {
