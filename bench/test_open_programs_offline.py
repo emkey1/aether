@@ -7,7 +7,7 @@ unsandboxed only inside this test (the tool itself always uses the harness's
 sandbox). Covers the reply parser, output comparison, feature detection, the
 oracle's verdicts, and generate -> oracle -> report end to end, resume included;
 and I9-F: a spec writer's run -> oracle -> freeze -> programs for the frozen
-specifications -> the paired report; and the tool lap (arms a0, a1, a2): the
+specifications -> the paired report; and the tool lap (arms a0, a1, a2, a1-lookup): the
 request parser, the turn prompt, and runs of every arm through to the report.
 
 Run standalone:  python3 bench/test_open_programs_offline.py
@@ -371,6 +371,7 @@ TOOL_MOCK = textwrap.dedent(
         sys.exit(0)
     turn = prompt.count("[Your reply ")
     has_piece = "- check_piece:" in prompt
+    has_lookup = "- lookup:" in prompt
     print(f"Thinking it over (seed {seed}).")      # prose before the request is tolerated
     if "First" in prompt:
         if turn == 0:
@@ -387,6 +388,8 @@ TOOL_MOCK = textwrap.dedent(
             print("}")
             print("CONTEXT:")
             print("fn g() -> Int")
+        elif turn == 1 and has_lookup:
+            print("TOOL: lookup rename_files")
         elif turn == 1:
             print("TOOL: run_program")
             print(f"//! print hello{n}")
@@ -394,7 +397,9 @@ TOOL_MOCK = textwrap.dedent(
             print("//! write hello")
             print(f"//! print {n}")
     else:                                         # never stops asking: an overrun
-        if turn == 0:
+        if turn == 0 and has_lookup:
+            print("TOOL: lookup\\nwaxPricePerCandle")
+        elif turn == 0:
             print("TOOL: check_piece")
             print("fn f() -> Int {\\n  //! print x\\n  ret 1;\\n}")
             print("CONTEXT:")
@@ -420,6 +425,15 @@ def test_parse_tool_request() -> None:
     req = op.parse_tool_request("## TOOL: check_piece\nfn f() -> Int { ret 1; }\n")
     assert req == {"tool": "check_piece", "piece": "fn f() -> Int { ret 1; }", "context": ""}, req
     assert op.parse_tool_request("TOOL: frobnicate\nx")["tool"] == "frobnicate"
+    # lookup's input is a name or a topic, on the line after or on the TOOL: line; only an arm with lookup reads it so
+    lk = op.ARMS["a1-lookup"]
+    for reply in ("TOOL: lookup\nrename\n__AETHER_BENCH_END__\n", "I need a name.\n**TOOL: lookup** rename", "TOOL: lookup: rename",
+                  "TOOL: lookup\nrename\nTOOL: run_program\nx"):
+        assert op.parse_tool_request(reply, lk) == {"tool": "lookup", "query": "rename"}, (reply, op.parse_tool_request(reply, lk))
+    assert op.parse_tool_request("TOOL: lookup\ntext\n", lk)["query"] == "text", "not cleaned as a program would be"
+    assert op.parse_tool_request("TOOL: run_program\nx\nTOOL: lookup\nrename", lk)["tool"] == "run_program", "the first call"
+    assert op.parse_tool_request("TOOL: lookup rename") is None and "query" not in op.parse_tool_request("TOOL: lookup\nrename")
+    assert op.parse_tool_request('fn main() -> Void { fx { println("TOOL: lookup x"); } }', lk) is None
     # a TOOL: inside a line of code is not a request
     assert op.parse_tool_request('fn main() -> Void { fx { println("TOOL: x"); } }') is None
 
@@ -437,8 +451,29 @@ def test_tool_prompt() -> None:
     last = op.tool_prompt(base, op.ARMS["a1"], 5, turns, 0)
     assert "No tool calls are left" in last and "[Your reply 5]" in last and "result 4" in last
     assert "earlier tool calls omitted]" in last and "[Your reply 1]" not in last, "the oldest turns go first"
+    p3 = op.tool_prompt(base, op.ARMS["a1-lookup"], 3, [], 3)
+    assert p3 == p1.replace("\n\nTool calls left", "\n- " + op.TOOL_DESCRIPTIONS["lookup"] + "\n\nTool calls left")
+    echoed = op.tool_prompt(base, op.ARMS["a1-lookup"], 3, [{"turn": 0, "request": {"tool": "lookup", "query": "rename"},
+                                                             "result": "r"}], 2)
+    assert "[Your reply 1]\nTOOL: lookup\nrename\n[Result 1]\nr\n" in echoed, echoed
     assert len(last) < op.TRANSCRIPT_LIMIT + len(base) + 2000
     assert last.count("...[truncated]...") >= 1, "an echoed input is capped"
+
+
+def test_earlier_arms_are_frozen() -> None:
+    """The prompts of a1 and a2, byte for byte as on 2026-12-28 (3195c8ce), before a1-lookup: a run under either can
+    be paired with one made later. a0 has no tool block: test_tool_lap_end_to_end runs it."""
+    base = "You are writing Aether code.\n\nTask:\nPrint hi.\n\nExpected stdout:\nhi\n\nAether source:\n"
+    replies = [("TOOL: check_program\nfn main() -> Void { ret; }", "check_program: compiles"),
+               ("TOOL: check_piece\nfn f() -> Int { ret 1; }\nCONTEXT:\nfn g() -> Int", "check_piece: compiles"),
+               ("TOOL: lookup\nrename\n", "no tool named lookup here; the tools are: check_program, run_program")]
+    turns = [{"turn": i, "request": op.parse_tool_request(text), "result": result} for i, (text, result) in enumerate(replies)]
+    want = {"a1": ["f902a06472bef06a", "a0682e6979c4d7be", "67b22117cf6008a1"],
+            "a2": ["888ad551110ca971", "2d050de43c24d2a1", "32b322cd1f77a078"]}
+    assert op.ARMS["a0"] == () and "a3" not in op.ARMS, "a3 is kept for run_function"
+    for arm, hashes in want.items():
+        got = [adb.sha256_text(op.tool_prompt(base, op.ARMS[arm], 6, ts, left))[:16] for ts, left in (([], 6), (turns, 3), (turns, 0))]
+        assert got == hashes, (arm, got)
 
 
 def test_tool_lap_end_to_end() -> None:
@@ -470,7 +505,7 @@ def test_tool_lap_end_to_end() -> None:
             raise AssertionError("a tool arm ran without --specs")
         except SystemExit as stop:
             assert "takes --specs" in str(stop), stop
-        outs = {arm: tmp / f"{arm}.json" for arm in ("a0", "a1", "a2")}
+        outs = {arm: tmp / f"{arm}.json" for arm in ("a0", "a1", "a2", "a1-lookup")}
         for arm, out in outs.items():
             assert op.main(common + ["--arm", arm, "--tool-calls", "2", "--out", str(out)]) == 0, arm
         r0 = json.loads(outs["a0"].read_text())
@@ -501,6 +536,21 @@ def test_tool_lap_end_to_end() -> None:
         s2 = r2["items"]["second-00"]
         assert s2["turns"][0]["result"].startswith("check_piece: compiles") and s2["turns"][0]["meta"]["ok"]
 
+        r3 = json.loads(outs["a1-lookup"].read_text())
+        assert r3["tools"] == ["check_program", "run_program", "lookup"] and len(r3["lookup_sha256"]) == 64
+        assert "lookup_sha256" not in r1 and "lookup_sha256" not in r2, "the earlier arms' headers are as they were"
+        f3, s3 = r3["items"]["first-00"], r3["items"]["second-00"]
+        assert f3["turns"][1]["request"] == {"tool": "lookup", "query": "rename_files"} and f3["grade"]["prints_spec"]
+        assert "`rename_file(from: Text, to: Text) -> Bool`" in f3["turns"][1]["result"], f3["turns"][1]["result"]
+        assert not s3["turns"][0]["meta"]["ok"] and s3["overrun"], s3["turns"][0]
+
+        try:  # a resume on other guides is refused, as on another guide in the prompt
+            r3["lookup_sha256"] = "0" * 64
+            outs["a1-lookup"].with_name("moved.json").write_text(json.dumps(r3))
+            op.main(common + ["--arm", "a1-lookup", "--tool-calls", "2", "--out", str(tmp / "moved.json")])
+            raise AssertionError("a lookup run was resumed on other guides")
+        except SystemExit as stop:
+            assert "lookup_sha256 differs" in str(stop), stop
         try:  # a resume under another arm is refused
             op.main(common + ["--arm", "a2", "--tool-calls", "2", "--out", str(outs["a1"])])
             raise AssertionError("an a1 run was resumed as a2")
@@ -514,8 +564,8 @@ def test_tool_lap_end_to_end() -> None:
 
         js, md = tmp / "t.json", tmp / "t.md"
         rc = op.main(["report", "--categories", str(p["cats"]), "--specs", str(frozen), "--run", str(outs["a0"]),
-                      "--run", str(outs["a1"]), "--run", str(outs["a2"]), "--names", "a0", "a1", "a2",
-                      "--pair", "a2:a1", "--pair", "a1:a0", "--out-json", str(js), "--out-md", str(md)])
+                      "--run", str(outs["a1"]), "--run", str(outs["a2"]), "--run", str(outs["a1-lookup"]),
+                      "--names", "a0", "a1", "a2", "a1-lookup", "--pair", "a2:a1", "--pair", "a1-lookup:a1", "--pair", "a1:a0", "--out-json", str(js), "--out-md", str(md)])
         assert rc == 0, rc
         rep = json.loads(js.read_text())
         assert rep["runs"]["a1"]["summary"]["passes"] == 1 and rep["runs"]["a1"]["summary"]["no_program"] == 1
@@ -525,8 +575,10 @@ def test_tool_lap_end_to_end() -> None:
         text = md.read_text()
         assert "reported, not deciding, until a decision row adopts the tool lap" in text, text
         # an a1 call of check_piece, a tool a1 does not have, is counted under its name (and answered as unknown)
-        assert "| a1 | a1 (2) | 4 | 2.00 | 2 of 2 (100%) | 1 | 2 | 1 (0) | 1 | 1 of 2 | not reported | 0 min |" in text, text
-        assert "| a2 | a2 (2) | 4 | 2.00 | 2 of 2 (100%) | 1 | 1 | 2 (1) | 1 | 1 of 2 | not reported | 0 min |" in text, text
+        assert "| a1 | a1 (2) | 4 | 2.00 | 2 of 2 (100%) | 1 | 2 | 1 (0) | 0 (0) | 1 | 1 of 2 | not reported | 0 min |" in text, text
+        assert "| a2 | a2 (2) | 4 | 2.00 | 2 of 2 (100%) | 1 | 1 | 2 (1) | 0 (0) | 1 | 1 of 2 | not reported | 0 min |" in text, text
+        assert "| a1-lookup | a1-lookup (2) | 4 | 2.00 | 2 of 2 (100%) | 1 | 1 | 0 (0) | 2 (1) | 1 | 1 of 2 | not reported | 0 min |" in text, text
+        assert "check_piece (compiles) | lookup (answered) | Overruns |" in text and "| a1-lookup − a1 | 1 | 0 | 0 | 1 |" in text, text
         assert rep["runs"]["a0"]["summary"]["passes"] == 2 and rep["pairs"]["a1:a0"]["old_only"] == 1
 
 

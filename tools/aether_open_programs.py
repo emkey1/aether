@@ -43,12 +43,13 @@ models are compared item by item.
             interval and McNemar's exact test.
 
 The tool lap (docs/proposals/2026-12-28-piece-checking.md) is I9-F with tools:
-`generate --specs FILE --arm a1|a2` lets the model call tools before its final
-program, through a plain-text protocol that works with every destination kind
-(one growing prompt per turn, the reply's `TOOL: <name>` line asks for a tool).
-Arm a0 is today's first attempt; a1 has check_program and run_program; a2 adds
-check_piece (tools/aether_runner.py). The arms differ only in the tool list.
-Reported, not deciding, until a decision row adopts the lap.
+`generate --specs FILE --arm a1|a2|a1-lookup` lets the model call tools before its
+final program, through a plain-text protocol that works with every destination
+kind (one growing prompt per turn, the reply's `TOOL: <name>` line asks for a
+tool). Arm a0 is today's first attempt; a1 has check_program and run_program; a2
+is a1 plus check_piece; a1-lookup is a1 plus lookup, which answers a builtin's
+name or a topic from the guides (all in tools/aether_runner.py). The arms differ
+only in the tool list. Reported, not deciding, until a decision row adopts the lap.
 
 The programs are model outputs and do not become training data without the
 owner's decision (D98). The frozen specifications never become training data
@@ -397,6 +398,7 @@ ARMS: dict[str, tuple[str, ...]] = {
     "a0": (),
     "a1": ("check_program", "run_program"),
     "a2": ("check_program", "run_program", "check_piece"),
+    "a1-lookup": ("check_program", "run_program", "lookup"),   # a3 is kept for run_function
 }
 TOOL_CALLS_DEFAULT = 6
 TRANSCRIPT_LIMIT = 24000      # characters of earlier turns in a prompt; the oldest go first
@@ -412,21 +414,31 @@ TOOL_DESCRIPTIONS = {
                     "`fn weight(x: Int) -> Int` for functions not written yet (it may be empty). The piece is compiled "
                     "against the context, with every function body in the context replaced by a stub, and needs no "
                     "`main`; the result is \"compiles\" or the piece's diagnostics."),
+    "lookup": ("lookup: the input is the name of a builtin or a topic, such as `split` or `maps`, not a program. The "
+               "result comes from the Aether guide: the builtin's signature and what it does, the closest builtins "
+               "when none has that name, or the guide's section on the topic."),
 }
 
 _TOOL_LINE_RE = re.compile(r"^[ \t>*_`#-]*TOOL:[ \t*_`]*([A-Za-z_]+)[ \t*_`]*$", re.M)
+_LOOKUP_LINE_RE = re.compile(r"^[ \t>*_`#-]*TOOL:[ \t*_`]*lookup\b[ \t*_`:]*(.*)$", re.M)  # its input may be on the line
 _CONTEXT_LINE_RE = re.compile(r"^[ \t*_`#]*CONTEXT:[ \t*_`]*", re.M)  # code may follow on the same line
 
 
-def parse_tool_request(raw: str | None) -> dict[str, str] | None:
+def parse_tool_request(raw: str | None, tools: tuple[str, ...] = ()) -> dict[str, str] | None:
     """The tool request in a reply, or None when the reply is a final program. A request is a line
     `TOOL: <name>` (markdown around it tolerated) followed by the input; check_piece's input splits at a
-    line `CONTEXT:`. Code fences around an input are dropped, as from a program."""
+    line `CONTEXT:`. Code fences around an input are dropped, as from a program. In an arm whose `tools` have
+    lookup, its input is a name or a topic, kept as text, and may stand on the `TOOL:` line."""
     text = adb.strip_reasoning_block(adb.decode_bytelevel_artifacts(raw or ""))
     end = text.find(adb.OUTPUT_END_MARKER)
     if end != -1:
         text = text[:end]
     m = _TOOL_LINE_RE.search(text)
+    lm = _LOOKUP_LINE_RE.search(text) if "lookup" in tools else None
+    if lm and (not m or lm.start() <= m.start()):
+        rest = text[lm.end():]
+        after = re.search(r"^[ \t>*_`#-]*TOOL:", rest, re.M)  # one call per reply: the first
+        return {"tool": "lookup", "query": f"{lm.group(1)}\n{rest[:after.start()] if after else rest}".strip()}
     if not m:
         return None
     name, body = m.group(1), text[m.end():]
@@ -444,7 +456,7 @@ def render_request(req: dict[str, str]) -> str:
     if req["tool"] == "check_piece":
         return (f"TOOL: check_piece\n{adb.truncate_for_prompt(req.get('piece', ''), lim)}\nCONTEXT:\n"
                 f"{adb.truncate_for_prompt(req.get('context', ''), lim)}")
-    return f"TOOL: {req['tool']}\n{adb.truncate_for_prompt(req.get('program', ''), lim)}"
+    return f"TOOL: {req['tool']}\n{adb.truncate_for_prompt(req.get('program', req.get('query', '')), lim)}"
 
 
 def tool_prompt(base_prompt: str, tools: tuple[str, ...], budget: int, turns: list[dict[str, Any]],
@@ -499,7 +511,7 @@ def tool_program_step(key: str, spec: dict[str, Any], task: adb.Task, base_promp
         if reply["error"]:
             item["turns"] = turns
             return False
-        req = parse_tool_request(reply["text"])
+        req = parse_tool_request(reply["text"], tools)
         if req is None:
             final_text = reply["text"] or ""
             break
@@ -568,11 +580,14 @@ def cmd_generate(args: argparse.Namespace) -> int:
     if ARMS[args.arm]:
         header.update(arm=args.arm, tools=list(ARMS[args.arm]), tool_calls_max=args.tool_calls,
                       tool_protocol=TOOL_PROTOCOL)
+        if "lookup" in ARMS[args.arm]:
+            header["lookup_sha256"] = runner.lookup_sha256()  # the guides it answers from
     if out is None:
         out = {**header, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "items": {}}
     else:
         for key in ("categories_sha256", "destination", "model", "docs", "doc_sha256", "aether_sha256",
-                    "mode", "spec_seed_base", "specs_sha256", "arm", "tools", "tool_calls_max", "tool_protocol"):
+                    "mode", "spec_seed_base", "specs_sha256", "arm", "tools", "tool_calls_max", "tool_protocol",
+                    "lookup_sha256"):
             if out.get(key) != header.get(key):
                 raise SystemExit(f"resume: {key} differs ({out.get(key)!r} in {args.out}, {header.get(key)!r} now)")
     items = out["items"]
@@ -962,6 +977,7 @@ def tool_fields(item: dict[str, Any]) -> dict[str, Any]:
         "tool_calls": int(item["tool_calls"]),
         "tools_called": [t.get("tool") for t in turns],
         "check_piece_ok": sum(1 for t in turns if t.get("tool") == "check_piece" and (t.get("meta") or {}).get("ok")),
+        "lookup_ok": sum(1 for t in turns if t.get("tool") == "lookup" and (t.get("meta") or {}).get("ok")),
         "overrun": bool(item.get("overrun")),
         "prompt_tokens": sum(int((u or {}).get("prompt_tokens") or 0) for u in usage),
         "completion_tokens": sum(int((u or {}).get("completion_tokens") or 0) for u in usage),
@@ -999,19 +1015,21 @@ def tool_use_table(tool_runs: list[tuple[str, dict[str, Any], list[dict[str, Any
     out = [f"Tool use (budget per program in brackets). Passes after a tool call: of the programs whose final version "
            "came after at least one call.", "",
            "| Run | Arm | Calls | Mean per program | Programs using a tool | check_program | run_program | check_piece "
-           "(compiles) | Overruns | Passes after a tool call | Tokens in / out | Model time |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           "(compiles) | lookup (answered) | Overruns | Passes after a tool call | Tokens in / out | Model time |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, run, rows in tool_runs:
         done = [r for r in rows if not r["missing"]]
         calls = sum(r.get("tool_calls", 0) for r in done)
         used = [r for r in done if r.get("tool_calls")]
         per = Counter(t for r in done for t in r.get("tools_called", []))
         piece_ok = sum(r.get("check_piece_ok", 0) for r in done)
+        lookup_ok = sum(r.get("lookup_ok", 0) for r in done)
         tin = sum(r.get("prompt_tokens", 0) for r in done)
         tout = sum(r.get("completion_tokens", 0) for r in done)
         out.append(f"| {name} | {run.get('arm')} ({run.get('tool_calls_max')}) | {calls} | "
                    f"{calls / len(done) if done else 0:.2f} | {pct(len(used), len(done))} | {per['check_program']} | "
-                   f"{per['run_program']} | {per['check_piece']} ({piece_ok}) | {sum(r.get('overrun', False) for r in done)} | "
+                   f"{per['run_program']} | {per['check_piece']} ({piece_ok}) | "
+                   f"{per['lookup']} ({lookup_ok}) | {sum(r.get('overrun', False) for r in done)} | "
                    f"{sum(r['passes'] for r in used)} of {len(used)} | "
                    + (f"{tin / 1000:.0f}K / {tout / 1000:.0f}K" if tin or tout else "not reported")
                    + f" | {sum(r.get('model_seconds', 0) for r in done) / 60:.0f} min |")
@@ -1358,9 +1376,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="a frozen fixed-spec file: one program per specification, no specification step (I9-F)")
     g.add_argument("--arm", choices=sorted(ARMS), default="a0",
                    help="the tool lap (with --specs): a0 today's first attempt, a1 check_program and run_program, "
-                        "a2 those and check_piece")
+                        "a2 those and check_piece, a1-lookup those of a1 and lookup")
     g.add_argument("--tool-calls", type=int, default=TOOL_CALLS_DEFAULT,
-                   help=f"tool calls allowed before the final program (a1, a2; default {TOOL_CALLS_DEFAULT})")
+                   help=f"tool calls allowed before the final program (every arm but a0; default {TOOL_CALLS_DEFAULT})")
     g.add_argument("--out", type=pathlib.Path, required=True)
 
     o = sub.add_parser("oracle", help="Python implementations by the two oracle models")

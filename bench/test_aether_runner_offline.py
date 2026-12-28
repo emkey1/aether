@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Offline tests for tools/aether_runner.py (check_piece, check_program, run_program).
+"""Offline tests for tools/aether_runner.py (check_piece, check_program, run_program, lookup).
 
 No compiler needed: the text functions (masking, the declaration scan, default values, stubbing) are tested
 directly, and bench/fake_aether.py stands in for the compiler where a tool runs one. With AETHER_BIN set to a
 real `aether`, test_real_compiler also checks pieces against it (skipped otherwise, as in the python-only CI job).
+lookup is tested on the guides in docs/, as it runs, and on a small pair of guides written here.
 
 Run standalone:  python3 bench/test_aether_runner_offline.py
 """
@@ -15,6 +16,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import sys
 import tempfile
 import textwrap
@@ -209,6 +211,146 @@ def test_program_tools_with_fake() -> None:
             os.unlink(f.name)
 
 
+def look(query: str) -> tuple[str, list[str]]:
+    res = r.lookup(query)
+    return res["text"], [a["how"] for a in res["meta"]["answers"]]
+
+
+def test_lookup_knows_every_builtin() -> None:
+    ref = r.load_reference()
+    appendix = (REPO_ROOT / "docs" / r.FULL_GUIDE).read_text(encoding="utf-8")
+    stated = re.search(r"\*\*(\d+)\*\* with a signature below, \*\*(\d+)\*\* whose signatures .*? \*\*(\d+)\*\* more", appendix)
+    with_signature, earlier, name_only = map(int, stated.groups())
+    assert len(ref.builtins) == with_signature + earlier + name_only, len(ref.builtins)
+    bare = [b.name for b in ref.builtins.values() if b.signature is None]
+    assert len(bare) == name_only, "a builtin documented in the body has no signature: " + ", ".join(bare)
+    for b in ref.builtins.values():
+        if b.signature:
+            assert b.signature.startswith(b.name + "("), b
+    assert ref.builtins["round"].signature == "round(x) -> Int" and ref.builtins["parse_int"].signature == "parse_int(t)"
+
+
+def test_lookup_builtin() -> None:
+    text, how = look("rename_file")
+    assert how == ["builtin"] and "`rename_file(from: Text, to: Text) -> Bool` (effectful" in text, text
+    assert "renamed" in text and "\n" not in text, "a signature and one line on what it does"
+    assert "effectful" not in look("split")[0]
+    for q in ("`trim`", "trim(s)", "s.trim()", "trim(s: Text) -> Text", "name: trim", '("trim")', '{"query": "trim"}', "1. trim",
+              "```\ntrim\n```", "@trim"):
+        assert "`trim(s: Text) -> Text`" in look(q)[0], (q, look(q))
+    text, how = look("split, join")
+    assert how == ["builtin", "builtin"] and "`split(t, sep)`" in text and "`join(xs: Text[], sep: Text) -> Text`" in text
+    text, how = look("a1, b2, c3, d4, e5")
+    assert len(how) == r.LOOKUP_MAX_QUERIES and "only the first 4" in text, text
+    text, how = look("fopen")  # a real name whose signature the appendix withholds
+    assert "signature is not documented" in text and "fopen(" not in text, text
+
+
+def test_lookup_near_miss() -> None:
+    # the names models reached for in the I9-F runs, and what the answer must hold
+    wanted = {"rename": "rename_file(", "remove_file": "delete_file(", "file_delete": "delete_file(", "atan": "`arctan`",
+              "PI": "arctan(", "ignore": "as a statement", "popcount": "bit_count(", "fileExists": "file_exists(",
+              "reverse": "reversed(", "readln": "read_line()", "map_len": "len(", "int_to_real": "real(n)",
+              "log": "`ln`", "substring": "s[a..b]", "json_parse": "toon_parse("}
+    for name, form in wanted.items():
+        text, how = look(name)
+        assert how == ["near"] and f"there is no builtin `{name}`" in text and form in text, (name, text)
+        assert len(text) < 1500, (name, len(text))
+    text, _ = look("file_rename")
+    assert text.count("\n- ") == 1 and "rename_file(" in text, "the same words: that builtin alone"
+    text, how = look("waxPricePerCandle")
+    assert how == ["none"] and "Maps" in text and not r.lookup("waxPricePerCandle")["meta"]["ok"], text
+
+
+def test_lookup_topic() -> None:
+    heads = {"files": "Files and environment", "maps": "Maps", "map": "Maps", "records": "Records", "math": "Math builtins",
+             "printing": "Printing and formatting", "loops": "Loops", "par": "Concurrency", "read a file": "Files and environment"}
+    for q, head in heads.items():
+        text, how = look(q)
+        assert how == ["topic"] and text.startswith(f"lookup {q}: {head}"), (q, text[:200])
+    assert "write_file(path, text)" in look("files")[0] and "get(m, k, default)" in look("maps")[0]
+    for s in r.load_reference().sections:
+        text = r.lookup(re.sub(r"[`:,]", " ", s.heading))["text"]
+        assert len(text) <= r.LOOKUP_LIMIT_DEFAULT + 400 and text.count("```") % 2 == 0, (s.heading, len(text))
+    text, how = look("PAR-002")
+    assert how == ["code"] and "[PAR-002]" in text and "PAR-001" not in text, text
+    for q in ("", "fn main() -> Void {\n  fx { println(1); }\n}\n"):
+        res = r.lookup(q)
+        assert not res["meta"]["ok"] and "give the name of a builtin or a topic" in res["text"], res
+
+
+def test_lookup_answers_from_the_docs() -> None:
+    """Every answer comes from the guides in the folder given: none is written in the tool."""
+    full = textwrap.dedent(
+        """\
+        # Aether for LLMs - a test guide
+
+        ## Widgets and gears
+
+        | Builtin | Signature |
+        |---|---|
+        | `spin_gear(g)` | `(Int) -> Int` — turns gear `g` once |
+
+        ## Shapes
+
+        | Group | Builtins |
+        |---|---|
+        | round | `disc(r)` (flat), `ball(r)` |
+
+        Write **`disc`** (not `circle`). To flatten a shape, squash it.
+
+        ### Removed spellings
+
+        | Written | Write instead |
+        |---|---|
+        | `twirl(g)` | `spin_gear(g)` |
+
+        ## Appendix
+
+        <!-- BEGIN GENERATED BUILTIN INVENTORY -->
+        ### Documented signatures
+
+        | Signature | Effect |
+        |---|---|
+        | `spin_gear(g: Int) -> Int` | `fx` |
+
+        ### Documented earlier in this document
+
+        **Core** — `disc`, `ball` *fx*
+
+        ### Name only
+
+        **Core** — `lathe` *fx*
+        <!-- END GENERATED BUILTIN INVENTORY -->
+        """
+    )
+    with tempfile.TemporaryDirectory() as d:
+        docs = pathlib.Path(d)
+        (docs / r.FULL_GUIDE).write_text(full)
+        (docs / r.SHORT_GUIDE).write_text("# Aether for LLMs - short\n\n## Widgets\n\nA widget spins.\n")
+
+        def ask(q: str) -> str:
+            return r.lookup(q, docs)["text"]
+
+        assert ask("spin_gear") == ("lookup spin_gear: `spin_gear(g: Int) -> Int` (effectful: call it inside `fx { }`): "
+                                    "turns gear `g` once"), ask("spin_gear")
+        assert ask("disc").startswith("lookup disc: `disc(r)`: round (flat). Write **`disc`** (not `circle`)"), ask("disc")
+        assert "`ball(r)` (effectful" in ask("ball") and "`lathe` (effectful) is a builtin" in ask("lathe")
+        assert "`twirl(g)`: not Aether; write `spin_gear(g)`" in ask("twirl"), ask("twirl")
+        assert "Write **`disc`** (not `circle`)" in ask("circle") and "To flatten a shape, squash it." in ask("flatten")
+        assert "- `spin_gear(g: Int) -> Int`" in ask("gearSpin"), ask("gearSpin")
+        assert ask("widgets").startswith("lookup widgets: Widgets\nA widget spins."), "the short guide's section comes first"
+        assert "[other sections: Widgets and gears]" in ask("widgets")
+        assert r.lookup("rename", docs)["meta"]["answers"] == [{"query": "rename", "how": "none"}]
+        assert r.lookup_sha256(docs) != r.lookup_sha256()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            assert r.main(["lookup", "spin_gear", "--docs-dir", str(docs)]) == 0
+            assert r.main(["lookup", "rename", "--docs-dir", str(docs), "--json"]) == 1
+        assert out.getvalue().startswith("lookup spin_gear: `spin_gear(") and '"how": "none"' in out.getvalue()
+    assert r.run_tool("lookup", {"query": "trim"}, pathlib.Path("no-compiler"), [], 1)["meta"]["ok"], "needs no compiler"
+
+
 def test_real_compiler() -> None:
     bin_path = os.environ.get("AETHER_BIN")
     if not bin_path:
@@ -249,6 +391,12 @@ def test_real_compiler() -> None:
     assert prog["text"].startswith("run_program: exit status 0\nstdout:\nhi\n"), prog["text"]
     chk = r.check_program("fn main() -> Void {\n  fx { println(nope); }\n}\n", aether, flags, 30)
     assert "line 2: [SCOPE-001]" in chk["text"], chk["text"]
+    # what lookup answers for PI, atan, ignore, rename and remove_file is Aether
+    pi = re.search(r"`(let pi: Real = [^;]+;)", r.lookup("PI")["text"]).group(1)
+    prog = r.run_program(f"fn main() -> Void {{\n  {pi}\n  fx {{\n    println(format_float(pi, 6), \" \", format_float(4.0 * arctan(1.0), 6));\n"
+                         "    write_file(\"a\", \"x\");\n    rename_file(\"a\", \"b\");\n    delete_file(\"b\");\n"
+                         "    println(file_exists(\"a\"), file_exists(\"b\"));\n  }\n}\n", aether, flags, 30)
+    assert prog["text"].startswith("run_program: exit status 0\nstdout:\n3.141593 3.141593\nfalsefalse\n"), prog["text"]
     print(f"     (checked against {json.dumps(str(aether))})")
 
 

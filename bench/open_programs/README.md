@@ -182,10 +182,13 @@ temperature.
 | a0 | none: the I9-F first attempt, byte for byte, so an I9-F run with the same model, guide and grader is an a0 run |
 | a1 | `check_program` (compile, no run), `run_program` (compile and run as the grader does) |
 | a2 | a1's tools and `check_piece` (`tools/aether_runner.py`): declarations checked against the program so far or signatures, with the context's function bodies stubbed |
+| a1-lookup | a1's tools and `lookup` (`tools/aether_runner.py`): a builtin's signature and what it does, the closest builtins to a name that is not one, or the guide's section on a topic |
 
-The arms' prompts differ only in the tool list. a2 against a1 is the measure of
-`check_piece`; a1 against a0 is the measure of tools at all. The report adds a
-tool-use table (calls by tool, overruns, passes after a tool call, tokens).
+a3 is kept for `run_function` (section 4 of the note). The arms' prompts differ
+only in the tool list. a2 against a1 is the measure of `check_piece`, a1-lookup
+against a1 is the measure of `lookup`, and a1 against a0 is the measure of tools
+at all. The report adds a tool-use table (calls by tool, overruns, passes after
+a tool call, tokens).
 
 ```sh
 python3 tools/aether_open_programs.py generate --specs bench/open_programs/fixed-20261214.json \
@@ -193,6 +196,50 @@ python3 tools/aether_open_programs.py generate --specs bench/open_programs/fixed
 python3 tools/aether_open_programs.py report --specs bench/open_programs/fixed-20261214.json \
     --run MODEL.a0.json --run MODEL.a1.json --run MODEL.a2.json --names a0 a1 a2 --pair a2:a1 --pair a1:a0
 ```
+
+**`lookup`** answers from this checkout's docs and holds no list of its own:
+
+- names, signatures and effects come from the generated builtin appendix;
+- what a builtin does, and what to write instead of a name that is not one, come
+  from the full guide's tables and sentences;
+- a topic gets the section whose heading fits it best, the medium guide's when
+  both have one, cut at 2,400 characters;
+- a diagnostic code gets its repair rule.
+
+One call takes up to four names or topics. The input may stand on the `TOOL:`
+line. The run records the sha256 of the two guides (`lookup_sha256`), and a
+resume on other guides is refused. Use a checkout whose appendix matches the
+grader (`tools/gen_builtin_appendix.py --check`). To try it by hand:
+
+```sh
+python3 tools/aether_runner.py lookup remove_file
+```
+
+Two things to know when reading a1-lookup against a1:
+
+- a1 already gets the compiler's hints, which name the right builtin for
+  `rename` and `remove_file`. The compiler (1.22-dev, `1385420b`) has no hint for
+  `PI`, `ignore` or `atan`; `lookup` answers those from the guide.
+- With `--docs medium` the model has most of what `lookup` returns in its prompt,
+  so the arm says most with `--docs none`.
+
+**Prompt tokens**, measured on the 280 specifications with o200k. Each case
+fixes the calls every program makes, with programs from `v5-none` as the inputs.
+No model was run:
+
+| Case | `--docs none` | `--docs medium` |
+|---|---|---|
+| a0 | 0.2M | 4.0M |
+| a1: check, run | 1.1M | 12.6M |
+| a1-lookup: check, run | 1.2M | 12.7M |
+| a1-lookup: look up a name, check, run | 1.5M | 16.8M |
+| a1-lookup: look up a topic, check, run | 1.6M | 17.0M |
+| a1: all 6 calls (check, check, run, twice) | 4.5M | 31.3M |
+| a1-lookup: all 6 calls (a name, a topic, check, run, twice) | 3.7M | 30.5M |
+
+The tool block is 238 tokens for a1-lookup and 173 for a1. An answer is about 70
+tokens for a name and 440 for a topic. A lookup costs mostly the extra turn,
+which sends the whole prompt again.
 
 ## Policy and ledger
 

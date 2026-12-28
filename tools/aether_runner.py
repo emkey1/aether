@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tools for an agent writing Aether: check or run a whole program, and check one piece of a program.
+"""Tools for an agent writing Aether: check or run a whole program, check one piece of a program, and look up
+a builtin or a topic.
 
 The runner of roadmap item T4, as far as the tool lap needs it (docs/proposals/2026-12-28-piece-checking.md).
 `check_piece` is that note's option 1 as a prototype: it needs no compiler change, because it writes a
@@ -24,11 +25,17 @@ The stubbing is done in the source text, not on a tree, because the front end's 
 text as well as the AST (src/aether/semantic.c, aetherPerformSemanticAnalysis). Line structure is kept
 everywhere, as the front end's own pre-passes keep it.
 
+`lookup` answers from the docs of this checkout, with no list of its own: the generated builtin appendix of the
+full guide (names, signatures, effects), the guides' tables and sentences (what a builtin does, what to write
+instead of a name that is not one) and their sections (a topic). The answers fit the compiler as far as the docs
+do: `tools/gen_builtin_appendix.py --check` says whether the appendix matches a build.
+
 Command line, for an MCP server to wrap or for use by hand:
 
   aether_runner.py check-piece   --aether-bin BIN PIECE [--context FILE] [--json]
   aether_runner.py check-program --aether-bin BIN FILE [--json]
   aether_runner.py run-program   --aether-bin BIN FILE [--json]
+  aether_runner.py lookup        QUERY [--docs-dir DIR] [--json]
 
 Programs run under `--deny` (default `net,proc`, the benchmark's) in a fresh temporary folder, with a time
 limit. Temporary paths are scrubbed from what comes back.
@@ -38,6 +45,8 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import difflib
+import functools
 import json
 import pathlib
 import re
@@ -51,6 +60,11 @@ import aether_doc_bench as adb  # noqa: E402
 TOOL_OUTPUT_LIMIT_DEFAULT = 1200
 MAX_ISOLATED = 8
 TEMP_PREFIX = "aether-doc-bench-"  # adb.strip_run_dirs scrubs paths under this prefix
+DOCS_DIR = pathlib.Path(__file__).resolve().parents[1] / "docs"
+FULL_GUIDE = "aether_for_llms_and_others.md"           # holds the generated appendix
+SHORT_GUIDE = "aether_for_llms_medium_contexts.md"     # its sections are shorter: a topic is answered from it first
+LOOKUP_LIMIT_DEFAULT = 2400                            # characters: two of the other tools' output fields
+LOOKUP_MAX_QUERIES = 4
 
 # --------------------------------------------------------------------------- lexing
 
@@ -553,7 +567,387 @@ def check_piece(piece: str, context: str, aether_bin: pathlib.Path, flags: list[
     return {"text": adb.truncate_for_prompt("\n".join(lines), limit), "meta": meta}
 
 
-TOOL_NAMES = ("check_program", "run_program", "check_piece")
+# --------------------------------------------------------------------------- lookup: the guides, indexed
+
+_APPENDIX_RE = re.compile(r"<!-- BEGIN GENERATED BUILTIN INVENTORY -->(.*?)<!-- END GENERATED BUILTIN INVENTORY -->", re.S)
+_SPAN_RE = re.compile(r"`([^`]+)`")
+_LEAD_RE = re.compile(r"([A-Za-z_]\w*)\s*(\(|$)")
+_CODE_RE = re.compile(r"[A-Z]+-(?:[A-Z]+-)*[A-Z0-9]+")
+# Rule lists: they name builtins in passing, so they say what to write instead of a name, not what a builtin does.
+_RULE_SECTIONS = ("Rule labels", "Highest-Value Rules", "Never Generate", "Repair rules", "Removed spellings",
+                  "Validation")
+_STOP_WORDS = {"a", "an", "and", "the", "of", "to", "in", "on", "for", "with", "how", "do", "i", "is", "are", "what",
+               "aether", "builtin", "builtins", "function", "functions", "guide", "section", "topic", "about", "use"}
+
+
+@dataclasses.dataclass
+class Builtin:
+    name: str
+    signature: str | None   # as the appendix or the guide's tables write it; None: only the name is documented
+    fx: bool
+    about: str = ""         # one line on what it does, "" when the guide has none
+
+
+@dataclasses.dataclass
+class Unit:
+    """One statement of a guide: a table row, a sentence or a line of code."""
+    kind: str               # row, sentence, code
+    text: str
+    section: str
+    cells: tuple[str, ...] = ()
+    full: bool = True       # from the full guide, else from the short one
+
+
+@dataclasses.dataclass
+class Section:
+    heading: str
+    text: str
+    words: set[str]         # the heading's words, stemmed
+
+
+@dataclasses.dataclass
+class Reference:
+    builtins: dict[str, Builtin]
+    units: list[Unit]
+    sections: list[Section]  # the short guide's, then the full guide's
+    topics: list[str]        # the short guide's headings, for an answer that found nothing
+
+
+def _stem(word: str) -> str:
+    w = word.lower()
+    if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+        w = w[:-1]
+    for suffix in ("ing", "ed"):
+        if w.endswith(suffix) and len(w) - len(suffix) >= 4:
+            w = w[:-len(suffix)]
+    return w[:-1] if len(w) > 4 and w.endswith("e") else w
+
+
+def _words(text: str) -> list[str]:
+    """The words of a name or a phrase, in lower case: `fileExists`, `file_exists` and "file exists" have the same."""
+    return [w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", text)]
+
+
+def _stems(text: str) -> set[str]:
+    words = _words(text)
+    return {_stem(w) for w in words if w not in _STOP_WORDS} or {_stem(w) for w in words}
+
+
+def _cells(row: str) -> tuple[str, ...]:
+    """A table row's cells; a `|` inside a code span does not split."""
+    masked = _SPAN_RE.sub(lambda m: "`" + "x" * len(m.group(1)) + "`", row.replace("\\|", "xx"))
+    cuts = [i for i, c in enumerate(masked) if c == "|"]
+    return tuple(row[a + 1:b].strip().replace("\\|", "|") for a, b in zip(cuts, cuts[1:]))
+
+
+def _sentences(text: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[.])\s+(?=[A-Z`*(])", text) if s]
+
+
+def _read_guide(text: str) -> tuple[list[Section], list[Unit]]:
+    """A guide's `##` and `###` sections, and its table rows, sentences and code lines."""
+    sections: list[Section] = []
+    units: list[Unit] = []
+    heading, body, prose, fenced = "", [], [], False
+
+    def end_prose() -> None:
+        if prose:
+            joined = re.sub(r"^(?:[-*]|\d+\.)\s+", "", " ".join(prose))
+            units.extend(Unit("sentence", s, heading) for s in _sentences(joined))
+            prose.clear()
+
+    def end_section() -> None:
+        end_prose()
+        content = "\n".join(body).strip("\n")
+        if heading and content.strip("- \n") and not heading.startswith("Aether for LLMs"):  # not the title
+            title = re.sub(r"\([A-Z0-9, -]+\)|\s—.*", "", heading)
+            sections.append(Section(heading, content, _stems(title)))
+        body.clear()
+
+    for line in text.split("\n"):
+        bare = line.strip()
+        if bare.startswith("```"):
+            end_prose()
+            fenced = not fenced
+        elif fenced:
+            units.append(Unit("code", bare, heading))
+        elif re.match(r"#{1,3} ", line):
+            end_section()
+            heading = line.lstrip("# ").strip()
+            continue
+        elif bare.startswith("|"):
+            end_prose()
+            if not re.fullmatch(r"[|\s:-]+", bare):
+                units.append(Unit("row", bare, heading, _cells(bare)))
+        elif not bare:
+            end_prose()
+        else:
+            if re.match(r"(?:[-*]|\d+\.)\s", bare):
+                end_prose()
+            prose.append(bare)
+        body.append(line)
+    end_section()
+    return sections, units
+
+
+def _one_line(text: str, limit: int = 240) -> str:
+    t = " ".join(text.split())
+    return t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0].rstrip(",;:") + " ..."
+
+
+def _called(text: str, name: str) -> str | None:
+    """The code span in `text` that is a call of `name` with its parameters, such as `round(x) -> Int`; an example
+    call, such as `parse_int("42")`, is not one."""
+    for span in _SPAN_RE.findall(text):
+        if re.fullmatch(rf"{re.escape(name)}\((?![\"'\[\d-]).*\)(?: -> .+)?", span):
+            return span
+    return None
+
+
+def _describe(name: str, units: list[Unit], typed: bool) -> tuple[str | None, str]:
+    """(the call as the guide writes it, what the guide says it does) for a builtin: from the table row that is
+    its own, else from the row it shares with others and the statement that is about it. When its types are not
+    known otherwise (`typed` false), a shared table's `Unless noted, ...` rule is added."""
+    units = [u for u in units if u.kind != "code" and not u.section.startswith(_RULE_SECTIONS)]
+    rows = [u for u in units if u.kind == "row"]
+    for u in rows:
+        call = _called(u.cells[0], name)
+        if call:
+            about = "; ".join(c for c in u.cells[1:] if c and not re.match(r"(?:yes|no)\b", c))
+            about = re.sub(r"^`\([^`]*\) -> [^`]+`\s*(?:[—;]\s*)?", "", about)  # its type: the signature has it
+            return call, "" if re.fullmatch(r"`[A-Z]\w*`", about) else about
+    call, label, rule = None, "", ""
+    for u in rows:
+        for cell in u.cells[1:]:
+            hit = _called(cell, name)
+            before, _, after = cell.partition(f"`{hit}`")
+            if hit and not re.search(r"\w", re.sub(r"\([^)]*\)", "", _SPAN_RE.sub("", before))):  # a list of calls
+                alone = not before and not re.search(r"`\w+\(", re.sub(rf"`{name}\(", "", after))
+                note = re.match(r".*" if alone else r"\s*\([^)]*\)", after)
+                call, label = hit, u.cells[0] + (note.group(0) if note else "")
+                rule = next((v.text for v in units if v.section == u.section and v.text.startswith("Unless noted")), "")
+                break
+        if call:
+            break
+    calls = [c for c in (_called(u.text, name) for u in units) if c]
+    call = call or next((c for c in calls if re.match(r"\w+\([\w, ]*\)", c)), None)
+    near = 50 if label else 90      # how far into a sentence the name may come for the sentence to be about it
+    said = [(min(at), c) for u in units if u.kind == "sentence" for c in re.split(r";\s+(?=`)", u.text)
+            if len(_SPAN_RE.sub("", c)) > 12
+            and (at := [i for i in (c.find(f"`{name}`"), c.find(f"`{call}`")) if -1 < i < near])]
+    sentence = min(said, key=lambda t: t[0])[1] if said else ""
+    if typed or "->" in (call or "") or "`Int`" in sentence:
+        rule = ""
+    about = ". ".join(t.rstrip(".") for t in (label, sentence, rule) if t)
+    return call, about or next((" | ".join(u.cells) for u in rows if f"`{name}`" in u.text), "")
+
+
+def _read_appendix(text: str, units: list[Unit], more: list[Unit]) -> dict[str, Builtin]:
+    """Every builtin of the generated appendix, described from the full guide's units, else from `more`."""
+    m = _APPENDIX_RE.search(text)
+    if not m:
+        raise ValueError(f"no generated builtin inventory in {FULL_GUIDE}")
+    out: dict[str, Builtin] = {}
+    tier = ""
+    for line in m.group(1).split("\n"):
+        if line.startswith("### "):
+            tier = line[4:]
+        elif tier == "Documented signatures" and line.startswith("| `"):
+            signature, effect = _cells(line)
+            name = signature[1:].split("(", 1)[0]
+            out[name] = Builtin(name, signature.strip("`"), "fx" in effect, _describe(name, units, True)[1])
+        elif tier and line.startswith("**"):
+            for name, fx in re.findall(r"`([^`]+)`( \*fx\*)?", line):
+                call, about = None, ""
+                if tier.startswith("Documented earlier"):
+                    call, about = _describe(name, units, False)
+                    if not (call or about):
+                        call, about = _describe(name, more, False)
+                out[name] = Builtin(name, call or (f"{name}(...)" if about else None), bool(fx), about)
+    return out
+
+
+@functools.lru_cache(maxsize=4)
+def load_reference(docs_dir: pathlib.Path = DOCS_DIR) -> Reference:
+    full = (docs_dir / FULL_GUIDE).read_text(encoding="utf-8")
+    short = (docs_dir / SHORT_GUIDE).read_text(encoding="utf-8")
+    full_sections, units = _read_guide(_APPENDIX_RE.sub("", full))
+    short_sections, short_units = _read_guide(short)
+    for u in short_units:
+        u.full = False
+    topics = [s.heading for s in short_sections if not s.heading.startswith(_RULE_SECTIONS)]
+    return Reference(_read_appendix(full, units, short_units), units + short_units, short_sections + full_sections, topics)
+
+
+def lookup_sha256(docs_dir: pathlib.Path = DOCS_DIR) -> str:
+    """The sha256 of what lookup answers from, for a run's header."""
+    return adb.sha256_text("".join((docs_dir / g).read_text(encoding="utf-8") for g in (SHORT_GUIDE, FULL_GUIDE)))
+
+
+# --------------------------------------------------------------------------- lookup: the answers
+
+
+def _entry(b: Builtin, short: bool = False) -> str:
+    fx = "" if not b.fx else " (effectful)" if short or b.signature is None else " (effectful: call it inside `fx { }`)"
+    if b.signature is None:
+        return f"`{b.name}`{fx} is a builtin, but its signature is not documented: use a documented one instead"
+    return f"`{b.signature}`{fx}" + (f": {_one_line(b.about, 100 if short else 240)}" if b.about else "")
+
+
+def _near_builtins(name: str, ref: Reference, most: int = 6) -> list[Builtin]:
+    """The documented builtins closest to `name`, by shared words, their places and the spelling; only the ones
+    with exactly its words when there are any (`file_rename`, `fileExists`)."""
+    words = [_stem(w) for w in _words(name)]
+    flat = "".join(_words(name))
+
+    def alike(a: str, b: str) -> bool:
+        return a == b or (min(len(a), len(b)) > 3 and (a in b or b in a))
+
+    scored, same = [], []
+    for b in ref.builtins.values():
+        own = [_stem(w) for w in _words(b.name)]
+        if b.signature is None:
+            continue
+        if set(own) == set(words) or flat == "".join(_words(b.name)):
+            same.append(b)
+        shared = 2 * sum(any(alike(w, o) for o in own) for w in words) / (len(words) + len(own)) if words else 0.0
+        placed = 0.25 if len(own) == len(words) > 1 and any(map(alike, own, words)) else 0.0
+        spelled = difflib.SequenceMatcher(None, flat, "".join(_words(b.name))).ratio() if len(flat) > 2 else 0.0
+        if shared >= 0.5 or spelled >= 0.75:
+            scored.append((-(shared + placed + spelled), b.name))
+    return same or [ref.builtins[n] for _, n in sorted(scored)[:most]]
+
+
+def _mentions(name: str, ref: Reference, most: int = 2) -> list[str]:
+    """What the guides say to write for a name that is not a builtin, or on a phrase: the removed spellings' row,
+    else a statement with the name as code. When only the rule lists have one, or none does: also one that opens
+    with it as a word, or a declaration of it in the guides' code."""
+    def shown(units: list[Unit]) -> list[str]:
+        units = [u for u in units if u.full == units[0].full]  # one guide's words for it: the full guide's come first
+        texts = (" | ".join(c for c in u.cells if c) if u.cells else u.text for u in units)
+        return list(dict.fromkeys(f"under {u.section}: " + (f"`{t}`" if u.kind == "code" else _one_line(t, 320))
+                                  for u, t in zip(units, texts)))
+
+    removed = [u for u in ref.units if u.section == "Removed spellings" and u.kind == "row"
+               and re.search(rf"\b{re.escape(name)}\b", u.cells[0])]
+    if removed:
+        return [f"under {u.section}: {_one_line(u.cells[0], 200)}: not Aether; write {_one_line(u.cells[1], 200)}"
+                for u in removed[:most]]
+    as_code = re.compile(rf"(?:\w+\.|@)?{re.escape(name)}\s*(?:\(|$)")
+    as_word = re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])", re.I)
+    declared = re.compile(rf"(?:let|const|fn)\s+{re.escape(name)}\b", re.I)
+    coded = [u for u in ref.units if u.kind != "code" and any(map(as_code.match, _SPAN_RE.findall(u.text)))]
+    if any(not u.section.startswith(_RULE_SECTIONS) for u in coded):
+        return shown(coded)[:most]
+    worded = [u for u in ref.units if not u.section.startswith(_RULE_SECTIONS)
+              and (declared.match(u.text) if u.kind == "code" else
+                   as_word.search(u.text if " " in name else u.text[:30]))]
+    if coded and worded:
+        return shown(coded)[:most - 1] + shown(worded)[:1]
+    return shown(coded or worded)[:most]
+
+
+def _topic(query: str, ref: Reference, least: float) -> tuple[Section, list[str]] | None:
+    """The section whose heading best covers the query's words, and the other headings that cover them as well."""
+    q = _stems(query)
+    if not q:
+        return None
+    ranked = sorted(((len(q & s.words) / len(q), len(q & s.words) / len(s.words), s) for s in ref.sections if s.words),
+                    key=lambda r: r[:2], reverse=True)  # a stable sort: the short guide first
+    if not ranked or ranked[0][0] < least:
+        return None
+    best = ranked[0][2]
+    others = dict.fromkeys(s.heading for cover, _, s in ranked if cover == ranked[0][0] and s.words != best.words)
+    return best, list(others)[:4]
+
+
+def _cut_section(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    kept = text[:limit].rsplit("\n", 1)[0].rstrip()
+    if sum(ln.strip().startswith("```") for ln in kept.split("\n")) % 2:
+        kept += "\n```"
+    return kept + "\n[cut here; look up a builtin by its name for its signature]"
+
+
+def _split_queries(query: str) -> list[str]:
+    """The names or topics in a request: its first paragraph, one per line or comma, without the quotes, brackets
+    or labels around them. A line of code or a long sentence is neither."""
+    lines = [ln.strip() for ln in query.strip().split("\n") if not ln.strip().startswith("```")]
+    paragraph = "\n".join(lines).strip().split("\n\n", 1)[0]
+    out = []
+    for part in (p for ln in paragraph.split("\n") for p in split_top(re.sub(r"^[({](.*)[)}]$", r"\1", ln))):
+        p = re.sub(r"^[\s\"'`*-]*(?:\d+[.)]\s|(?:name|topic|query)[\"'`*]*\s*[:=])", "", part, flags=re.I).strip(" \t`*'\"-.;")
+        if p and len(p) <= 80 and not re.search(r"[{};=]", p):
+            out.append(p)
+    return list(dict.fromkeys(out))
+
+
+def _answer(query: str, ref: Reference, limit: int) -> tuple[str, str]:
+    """(how it was answered, the text) for one name or topic."""
+    if _CODE_RE.fullmatch(query):
+        rule = re.compile(rf"\s*[-*]\s+\*\*\[{re.escape(query)}\]")
+        for s in ref.sections:
+            lines = s.text.split("\n")
+            for i, ln in enumerate(lines):
+                if rule.match(ln):
+                    end = next((j for j in range(i + 1, len(lines)) if re.match(r"\S", lines[j])), len(lines))
+                    return "code", _cut_section("\n".join(lines[i:end]).strip(), limit)
+    call = re.fullmatch(r"@?([A-Za-z_][\w.]*)\s*(?:\(.*\))?(?:\s*->.*)?", query, re.S)
+    name = call.group(1).rstrip(".").rsplit(".", 1)[-1] if call else ""
+    exact = ref.builtins.get(name)
+    if exact and exact.signature:
+        return "builtin", _entry(exact)
+    named = [w for w in dict.fromkeys(re.findall(r"\w+", query)) if not name and "_" in w and w in ref.builtins]
+    if named:  # a phrase about builtins it names
+        return "builtin", "\n".join(_entry(ref.builtins[w]) for w in named[:4])
+    head = "" if not name else f"{_entry(exact)}\n" if exact else f"there is no builtin `{name}`.\n"
+    mentions = _mentions(name or query, ref)
+    section = None if any("not Aether; write" in t for t in mentions) else _topic(query, ref, 1.0)
+    if not section and not name and not mentions:
+        section = _topic(query, ref, 0.5)
+    if section:
+        best, others = section
+        more = f"\n[other sections: {'; '.join(others)}]" if others else ""
+        return "topic", f"{best.heading}\n{_cut_section(best.text, limit - len(more) - len(best.heading))}{more}"
+    near = _near_builtins(name or query, ref)
+    if any(_stems(name) == _stems(b.name) for b in near):
+        mentions = []  # the same words in another order or spelling: that builtin is the answer
+    lines = ["The guide, " + t for t in mentions]
+    if near:
+        lines += ["Closest builtins:"] + ["- " + _entry(b, short=True) for b in near]
+    word = re.compile(rf"\b{re.escape(name or query)}\b", re.I)
+    uses = sorted(((len(word.findall(s.text)), s.heading) for s in ref.sections
+                   if not s.heading.startswith(_RULE_SECTIONS)), key=lambda t: -t[0])
+    uses = list(dict.fromkeys(h for n, h in uses if n > 2))[:2]
+    if uses:
+        lines.append(f"[sections that use the word: {'; '.join(uses)}]")
+    if lines:
+        return "near", head + "\n".join(lines)
+    if exact:
+        return "builtin", head.rstrip()
+    return "none", ("no builtin has that name, and the guide has no section on it. Its sections: "
+                    + "; ".join(ref.topics))
+
+
+def lookup(query: str, docs_dir: pathlib.Path = DOCS_DIR, limit: int = LOOKUP_LIMIT_DEFAULT) -> dict[str, Any]:
+    """What the guides say about a builtin's name, a near miss, a diagnostic code or a topic."""
+    ref = load_reference(docs_dir)
+    parts = _split_queries(query)
+    if not parts:
+        text = "lookup: give the name of a builtin or a topic, such as `split` or `maps`"
+        return {"text": text, "meta": {"ok": False, "answers": []}}
+    kept = parts[:LOOKUP_MAX_QUERIES]
+    answers = [_answer(p, ref, limit // len(kept)) for p in kept]
+    texts = [f"lookup {_one_line(p, 60)}: {text}" for p, (_, text) in zip(kept, answers)]
+    if len(parts) > len(kept):
+        texts.append(f"[only the first {len(kept)} are answered: ask for the others in another call]")
+    return {"text": adb.truncate_for_prompt("\n\n".join(texts), limit + 400),
+            "meta": {"ok": any(how != "none" for how, _ in answers),
+                     "answers": [{"query": p, "how": how} for p, (how, _) in zip(kept, answers)]}}
+
+
+TOOL_NAMES = ("check_program", "run_program", "check_piece", "lookup")
 
 
 def run_tool(name: str, request: dict[str, str], aether_bin: pathlib.Path, flags: list[str], timeout: float,
@@ -564,6 +958,8 @@ def run_tool(name: str, request: dict[str, str], aether_bin: pathlib.Path, flags
         return run_program(request["program"], aether_bin, flags, timeout, limit)
     if name == "check_piece":
         return check_piece(request["piece"], request.get("context", ""), aether_bin, flags, timeout, limit)
+    if name == "lookup":
+        return lookup(request["query"])
     raise ValueError(f"unknown tool {name!r}")
 
 
@@ -572,17 +968,24 @@ def run_tool(name: str, request: dict[str, str], aether_bin: pathlib.Path, flags
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("tool", choices=["check-piece", "check-program", "run-program"])
-    ap.add_argument("file", type=pathlib.Path, help="the piece, or the whole program")
+    ap.add_argument("tool", choices=["check-piece", "check-program", "run-program", "lookup"])
+    ap.add_argument("input", help="the file with the piece or the whole program; lookup: a builtin's name or a topic")
     ap.add_argument("--context", type=pathlib.Path, help="check-piece: the context file")
-    ap.add_argument("--aether-bin", type=pathlib.Path, required=True)
+    ap.add_argument("--docs-dir", type=pathlib.Path, default=DOCS_DIR, help="lookup: the folder with the guides")
+    ap.add_argument("--aether-bin", type=pathlib.Path, help="the compiler (every tool but lookup needs it)")
     ap.add_argument("--deny", default="net,proc", help='effect classes refused (default "net,proc"; "" for none)')
     ap.add_argument("--timeout-seconds", type=float, default=20)
     ap.add_argument("--limit", type=int, default=TOOL_OUTPUT_LIMIT_DEFAULT, help="characters per output field")
     ap.add_argument("--json", action="store_true", help="print {text, meta} as JSON")
     args = ap.parse_args(argv)
+    if args.tool == "lookup":
+        result = lookup(args.input, args.docs_dir)
+        print(json.dumps(result, indent=2) if args.json else result["text"])
+        return 0 if result["meta"]["ok"] else 1
+    if not args.aether_bin:
+        ap.error(f"{args.tool} needs --aether-bin")
     flags = ["--deny", args.deny] if args.deny else []
-    src = args.file.read_text(encoding="utf-8")
+    src = pathlib.Path(args.input).read_text(encoding="utf-8")
     if args.tool == "check-piece":
         ctx = args.context.read_text(encoding="utf-8") if args.context else ""
         result = check_piece(src, ctx, args.aether_bin, flags, args.timeout_seconds, args.limit)
