@@ -1,0 +1,25 @@
+// Names other languages have, which Aether spells another way or leaves out.
+// `PI`, `atan` and `ignore` came from the I9-F runs of 2026-12-14 to 16.
+@pure
+fn area(r: Real) -> Real {
+    ret PI * r * r;
+}
+
+@pure
+fn turn(r: Real) -> Real {
+    ret 2.0 * M_PI * r + pi();
+}
+
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    let a: Real = atan(1.0);
+    let b: Real = asin(1.0);
+    let c: Real = acos(1.0);
+    let d: Real = log(2.0);
+    let n: Int = map_len(m);
+    let k: Int = map_size(m);
+    fx {
+        ignore(delete_file("no_such_file.txt"));
+        println(area(1.0) + turn(1.0) + a + b + c + d, n + k);
+    }
+}

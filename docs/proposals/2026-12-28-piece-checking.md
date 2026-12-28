@@ -441,8 +441,8 @@ judged by the I9-F pipeline into a new dated file, with its own decision row.
   assign NIL to integer". A program that never calls it runs normally. It is undocumented and not
   in `tests/backlog/`. As a coded compile error it would change what compiles, so it needs a
   D75-exception row and a VERSION bump. It is also the natural signature form for `--check`.
-- **The ENTRY-001 hint for `fn weight(x: Int) -> Int;` is wrong.** It says the `;` comes "after a
-  `}`" when there is no `}`.
+- **The ENTRY-001 hint for `fn weight(x: Int) -> Int;` was wrong.** It said the `;` comes "after a
+  `}`" when there is no `}`. Fixed the same day: it names the function with no body.
 
 ## 7. As built (2026-12-28)
 
@@ -496,9 +496,10 @@ below would have to be measured here.
    - *What may shrink the gain:* the hint already gives the right spelling for `rename`,
      `remove_file`, `file_delete`, `popcount` and `fileExists`, so a whole-program check (arm a1)
      fixes those too.
-   - *Ceiling:* `PI`, `ignore` and `atan`, which have no hint, are 28 of the 3,640 programs in those
+   - *Ceiling:* `PI`, `ignore` and `atan`, which had no hint, are 28 of the 3,640 programs in those
      runs. The most in one run is 9 of 280 (Gemma v5, no guide), about 3 points, which I9-F may not
-     separate from noise. Adding the three hints is cheaper and would reach the same programs.
+     separate from noise. Hints for all three were added the same day, so a whole-program check
+     reaches the same programs now.
    - *Measure:* `a1-lookup` against a1. The answers come from the generated appendix and the guide's
      sections, with no compiler change. It could also stand in for resending the guide each turn, which makes a tool arm read
      5 to 7 times a0's prompt tokens.

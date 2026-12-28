@@ -29400,6 +29400,12 @@ static AST *parseAetherAstFile(const char *rawSource) {
      * statement, and ENTRY-001 said only "this file also has top-level
      * statements" (a walk-ahead of a model tester's C++ habits). */
     bool firstStmtIsSemi = false, stmtIsSemi = false;
+    /* What that `;` follows: the `}` of a declaration, a `fn` header with no
+     * body (`fn weight(x: Int) -> Int;`, C's prototype), or neither (`;;`, or
+     * a `;` that opens the file). All three were told "after a `}`"
+     * (2026-12-28). */
+    enum { SEMI_AFTER_BRACE, SEMI_AFTER_HEADER, SEMI_EXTRA } firstSemiKind = SEMI_EXTRA, lastDeclKind = SEMI_EXTRA;
+    char lastFnName[64] = "", firstSemiFn[64] = "";
     int stmtLine = 0;
     bool has_module_decl = false;
     while (p.current.type != REA_TOKEN_EOF && !p.hadError) {
@@ -29441,10 +29447,12 @@ static AST *parseAetherAstFile(const char *rawSource) {
         }
         if (p.current.type == REA_TOKEN_EOF) break;
         AST *decl = NULL;
+        bool endsInBrace = false; /* a `type` or a `mod` */
         if (isAetherKeyword(&p.current, "fn")) {
             decl = parseFnDecl(&p);
         } else if (p.current.type == REA_TOKEN_TYPE || isAetherKeyword(&p.current, "type")) {
             decl = parseTypeDecl(&p);
+            endsInBrace = true;
         } else if (p.current.type == REA_TOKEN_CONST || isAetherKeyword(&p.current, "const")) {
             decl = parseConstDeclTop(&p);
         } else if (isAetherKeyword(&p.current, "use")) {
@@ -29452,6 +29460,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
         } else if (aetherIsModKeyword(&p)) {
             decl = parseModuleDecl(&p);          /* `mod X { ... }` -> AST_MODULE */
             has_module_decl = true;
+            endsInBrace = true;
         } else {
             /* Bare top-level statement: a script-style program with no explicit
              * `fn main`. parseStatement parses it; appendTopLevelDecl routes
@@ -29502,6 +29511,17 @@ static AST *parseAetherAstFile(const char *rawSource) {
             freeAST(p.liftedDecls);
             p.liftedDecls = NULL;
         }
+        int thisDeclKind = SEMI_EXTRA;
+        char thisFnName[64] = "";
+        if (decl->type == AST_PROCEDURE_DECL || decl->type == AST_FUNCTION_DECL) {
+            /* a procedure's body is on the right, a function's on extra */
+            bool hasBody = decl->type == AST_PROCEDURE_DECL ? decl->right != NULL : decl->extra != NULL;
+            thisDeclKind = hasBody ? SEMI_AFTER_BRACE : SEMI_AFTER_HEADER;
+            if (decl->token && decl->token->value)
+                snprintf(thisFnName, sizeof(thisFnName), "%.60s", decl->token->value);
+        } else if (endsInBrace) {
+            thisDeclKind = SEMI_AFTER_BRACE;
+        }
         int stmtsBefore = stmts->child_count;
         appendTopLevelDecl(decls, stmts, decl);
         /* A top-level `let` is a declaration, not user code, even when its
@@ -29509,9 +29529,16 @@ static AST *parseAetherAstFile(const char *rawSource) {
          * concat steps, tuple and object-literal field stores): only a
          * statement the program wrote counts as executable. */
         if (!stmtIsLet && stmts->child_count > stmtsBefore) {
-            if (!has_executable_stmt) { firstStmtLine = stmtLine; firstStmtIsSemi = stmtIsSemi; }
+            if (!has_executable_stmt) {
+                firstStmtLine = stmtLine;
+                firstStmtIsSemi = stmtIsSemi;
+                firstSemiKind = lastDeclKind;
+                snprintf(firstSemiFn, sizeof(firstSemiFn), "%s", lastFnName);
+            }
             has_executable_stmt = true;
         }
+        lastDeclKind = thisDeclKind;
+        snprintf(lastFnName, sizeof(lastFnName), "%s", thisFnName);
         stmtIsLet = false;
     }
 
@@ -29800,6 +29827,20 @@ static AST *parseAetherAstFile(const char *rawSource) {
                                 ? "leave out the `;`: a `type` or a `fn` ends at its `}`."
                                 : "move the top-level statements into main, or end the file with `main();`. "
                                   "Top-level `let` and `const` declarations are fine beside main.";
+                static PSCAL_THREAD_LOCAL char semiMsg[256], semiHint[320];
+                if (firstStmtIsSemi && firstSemiKind == SEMI_AFTER_HEADER) {
+                    snprintf(semiMsg, sizeof(semiMsg),
+                             "fn main will not run: `fn %s` has no body, and the `;` after it counts as a "
+                             "top-level statement.", firstSemiFn);
+                    snprintf(semiHint, sizeof(semiHint),
+                             "write the body, `{ ... }`, where the `;` is. Aether has no forward declarations: if "
+                             "`%s` is defined further on, delete this line.", firstSemiFn);
+                    entryMsg = semiMsg;
+                    entryHint = semiHint;
+                } else if (firstStmtIsSemi && firstSemiKind == SEMI_EXTRA) {
+                    entryMsg = "fn main will not run: the extra `;` on this line counts as a top-level statement.";
+                    entryHint = "delete the `;`.";
+                }
                 /* the line to add, after the file's last (the benchmark's own
                  * failures, a seventh batch, 2026-12-08) */
                 static PSCAL_THREAD_LOCAL char endMain[320];

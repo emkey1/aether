@@ -788,11 +788,13 @@ Each checked on `2026-12-17-3+1385420`; from `docs/proposals/2026-12-28-piece-ch
   compile error changes what compiles, so it needs a D75-exception row and a VERSION bump.
   `tools/aether_runner.py` keeps a bare header for a return type with no default value (`ToonDoc`),
   so the fix has to change the runner too.
-- **ENTRY-001's hint for `fn weight(x: Int) -> Int;` is wrong.** It says the `;` comes after a `}`, and
-  there is no `}`.
-- **SCOPE-001 has no hint for `PI`, `atan`, `ignore` or `map_len`.** The first three are 28 of the 100
-  names recorded in the I9-F runs of 2026-12-14 to 16. `atan(x)` is `arctan(x)`, `PI` is
-  `4.0 * arctan(1.0)`, and `ignore(f(x))` is the plain call `f(x);`.
+- **ENTRY-001's hint for `fn weight(x: Int) -> Int;` was wrong** — *fixed 2026-12-28.* It said the `;`
+  comes after a `}`, and there is none. `;;` and a `;` that opens the file were told the same. Each case
+  has its own message now (`tests/fx/entry/entry_semicolon_after_header_fail`, `entry_extra_semicolon_fail`).
+- **SCOPE-001 had no hint for `PI`, `atan`, `ignore` or `map_len`** — *fixed 2026-12-28.* The first three
+  are 28 of the 100 names recorded in the I9-F runs of 2026-12-14 to 16. Their siblings `pi`, `M_PI`,
+  `asin`, `acos`, `log` and `map_size` had none either and have one now
+  (`tests/fx/diag/math_and_map_name_hints_fail`).
 
 ### Silent-wrong behaviours the test campaign of 2026-12-16 found — *waiting on the owner*
 Found by `tests/campaign/` on language `2026-12-16-1`. Each is wrong under the docs and has run so since `1.0`,

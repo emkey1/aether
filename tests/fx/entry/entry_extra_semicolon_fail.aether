@@ -1,0 +1,2 @@
+const LIMIT: Int = 3;;
+fn main() -> Void { fx { println(LIMIT); } }

@@ -1,0 +1,3 @@
+the extra `;` on this line counts as a top-level statement.
+delete the `;`.
+!after a `}`

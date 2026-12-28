@@ -1,0 +1,4 @@
+`fn weight` has no body, and the `;` after it counts as a top-level statement.
+write the body, `{ ... }`, where the `;` is.
+if `weight` is defined further on, delete this line.
+!after a `}`

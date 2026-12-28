@@ -469,6 +469,23 @@ static const AetherNameHint kAetherNameHints[] = {
     { "parse_int_checked", "did you mean 'try_parse_int(t)'? It returns (value, ok)." },
     { "try_parse_float", "did you mean 'try_parse_real(t)'? It returns (value, ok)." },
     { "round_half_up", "did you mean 'round_to(x, digits)'? It rounds half away from zero." },
+    /* `PI`, `atan` and `ignore` are 28 of the 100 names the I9-F runs of
+     * 2026-12-14 to 16 reached for in vain; the rest are their siblings. A
+     * `const` cannot hold a call, and a `let` in main is not seen by another
+     * function, so the constant is written out. */
+    { "PI", "there is no `PI`: declare it at the top of the file, `const PI: Real = 3.141592653589793;`." },
+    { "pi", "there is no `pi`: declare it at the top of the file, `const pi: Real = 3.141592653589793;`, and write "
+            "`pi`, not `pi()`." },
+    { "M_PI", "there is no `M_PI`: declare `const PI: Real = 3.141592653589793;` at the top of the file and write "
+              "`PI`." },
+    { "atan", "did you mean 'arctan(x)'? For two arguments it is 'atan2(y, x)'." },
+    { "asin", "did you mean 'arcsin(x)'?" },
+    { "acos", "did you mean 'arccos(x)'?" },
+    { "log", "the natural logarithm is `ln(x)`, and base 10 is `log10(x)`; to print a message, write `println(...)` "
+             "inside `fx { ... }`." },
+    /* `ignore(delete_file(p));`: a second `let _ = ...` in one scope is
+     * NAME-001, so the plain call is the form to name. */
+    { "ignore", "to drop a result, write the call as a statement: `ignore(f(x));` is `f(x);`." },
     /* Character classes (D67): C/Python spellings without the underscore. */
     { "isdigit", "did you mean 'is_digit(t)'?" },
     { "isalpha", "did you mean 'is_alpha(t)'?" },
@@ -507,6 +524,8 @@ static const AetherNameHint kAetherNameHints[] = {
     { "map_has", "did you mean 'has(m, k)'?" },
     { "map_remove", "did you mean 'remove(m, k)'?" },
     { "map_keys", "did you mean 'keys(m)'?" },
+    { "map_len", "did you mean 'length(m)'? It counts a map's keys." },
+    { "map_size", "did you mean 'length(m)'? It counts a map's keys." },
     { "map_values", "did you mean 'values(m)'?" },
     { "items", "loop over a map's keys: `loop k in m { ... m[k] ... }`." },
     { "pop", "did you mean 'remove(m, k)'? Read `m[k]` first if you need the value." },

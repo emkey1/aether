@@ -1,0 +1,18 @@
+identifier 'PI' not in scope.
+`const PI: Real = 3.141592653589793;`
+identifier 'M_PI' not in scope.
+identifier 'pi' not in scope.
+`const pi: Real = 3.141592653589793;`
+identifier 'atan' not in scope.
+did you mean 'arctan(x)'? For two arguments it is 'atan2(y, x)'.
+identifier 'asin' not in scope.
+did you mean 'arcsin(x)'?
+identifier 'acos' not in scope.
+did you mean 'arccos(x)'?
+identifier 'log' not in scope.
+the natural logarithm is `ln(x)`
+identifier 'map_len' not in scope.
+identifier 'map_size' not in scope.
+did you mean 'length(m)'? It counts a map's keys.
+identifier 'ignore' not in scope.
+`ignore(f(x));` is `f(x);`

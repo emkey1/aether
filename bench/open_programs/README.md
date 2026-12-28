@@ -218,8 +218,9 @@ python3 tools/aether_runner.py lookup remove_file
 Two things to know when reading a1-lookup against a1:
 
 - a1 already gets the compiler's hints, which name the right builtin for
-  `rename` and `remove_file`. The compiler (1.22-dev, `1385420b`) has no hint for
-  `PI`, `ignore` or `atan`; `lookup` answers those from the guide.
+  `rename` and `remove_file`, and since 2026-12-28 for `PI`, `ignore` and `atan`
+  too. An earlier compiler (1.22-dev, `1385420b`) has no hint for those three, so
+  use one compiler for both arms and name it in the report.
 - With `--docs medium` the model has most of what `lookup` returns in its prompt,
   so the arm says most with `--docs none`.
 

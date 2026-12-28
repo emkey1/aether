@@ -1,0 +1,3 @@
+fn weight(x: Int) -> Int;
+fn main() -> Void { fx { println(weight(2)); } }
+fn weight2(x: Int) -> Int { ret x; }

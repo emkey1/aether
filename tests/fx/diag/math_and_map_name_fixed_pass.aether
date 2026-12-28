@@ -1,0 +1,19 @@
+// What the hints of math_and_map_name_hints_fail say to write.
+const PI: Real = 3.141592653589793;
+
+@pure
+fn area(r: Real) -> Real {
+    ret PI * r * r;
+}
+
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1, "b": 2};
+    let a: Real = arctan(1.0) + atan2(1.0, 1.0);
+    let b: Real = arcsin(1.0) + arccos(1.0);
+    let c: Real = ln(1.0) + log10(100.0);
+    fx {
+        delete_file("no_such_file.txt");
+        delete_file("no_such_file_either.txt");
+        println(format_float(area(1.0), 4), " ", format_float(a, 4), " ", format_float(b, 4), " ", c, " ", length(m));
+    }
+}
