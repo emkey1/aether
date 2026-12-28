@@ -2,3 +2,4 @@
 # references but are not (tools/check_doc_refs.py, CTest aether_doc_refs).
 # One token per line; a trailing `# reason` is required in spirit. Content
 # hashes written as "sha256 `abc...`" are already ignored and need no entry.
+8d65bb0  # a commit of another project (github.com/anomalyco/blood, branch dev), the version read for docs/proposals/2026-12-28-piece-checking.md
