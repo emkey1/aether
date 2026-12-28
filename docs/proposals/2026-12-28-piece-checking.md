@@ -4,7 +4,7 @@ Status: a design note for the owner. Steps 1 and 2 of the recommendation are bui
 2026-12-28: "Yes, build both please."): the tool lap with arms a0, a1 and a2 in
 `tools/aether_open_programs.py`, and `check_piece` in `tools/aether_runner.py`, with offline tests
 (section 7). Nothing is decided: the lap is reported until a decision row adopts it. No program
-or guide changes.
+or guide changes. Section 8 covers the rest of Blood: what else it does, and what Aether could use.
 
 The question: Blood, a language released on 2026-12-22, lets a coding agent check a small piece
 of code while it builds a larger program. Should Aether offer something like it, and how would
@@ -471,6 +471,84 @@ Steps 1 and 2 of section 5, with A3 left for later. How they differ from the pla
   a0, a1 and a2. Its replies put code on the `CONTEXT:` line, which the parser now accepts. A tool
   arm reads 5 to 7 times a0's prompt tokens: each turn sends the guide again.
 
+## 8. The rest of Blood
+
+Sections 1 to 6 ask only about checking pieces. This section covers the rest of the language and
+its tools, read later the same day. As in section 1, Blood publishes no evidence that any of it
+helps a model: its separate benchmark repository measures speed and size, not agents. Each idea
+below would have to be measured here.
+
+"Today" was checked with small programs on `2026-12-17-3+1385420`.
+
+### Worth trying, in order
+
+1. **Looking up a signature or a topic.**
+   - *Blood:* `blood map --sig 'std.text.*'`, `blood show --docs NAME` and `blood guide TOPIC`
+     answer from the installed compiler, so they match its version and work offline.
+   - *Aether, before this note:* nothing like it. A model had a whole guide in its prompt, or none.
+     `--dump-ext-builtins` lists names without parameters.
+   - *Built 2026-12-28* (`be57178c`): `lookup` in `tools/aether_runner.py` and the arm `a1-lookup` in
+     the tool lap. No model has run it.
+   - *Why it fits:* in the 13 I9-F runs of 2026-12-14 to 16, SCOPE-001 is the first diagnostic of
+     102 failing programs. Over half of the 100 names recorded are near misses for a builtin that
+     exists (`rename` 35, `remove_file` 10, `atan` 4); `PI` (14) and `ignore` (10) have no
+     builtin.
+   - *What may shrink the gain:* the hint already gives the right spelling for `rename`,
+     `remove_file`, `file_delete`, `popcount` and `fileExists`, so a whole-program check (arm a1)
+     fixes those too.
+   - *Ceiling:* `PI`, `ignore` and `atan`, which have no hint, are 28 of the 3,640 programs in those
+     runs. The most in one run is 9 of 280 (Gemma v5, no guide), about 3 points, which I9-F may not
+     separate from noise. Adding the three hints is cheaper and would reach the same programs.
+   - *Measure:* `a1-lookup` against a1. The answers come from the generated appendix and the guide's
+     sections, with no compiler change. It could also stand in for resending the guide each turn, which makes a tool arm read
+     5 to 7 times a0's prompt tokens.
+2. **An installable skill.**
+   - *Blood:* the README gives one sentence to paste into a coding agent, and the skill ships
+     inside each release. It is 18 KB, with 94 KB of reference files read on demand. One of its
+     tables has the columns "Write" and "Not".
+   - *Aether today:* the card and the small guide hold the same kind of content, but nothing
+     packages them for an agent.
+   - *Where it goes:* roadmap item T4, beside the install script. Ship it with the binary, so the
+     text cannot be newer than the compiler; Blood has an open issue about exactly that.
+3. **Tests beside the code.**
+   - *Blood:* `test "name" { assert ... }`. A test that takes a seed is a property test, and a
+     failure is shrunk to a small input.
+   - *Aether today:* `@pre` and `@post`, which fire only when `main` reaches them.
+   - *Order:* `run_function` (option 2) is the tooling form and comes first. A `test` block would be
+     an additive language form with a guide cost, so it waits for arm A3 to show a gain.
+4. **A `@pre` broken by a literal, caught at compile time.**
+   - *Blood:* `contract_violation_static` for the plain cases.
+   - *Aether today:* with `@pre n > 0`, the call `half(0)` compiles and stops at run time with
+     CON-001.
+   - *Form:* a warning for a literal argument against a comparison with a constant. It changes no
+     program. Small.
+5. **A step limit.**
+   - *Blood:* `@budget(max_steps: ...)` stops a program after a fixed count, the same on every
+     machine, and says why.
+   - *Aether today:* a program that never ends says nothing until the caller's time limit kills it.
+   - *Form:* a run flag that stops with a coded error naming the line. It needs an engine change, so
+     it belongs in an engine batch.
+6. **A debug print allowed in `@pure` code.**
+   - *Blood:* `dbg(expr)` prints to stderr and returns the value.
+   - *Aether today:* any print in a `@pure` function is ANN-001, so a model has to remove `@pure` to
+     look inside.
+   - *When:* only if tool-lap transcripts show models doing that. It is a new builtin.
+
+### Aether already has it
+
+- Stable codes with a fix for each, a JSON form, and docs tested against the compiler.
+- Limits on what a program may do: `--deny`.
+- Repeatable effects: `--fx-record` and `--fx-replay`. Blood replaces a service inside a test instead
+  (files in memory, a fixed clock), which is finer. Revisit it with tests.
+- "Eval-gated" changes to syntax and diagnostics. Blood states the rule; Aether publishes the runs.
+
+### Not for Aether
+
+- Ownership, `needs` and `fails` lists on every signature, and value types with a `where` rule. Each
+  adds surface a model must learn, for problems Aether programs do not have.
+- The incremental store, model checking and the bounds prover. They pay off on millions of lines.
+- `blood rewrite`, which migrates code between versions. Aether's freeze (D75) removes the need.
+
 ## Sources
 
 Blood, read 2026-12-28. Repository `github.com/anomalyco/blood`, branch `dev` at `8d65bb0`:
@@ -482,6 +560,13 @@ Blood, read 2026-12-28. Repository `github.com/anomalyco/blood`, branch `dev` at
 - `releases/v0.0.19.md`;
 - the GitHub API for creation and release dates.
 
+For section 8, branch `dev` later the same day (release `v0.0.25` still the latest):
+
+- `docs/blood-defaults.md`, `docs/guide/{effects,language,testing,traps,upgrading}.md`,
+  `compiler/prove/README.md`;
+- the README and file list of `github.com/anomalyco/blood-benchmarks`;
+- the open issues that mention agents or evals.
+
 Site: `blood-lang.org`. Secondary: flaviocopes.com/blood (2026-12-24),
 linuxiac.com (2026-12-25), essamamdani.com's audit of `v0.0.19`.
 
@@ -491,5 +576,6 @@ Aether:
 - `src/aether/ast_parser.c`, `ast_prepasses.{c,h}`, `semantic.c`;
 - `external/rea` at `e7874d9`;
 - `tools/aether_doc_bench.py`, `tools/aether_open_programs.py`;
-- `bench/open_programs/runs-fixed-20261214/report.md`;
+- `bench/open_programs/runs-fixed-20261214/report.md` (section 8's counts are its "first diagnostic"
+  and "Names not in scope" lines, summed over the 13 runs);
 - `docs/aether_decisions.md` (D16, D75, D126), `docs/aether_roadmap.md` (T4), `docs/releases/1.0.md`.

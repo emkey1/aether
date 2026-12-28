@@ -99,6 +99,21 @@ overflow, evictions), task #29 stop-token empties, q36 empty content
   not capability. Its value is catching compiler regressions, which it has
   already done.
 
+## The tool lap (I9-F with tools)
+
+What it measures, the arms and the commands are in `bench/open_programs/README.md`. Before a
+full lap:
+
+- **Run the arms in one session on one server version.** An existing I9-F run with the same model,
+  guide and grader can stand as a0.
+- **With the medium guide, budget 5 to 7 times a0's prompt tokens for a tool arm** (the smoke
+  runs). Each turn sends the guide again.
+- **Read the tool-use table before the passes.** In the smoke runs one model never called a tool,
+  so its a1 measured nothing about tools; another repeated one request until its calls ran out.
+- **Smoke-test one specification per category** and read a transcript. The replies' format is
+  where the first runs broke.
+- **It is reported, not deciding,** until a decision row adopts it.
+
 ## Task authoring
 
 - **`task.files` is never shown to the model.** `build_prompt` materializes

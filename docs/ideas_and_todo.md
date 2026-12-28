@@ -19,6 +19,11 @@ Status legend: **idea** (not decided) · **gap** (confirmed limitation) ·
 
 ## Open ideas
 
+### Ideas from Blood: lookup, a skill, tests, literal `@pre` checks, a step limit, `dbg` — *idea, 2026-12-28*
+Ranked, with what Aether does today and how to measure each, in section 8 of
+`docs/proposals/2026-12-28-piece-checking.md`. The first, `lookup`, is built as the tool lap's
+arm `a1-lookup` (2026-12-28) and has not been run. None is decided.
+
 ### Tuples have no `.0`/`.1`/`.2` field access, only destructuring — *fixed 2026-07-19-10*
 `let t = f(); let a: Text = t.0;` used to fail with `[SYN-001] unexpected
 token in block; expected a statement` -- the rea lexer folds a `.` followed
@@ -774,6 +779,20 @@ Found and reproduced on language `2026-11-24-2`; none is new since `1.0`.
   when the binding's type is inferred. Roadmap L6 and DG2.
 - **`length()` with no argument** compiles and stops at run time; `length` is
   kept out of the compile-time arity table on purpose (see its comment). Out of roadmap DG2 by D96.
+
+### Found while studying Blood — 2026-12-28 — *gap*
+Each checked on `2026-12-17-3+1385420`; from `docs/proposals/2026-12-28-piece-checking.md`.
+
+- **A function header with no body compiles.** `fn weight(x: Int) -> Int` with nothing after it passes
+  `--no-run`; calling it stops with the uncoded "Type mismatch: Cannot assign NIL to integer". A coded
+  compile error changes what compiles, so it needs a D75-exception row and a VERSION bump.
+  `tools/aether_runner.py` keeps a bare header for a return type with no default value (`ToonDoc`),
+  so the fix has to change the runner too.
+- **ENTRY-001's hint for `fn weight(x: Int) -> Int;` is wrong.** It says the `;` comes after a `}`, and
+  there is no `}`.
+- **SCOPE-001 has no hint for `PI`, `atan`, `ignore` or `map_len`.** The first three are 28 of the 100
+  names recorded in the I9-F runs of 2026-12-14 to 16. `atan(x)` is `arctan(x)`, `PI` is
+  `4.0 * arctan(1.0)`, and `ignore(f(x))` is the plain call `f(x);`.
 
 ### Silent-wrong behaviours the test campaign of 2026-12-16 found — *waiting on the owner*
 Found by `tests/campaign/` on language `2026-12-16-1`. Each is wrong under the docs and has run so since `1.0`,
@@ -3378,7 +3397,7 @@ Update a row and the roadmap's "Where we are" together.
 | I6 | The 32 GB consumer desktop (I6a, I6b) | I6a done 2026-11-29: does not fit, because the Ollama runner's memory grew in the repeat (`training/training_runs/i6a-desktop32-gemma4-12b-v3-q8/README.md`); I6b not run | Q28 | |
 | I7 | Whether contracts turn silent wrong answers into stops | open | B7, DG2 | |
 | I8 | Format cost | open; step 0 tabulated 2026-11-28 (`results/decisions/i8_format_step0_2026-11-28.md`) | B2 | |
-| I9 | Open-ended programs: what a model writes when it chooses the program | open; adopted 2026-11-28 (D98); started 2026-12-11 ahead of B5 and I1 (D125): category file `bench/open_programs/categories-20261211.json`, tool `tools/aether_open_programs.py`; I9-F, the fixed-specification form, decides since 2026-12-14 (D126): `bench/open_programs/fixed-20261214.json` | Q33 (decided) | |
+| I9 | Open-ended programs: what a model writes when it chooses the program | open; adopted 2026-11-28 (D98); started 2026-12-11 ahead of B5 and I1 (D125): category file `bench/open_programs/categories-20261211.json`, tool `tools/aether_open_programs.py`; I9-F, the fixed-specification form, decides since 2026-12-14 (D126): `bench/open_programs/fixed-20261214.json`; the tool lap (I9-F with tools, arms a0 to a2 and a1-lookup) built 2026-12-28, reported and not yet run in full | Q33 (decided) | |
 
 Two entries of the review of 2026-11-24 are not items:
 - "PAR-001 reads names, not aliases" is the roadmap's parked row "A fix for the par alias race".

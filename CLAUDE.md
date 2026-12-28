@@ -148,7 +148,7 @@ plain move; their history before that is in the umbrella.
 | `bench/` | task suites (`tasks*.json`, byte-identical to the umbrella's: reports hash them), `results/` (archived reports, never rewritten), `replay_waivers.json`, `manifest_history/` (pre-move manifest versions for replay), the offline tests |
 | `training/` | corpus candidates and manifests, seed pairs, datasets, run records; `training/config/` holds `families.json` and `runs/` |
 | `docs/benchmarks/`, `docs/bench_runbook.md` | per-run reports; the bench and eval ops runbook (read before any sweep) |
-| `tools/` | `aether_doc_bench.py` (the harness), `replay_bench.py`, `aether_oracle_check.py`, `instrument_check.sh`, `aether_specialization_*.py`, `aether_train_run.py`, `fleet_env.py` and the rest |
+| `tools/` | `aether_doc_bench.py` (the harness), `aether_open_programs.py` (I9-F, which decides between models (D126), and its tool lap), `aether_runner.py` (check a piece, check or run a program, look up a builtin or topic), `replay_bench.py`, `aether_oracle_check.py`, `instrument_check.sh`, `aether_specialization_*.py`, `aether_train_run.py`, `fleet_env.py` and the rest |
 
 Archived reports and the dataset manifests keep the umbrella's repo-relative
 paths (`Tests/aether_doc_bench/...`, `umbrella_commit`); readers map them with
@@ -156,6 +156,7 @@ paths (`Tests/aether_doc_bench/...`, `umbrella_commit`); readers map them with
 
 ```sh
 python3 bench/test_doc_bench_offline.py
+python3 bench/test_open_programs_offline.py && python3 bench/test_aether_runner_offline.py   # I9-F, the tool lap, the runner
 python3 training/test_corpus_gates_offline.py && python3 training/test_train_run_offline.py
 python3 training/test_serve_adapter_offline.py     # the adapter server's HTTP layer, with a stub model
 python3 tools/aether_specialization_validate_corpus.py --strict
