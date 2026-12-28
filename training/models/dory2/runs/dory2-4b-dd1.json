@@ -328,7 +328,58 @@
     }
    ]
   },
-  "verdict": "better than dory2-4b-v1 at loops 2 by the fixed rule, narrowly: the interval starts at 0.10. Clearly better at loops 1. The held-out KL did not predict the loops-2 gain: at loops 2 it ended further from v1's loops 3 than it started (0.0091 against 0.0076). One training run and one test run an arm, and the third candidate read against the same v1 run (after v2 and v3), so a second training seed should confirm the loops-2 gain before it is relied on. dd1 at loops 4 was not run on fv3; there only the board, with its noise of about 7 tasks, checks what the shared weights cost."
+  "verdict": "better than dory2-4b-v1 at loops 2 by the fixed rule, narrowly: the interval starts at 0.10. Clearly better at loops 1. The held-out KL did not predict the loops-2 gain: at loops 2 it ended further from v1's loops 3 than it started (0.0091 against 0.0076). One training run and one test run an arm, and the third candidate read against the same v1 run (after v2 and v3), so a second training seed should confirm the loops-2 gain before it is relied on. dd1 at loops 4 was not run on fv3; there only the board, with its noise of about 7 tasks, checks what the shared weights cost.",
+  "second_machine_check": {
+   "date": "2026-12-28",
+   "what": "fv3 first attempts at loops 2 on a second machine (other GPU and CPU architecture, same engine commit, same grader source), added after the primary result; it does not change the fixed reading",
+   "solved": {
+    "dd1": 826,
+    "v1": 782,
+    "v1_repeat": 784
+   },
+   "dd1_minus_v1": {
+    "difference_points": 4.31,
+    "interval_95": [
+     2.05,
+     6.56
+    ],
+    "gained": 91,
+    "lost": 47,
+    "sign_test_p": 0.000225
+   },
+   "dd1_minus_v1_repeat": {
+    "difference_points": 4.11,
+    "interval_95": [
+     1.86,
+     6.36
+    ],
+    "gained": 88,
+    "lost": 46,
+    "sign_test_p": 0.000359
+   },
+   "v1_repeat_minus_v1": {
+    "difference_points": 0.2,
+    "interval_95": [
+     -0.78,
+     1.17
+    ]
+   },
+   "dd1_second_minus_first_machine": {
+    "difference_points": 0.29,
+    "interval_95": [
+     -0.78,
+     1.37
+    ]
+   },
+   "v1_second_minus_first_machine": {
+    "difference_points": -1.66,
+    "interval_95": [
+     -2.84,
+     -0.59
+    ]
+   },
+   "note": "dd1 repeats across the machines and v1 does not: v1's first-machine run (799) is 15 to 17 tasks above both second-machine runs. A repeat of v1 on the first machine is to show whether that run was high. Same trained weights throughout, so this checks the measurement, not the training seed."
+  }
  },
  "reading_deeper_loops": {
   "fixed": "2026-12-28, after the first results and before these runs (owner: \"Run them\")",
