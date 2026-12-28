@@ -56,5 +56,15 @@
    "note": "41 of them ended by themselves"
   },
   "not_tested": "whether a repair round, which shows the model the FX-001 message, or a guide turns this into a gain"
+ },
+ "repair_board": {
+  "_note": "Does the compiler's message rescue reasoning? (owner, 2026-12-28: \"Run it\")",
+  "design": "the 126-case board, no guide, loops 4, up to two repairs, both arms on the second test machine with the settings under arms",
+  "reading": {
+   "fixed": "2026-12-28, before any board result",
+   "primary": "tasks solved after repair, reasoning minus no reasoning, paired, 95% bootstrap interval; above zero helps, below hurts, otherwise no readable difference",
+   "also": "first attempts, FX-001 failures fixed by repair, tokens per task",
+   "limits": "126 tasks and one run an arm: only a gap of about 7 tasks or more can be read"
+  }
  }
 }
