@@ -3407,6 +3407,20 @@ static bool aetherProcDefined(AST *node, const char *mangled) {
     return false;
 }
 
+/* The line of the function `name` that has a body in `node`'s subtree, or 0. */
+int aetherFuncBodyLine(const AST *node, const char *name) {
+    if (!node || astNoRoomFor(node) || !name) return 0;
+    if (((node->type == AST_FUNCTION_DECL && node->extra) || (node->type == AST_PROCEDURE_DECL && node->right)) &&
+        node->token && node->token->value && strcmp(node->token->value, name) == 0)
+        return node->token->line > 0 ? node->token->line : 0;
+    const AST *c0 = node->child_count > 0 ? node->children[0] : NULL;
+    int at = node->left && node->left != c0 ? aetherFuncBodyLine(astOwnLeft(node), name) : 0;
+    if (!at) at = aetherFuncBodyLine(node->right, name);
+    if (!at) at = aetherFuncBodyLine(node->extra, name);
+    for (int i = 0; !at && i < node->child_count; i++) at = aetherFuncBodyLine(node->children[i], name);
+    return at;
+}
+
 /* True if `node`'s subtree declares the type `name`: a type that the file being
  * parsed only uses comes from a module parsed before it, and that module's
  * methods are not in this file's tree. */
@@ -3561,4 +3575,254 @@ int aetherCheckMemberCalls(AST *node, AST *decls) {
         errs += aetherCheckMemberCalls(node->children[i], decls);
     }
     return errs;
+}
+
+/* ---- CON-001 at compile time: a literal argument that a @pre rejects ---- */
+
+/* `half(0)` under `@pre n > 0` compiled without a word and stopped when the
+ * call ran. The guard is evaluated with the call's literal arguments in place
+ * of the parameters: numbers, Bools and texts, comparisons, `&&`, `||` and
+ * `!`. Anything else is unknown, and an unknown condition says nothing. */
+typedef enum { PRE_UNKNOWN, PRE_INT, PRE_REAL, PRE_BOOL, PRE_TEXT } AetherPreKind;
+typedef struct {
+    AetherPreKind kind;
+    long long i; /* PRE_INT, PRE_BOOL */
+    double r;    /* PRE_REAL */
+    const AST *text;
+} AetherPreValue;
+
+/* The place of the parameter `name` in `func`, or -1. */
+static int aetherParamPlace(const AST *func, const char *name) {
+    for (int i = 0; i < func->child_count; i++) {
+        const AST *d = func->children[i];
+        const AST *v = d && d->child_count == 1 ? d->children[0] : NULL;
+        if (v && v->token && v->token->value && strcmp(v->token->value, name) == 0) return i;
+    }
+    return -1;
+}
+
+/* The value of `e`; a parameter of `func` has the value of its argument in
+ * `call`, and its bit is set in `*used`. With `func` NULL, literals only. */
+static AetherPreValue aetherPreEval(const AST *e, const AST *func, const AST *call, unsigned *used) {
+    AetherPreValue v = {PRE_UNKNOWN, 0, 0.0, NULL};
+    if (!e || astNoRoomFor(e)) return v;
+    if (e->type == AST_VARIABLE && func && e->token && e->token->value) {
+        int at = aetherParamPlace(func, e->token->value);
+        if (at < 0 || at >= 32) return v;
+        v = aetherPreEval(call->children[at], NULL, NULL, NULL);
+        if (v.kind != PRE_UNKNOWN) *used |= 1u << at;
+        return v;
+    }
+    if (e->type == AST_NUMBER && e->token && e->token->value) {
+        if (aetherIntKeyLiteralValue(e, &v.i)) {
+            v.kind = PRE_INT;
+        } else if (e->token->type == TOKEN_REAL_CONST) {
+            v.r = strtod(e->token->value, NULL);
+            v.kind = PRE_REAL;
+        }
+        return v;
+    }
+    if (e->type == AST_BOOLEAN) {
+        v.i = astIsTrueLiteral(e);
+        v.kind = PRE_BOOL;
+        return v;
+    }
+    if (e->type == AST_STRING && e->token && e->token->value) {
+        v.text = e;
+        v.kind = PRE_TEXT;
+        return v;
+    }
+    if (e->type == AST_UNARY_OP && e->token) {
+        AetherPreValue a = aetherPreEval(e->left, func, call, used);
+        if (e->token->type == TOKEN_NOT && a.kind == PRE_BOOL) {
+            a.i = !a.i;
+            return a;
+        }
+        if (e->token->type == TOKEN_MINUS && a.kind == PRE_REAL) {
+            a.r = -a.r;
+            return a;
+        }
+        if (e->token->type == TOKEN_MINUS && a.kind == PRE_INT && a.i != LLONG_MIN) {
+            a.i = -a.i;
+            return a;
+        }
+        return v;
+    }
+    if (e->type != AST_BINARY_OP || !e->token) return v;
+    AetherPreValue a = aetherPreEval(e->left, func, call, used);
+    AetherPreValue b = aetherPreEval(e->right, func, call, used);
+    TokenType op = e->token->type;
+    if (op == TOKEN_AND || op == TOKEN_OR) {
+        /* `n > 0 && n <= limit`: one side decides when the other is unknown */
+        long long decides = op == TOKEN_OR;
+        bool aDecides = a.kind == PRE_BOOL && a.i == decides;
+        bool bDecides = b.kind == PRE_BOOL && b.i == decides;
+        if (!aDecides && !bDecides && (a.kind != PRE_BOOL || b.kind != PRE_BOOL)) return v;
+        v.kind = PRE_BOOL;
+        v.i = aDecides || bDecides ? decides : !decides;
+        return v;
+    }
+    int order = 0; /* a against b: -1, 0 or 1 */
+    bool equalityOnly = false;
+    if (a.kind == PRE_INT && b.kind == PRE_INT) {
+        order = a.i < b.i ? -1 : a.i > b.i;
+    } else if ((a.kind == PRE_INT || a.kind == PRE_REAL) && (b.kind == PRE_INT || b.kind == PRE_REAL)) {
+        double x = a.kind == PRE_REAL ? a.r : (double)a.i, y = b.kind == PRE_REAL ? b.r : (double)b.i;
+        order = x < y ? -1 : x > y;
+    } else if (a.kind == PRE_BOOL && b.kind == PRE_BOOL) {
+        order = a.i != b.i;
+        equalityOnly = true;
+    } else if (a.kind == PRE_TEXT && b.kind == PRE_TEXT) {
+        size_t n = a.text->token->length, m = b.text->token->length;
+        order = n != m || memcmp(a.text->token->value, b.text->token->value, n) != 0;
+        equalityOnly = true;
+    } else {
+        return v;
+    }
+    switch (op) {
+        case TOKEN_EQUAL: v.i = order == 0; break;
+        case TOKEN_NOT_EQUAL: v.i = order != 0; break;
+        case TOKEN_LESS: v.i = order < 0; break;
+        case TOKEN_LESS_EQUAL: v.i = order <= 0; break;
+        case TOKEN_GREATER: v.i = order > 0; break;
+        case TOKEN_GREATER_EQUAL: v.i = order >= 0; break;
+        default: return v;
+    }
+    if (equalityOnly && op != TOKEN_EQUAL && op != TOKEN_NOT_EQUAL) return v;
+    v.kind = PRE_BOOL;
+    return v;
+}
+
+/* The @pre guard of `func` (buildContractGuard puts it first in the body): its
+ * condition, and the message it stops with. NULL when there is none, or when
+ * it has a quantifier, whose loop comes first. */
+static const AST *aetherPreGuardOf(const AST *func, const char **message) {
+    const AST *body = func->type == AST_PROCEDURE_DECL ? func->right : func->extra;
+    const AST *guard = body && body->child_count > 0 ? body->children[0] : NULL;
+    if (!guard || guard->type != AST_IF || !guard->left || guard->left->type != AST_UNARY_OP || !guard->right ||
+        guard->right->child_count != 1)
+        return NULL;
+    const AST *stop = guard->right->children[0];
+    const AST *text = stop && stop->type == AST_PROCEDURE_CALL && stop->child_count == 1 && stop->token &&
+                              stop->token->value && strcmp(stop->token->value, "aether_guard_stop") == 0
+                          ? stop->children[0] : NULL;
+    if (!text || !text->token || !text->token->value ||
+        strncmp(text->token->value, "[CON-001] Aether @pre", 21) != 0)
+        return NULL;
+    *message = text->token->value;
+    return guard->left->left;
+}
+
+typedef struct {
+    const AST **funcs; /* every function of the file */
+    int count, cap;
+    int lastLine; /* the last call reported, so a copied expression is not told twice */
+    char lastDetail[512];
+} AetherPreWalk;
+
+static void aetherPreCollect(AetherPreWalk *w, const AST *n) {
+    if (!n || astNoRoomFor(n)) return;
+    /* The first pass leaves a prototype of each top-level function, which has no body. */
+    if ((n->type == AST_FUNCTION_DECL && n->extra) || (n->type == AST_PROCEDURE_DECL && n->right)) {
+        if (w->count == w->cap) {
+            int cap = w->cap ? w->cap * 2 : 32;
+            const AST **grown = (const AST **)realloc(w->funcs, (size_t)cap * sizeof(*grown));
+            if (!grown) return;
+            w->funcs = grown;
+            w->cap = cap;
+        }
+        w->funcs[w->count++] = n;
+    }
+    const AST *c0 = n->child_count > 0 ? n->children[0] : NULL;
+    if (n->left && n->left != c0) aetherPreCollect(w, astOwnLeft(n));
+    aetherPreCollect(w, n->right);
+    aetherPreCollect(w, n->extra);
+    for (int i = 0; i < n->child_count; i++) aetherPreCollect(w, n->children[i]);
+}
+
+/* A literal argument as the message shows it. */
+static void aetherShowPreValue(const AST *arg, char *out, size_t n) {
+    AetherPreValue v = aetherPreEval(arg, NULL, NULL, NULL);
+    if (v.kind == PRE_INT) snprintf(out, n, "%lld", v.i);
+    else if (v.kind == PRE_REAL) snprintf(out, n, "%.15g", v.r);
+    else if (v.kind == PRE_BOOL) snprintf(out, n, "%s", v.i ? "true" : "false");
+    else if (v.text->token->length <= 24 && !strpbrk(v.text->token->value, "\n\r\t\"\\"))
+        snprintf(out, n, "\"%s\"", v.text->token->value);
+    else snprintf(out, n, "the text given");
+}
+
+static void aetherPreCheckCall(AetherPreWalk *w, const AST *call) {
+    const char *name = call->token->value;
+    const AST *func = NULL;
+    for (int i = 0; i < w->count; i++) {
+        const Token *t = w->funcs[i]->token;
+        if (!t || !t->value || strcasecmp(t->value, name) != 0) continue;
+        if (func) return; /* two of that name: which one is called is not decided here */
+        func = w->funcs[i];
+    }
+    const char *message = NULL;
+    const AST *cond = func && func->child_count == call->child_count ? aetherPreGuardOf(func, &message) : NULL;
+    unsigned used = 0;
+    if (!cond) return;
+    AetherPreValue v = aetherPreEval(cond, func, call, &used);
+    if (v.kind != PRE_BOOL || v.i || !used) return;
+
+    /* "... failed in half: n > 0\nhint: ...": the function as the program names
+     * it (a nested one is `__aether_main_g` in the tree), and its condition,
+     * which is left out when it holds a compiler name. */
+    const char *fn = strstr(message, "failed in "), *end = strchr(message, '\n');
+    fn = fn ? fn + strlen("failed in ") : name;
+    int fnLen = (int)strcspn(fn, ":\n");
+    const char *shown = fn[fnLen] == ':' ? fn + fnLen + 2 : NULL;
+    char when[240] = "";
+    size_t k = 0;
+    for (int i = 0; i < func->child_count && i < 32; i++) {
+        if (!(used & (1u << i))) continue;
+        char value[64];
+        aetherShowPreValue(call->children[i], value, sizeof(value));
+        int more = snprintf(when + k, sizeof(when) - k, "%s`%.40s` is %s", k ? " and " : "",
+                            func->children[i]->children[0]->token->value, value);
+        if (more < 0 || (size_t)more >= sizeof(when) - k) {
+            when[k] = '\0';
+            break;
+        }
+        k += (size_t)more;
+    }
+    char detail[512];
+    if (shown && end && end > shown)
+        snprintf(detail, sizeof(detail), "this call breaks the @pre of `%.*s`: `%.*s` is false when %s.",
+                 fnLen > 60 ? 60 : fnLen, fn, (int)(end - shown), shown, when);
+    else
+        snprintf(detail, sizeof(detail), "this call breaks the @pre of `%.*s`, which is false when %s.",
+                 fnLen > 60 ? 60 : fnLen, fn, when);
+    size_t dl = strlen(detail);
+    snprintf(detail + dl, sizeof(detail) - dl,
+             "\nhint: the program stops here when the call runs: pass a value the @pre accepts, or fix the contract.");
+    int line = call->token->line > 0 ? call->token->line : 1;
+    if (line == w->lastLine && strcmp(detail, w->lastDetail) == 0) return;
+    w->lastLine = line;
+    snprintf(w->lastDetail, sizeof(w->lastDetail), "%s", detail);
+    aetherSemanticReportCoded("CON-001", "contract", line, detail, 0);
+}
+
+static void aetherPreWalkCalls(AetherPreWalk *w, const AST *n) {
+    if (!n || astNoRoomFor(n)) return;
+    if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value) aetherPreCheckCall(w, n);
+    const AST *c0 = n->child_count > 0 ? n->children[0] : NULL;
+    if (n->left && n->left != c0) aetherPreWalkCalls(w, astOwnLeft(n));
+    aetherPreWalkCalls(w, n->right);
+    aetherPreWalkCalls(w, n->extra);
+    for (int i = 0; i < n->child_count; i++) aetherPreWalkCalls(w, n->children[i]);
+}
+
+/* Warns of each call in the file whose literal arguments make the @pre of the
+ * function it calls false. A warning only: the call may never run. */
+void aetherWarnLiteralBreaksPre(AST *program) {
+    AetherPreWalk w = {0};
+    aetherPreCollect(&w, program);
+    bool any = false;
+    const char *message = NULL;
+    for (int i = 0; i < w.count && !any; i++) any = aetherPreGuardOf(w.funcs[i], &message) != NULL;
+    if (any) aetherPreWalkCalls(&w, program);
+    free(w.funcs);
 }

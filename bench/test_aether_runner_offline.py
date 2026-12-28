@@ -106,6 +106,7 @@ def test_default_value() -> None:
     for t in ("ToonDoc", "MStream", "Unknown", "(Int, ToonDoc)"):
         assert r.default_value(t, recs) is None, t
     assert r.stub_text("") == "{ ret; }" and r.stub_text("0") == "{ ret 0; }"
+    assert r.stub_text(None) == "{ while true { } }"
 
 
 def test_stub_source() -> None:
@@ -117,14 +118,13 @@ def test_stub_source() -> None:
     assert lines[4].strip() == 'fn label() -> Text { ret ""; }', lines[4]
     assert lines[11] == "fn weight(x: Int) -> Int { ret 0; }", lines[11]
     assert lines[12] == "fn names(xs: Item[]) -> Text[] { ret []; }", lines[12]
-    assert lines[13] == "fn parse(t: Text) -> ToonDoc", "no default: kept as a bare signature, its ; dropped"
+    assert lines[13] == "fn parse(t: Text) -> ToonDoc { while true { } }", "no default: a body that never returns"
     assert lines[14] == 'fn pair(a: Int) -> (Int, Text) { ret (0, ""); }'
     assert lines[15].strip() == "", "a dropped declaration is blanked"
     assert lines[16] == "fn first(xs: Item[]) -> Item { ret new Item(); }"
     assert all(not ln.strip() for ln in lines[17:22]), "top-level statements are blanked"
     assert lines[22] == "fn main() -> Void { ret; }" and s.has_main
-    assert s.stubbed == ["Item.label", "scale", "weight", "names", "pair", "first", "main"], s.stubbed
-    assert s.unstubbable == ["parse -> ToonDoc"]
+    assert s.stubbed == ["Item.label", "scale", "weight", "names", "parse", "pair", "first", "main"], s.stubbed
     no_main = r.stub_source(CONTEXT, drop=set(), records=set(), keep_main=False)
     assert not no_main.has_main and "fn main" not in no_main.text
     only = r.stub_named("fn a() -> Int { ret 1; }\nfn b() -> Int {\n  ret 2;\n}\n", {"b"}, set())

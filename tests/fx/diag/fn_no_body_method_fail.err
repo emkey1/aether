@@ -1,0 +1,2 @@
+fn_no_body_method_fail.aether:3: [SYN-001]
+`fn Counter.bump` has no body.

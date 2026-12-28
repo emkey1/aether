@@ -1823,12 +1823,22 @@ fn main() -> Void {
 
 ```text
 5
+prog.aether:10: warning: [CON-001] Aether contract warning: this call breaks the @pre of `half`: `n >= 0` is false when `n` is -4.
+hint: the program stops here when the call runs: pass a value the @pre accepts, or fix the contract.
+help: see CON-001 in the Aether guide
 prog.aether:3: [CON-001] Aether @pre failed in half: n >= 0
 hint: the call on line 10 passed half an argument its @pre rejects: check it before the call, or fix the contract.
 [Error Location] Offset: 39, Line: 3
 ```
 
-The message names the function whose contract broke, the condition that failed
+The warning comes from the compiler, before the program runs (since
+`2026-12-28-1`): it needs no more than the literal `-4` to see that `n >= 0` is
+false. It reads calls whose arguments are written out as numbers, Bools or
+texts, and a condition that compares them. It says nothing about a value the
+program works out, or about a `@pre` with a quantifier. It stays a warning
+because the call may never run.
+
+The run-time message names the function whose contract broke, the condition that failed
 and the line where the check ran. A function with several `@pre` (or `@post`)
 lines checks them as one condition, so the message prints them all, joined
 with `&&`: `(amount > 0) && (amount <= balance)`. A `@pre` failure means the caller passed a bad argument; a `@post`

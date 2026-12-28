@@ -1,0 +1,3 @@
+// What stands in the body's place keeps its own message.
+fn twice(x: Int) -> Int = x * 2;
+fn main() -> Void { fx { println(twice(2)); } }

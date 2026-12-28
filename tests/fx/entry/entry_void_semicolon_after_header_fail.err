@@ -1,2 +1,2 @@
-`fn show` has no body, and the `;` after it counts as a top-level statement.
-!after a `}`
+`fn show` has no body.
+!top-level statement

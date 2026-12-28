@@ -1,0 +1,4 @@
+// D152: a header with nothing after it compiled, and the call stopped the run
+// with "Type mismatch: Cannot assign NIL to integer".
+fn weight(x: Int) -> Int
+fn main() -> Void { fx { println(weight(2)); } }

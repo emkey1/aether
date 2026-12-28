@@ -1,0 +1,4 @@
+fn_no_body_fail.aether:3: [SYN-001]
+`fn weight` has no body.
+write the body in braces after the header, `{ ... }`.
+!forward

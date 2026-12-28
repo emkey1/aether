@@ -411,6 +411,15 @@ fn f() { ret; }
 fn main() -> Void { f(); }
 ```
 
+The block is part of every function, a method and a module's function included:
+a header with none is `SYN-001` (decision D152). There are no forward
+declarations, since a function may be called above its definition.
+
+```aether @reject=SYN-001 id=G.FnDecl.3
+fn f(n: Int) -> Int
+fn main() -> Void { }
+```
+
 A `fn` declared in the body of a free top-level function is a nested function
 (decisions D62, D64). It reads and assigns the enclosing function's parameters
 and the locals declared before it, calls itself and its sibling nested
@@ -610,6 +619,16 @@ fn f(n: Int) -> Int {
     ret n;
 }
 fn main() -> Void { }
+```
+
+A `@pre` is checked when the call runs (`CON-001`). A call whose literal
+arguments already make it false also gets a `CON-001` warning when it is
+compiled; the program still compiles, since the call may never run.
+
+```aether @trap=CON-001 id=G.Annotation.5
+@pre n > 0
+fn half(n: Int) -> Int { ret n div 2; }
+fn main() -> Void { fx { println(half(0)); } }
 ```
 
 `@cost` is decorative by decision: its syntax is validated and nothing enforces

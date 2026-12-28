@@ -1,0 +1,20 @@
+// No warning: the @pre holds, or it cannot be told from the call alone.
+@pre n > 0
+fn half(n: Int) -> Int { ret n div 2; }
+@pre n > 100 || n == 7
+fn odd(n: Int) -> Int { ret n; }
+@pre rate <= 1.0
+fn share(rate: Real) -> Real { ret rate; }
+@pre small(n)
+fn few(n: Int) -> Int { ret n; }
+fn small(n: Int) -> Bool { ret n < 10; }
+@pre all x in xs: x > 0
+fn total(xs: Int[]) -> Int { ret sum(xs); }
+fn main() -> Void {
+    let zero = 0;
+    let go = false;
+    fx {
+        println(half(8), " ", odd(7), " ", share(1), " ", few(3), " ", total([1, 2]));
+        if go { println(half(zero), few(20), total([0])); }
+    }
+}

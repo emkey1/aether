@@ -1,0 +1,2 @@
+fn_no_body_nested_fail.aether:2: [SYN-001]
+`fn g` has no body.

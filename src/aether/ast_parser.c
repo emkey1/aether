@@ -4063,7 +4063,7 @@ static AST *parseStringLiteral(AetherParser *p) {
 }
 
 /* An Int map key written as a literal, `10`, `0x10` or `-1`: its value. */
-static bool aetherIntKeyLiteralValue(const AST *k, long long *out) {
+bool aetherIntKeyLiteralValue(const AST *k, long long *out) {
     bool neg = false;
     if (k && k->type == AST_UNARY_OP && k->token && k->token->value && strcmp(k->token->value, "-") == 0) {
         neg = true;
@@ -25469,6 +25469,14 @@ static AST *parseFnDecl(AetherParser *p) {
             bodyEndLine = p->prevLine;
             hasBody = true;
         }
+    } else if (!p->forwardScan && p->noBodyCount < (int)(sizeof(p->noBody) / sizeof(p->noBody[0]))) {
+        /* Noted, not reported: what stands in the body's place (`:`, `=`, `=>`)
+         * has a message of its own, and a file that parses to its end is told
+         * there (D152). */
+        p->noBody[p->noBodyCount].line = fnLine;
+        snprintf(p->noBody[p->noBodyCount].name, sizeof(p->noBody[0].name), "%.60s",
+                 nameTok->value ? nameTok->value : "?");
+        p->noBodyCount++;
     }
 
     if (isExtensionMethod) {
@@ -29400,12 +29408,10 @@ static AST *parseAetherAstFile(const char *rawSource) {
      * statement, and ENTRY-001 said only "this file also has top-level
      * statements" (a walk-ahead of a model tester's C++ habits). */
     bool firstStmtIsSemi = false, stmtIsSemi = false;
-    /* What that `;` follows: the `}` of a declaration, a `fn` header with no
-     * body (`fn weight(x: Int) -> Int;`, C's prototype), or neither (`;;`, or
-     * a `;` that opens the file). All three were told "after a `}`"
-     * (2026-12-28). */
-    enum { SEMI_AFTER_BRACE, SEMI_AFTER_HEADER, SEMI_EXTRA } firstSemiKind = SEMI_EXTRA, lastDeclKind = SEMI_EXTRA;
-    char lastFnName[64] = "", firstSemiFn[64] = "";
+    /* What that `;` follows: the `}` of a declaration, or not (`;;`, or a `;`
+     * that opens the file). Both were told "after a `}`" (2026-12-28). A `;`
+     * after a `fn` header with no body, C's prototype, is SYN-001 (D152). */
+    bool firstSemiAfterBrace = false, lastDeclEndsInBrace = false;
     int stmtLine = 0;
     bool has_module_decl = false;
     while (p.current.type != REA_TOKEN_EOF && !p.hadError) {
@@ -29447,7 +29453,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
         }
         if (p.current.type == REA_TOKEN_EOF) break;
         AST *decl = NULL;
-        bool endsInBrace = false; /* a `type` or a `mod` */
+        bool endsInBrace = false; /* a `type`, a `mod` or a `fn` */
         if (isAetherKeyword(&p.current, "fn")) {
             decl = parseFnDecl(&p);
         } else if (p.current.type == REA_TOKEN_TYPE || isAetherKeyword(&p.current, "type")) {
@@ -29511,17 +29517,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
             freeAST(p.liftedDecls);
             p.liftedDecls = NULL;
         }
-        int thisDeclKind = SEMI_EXTRA;
-        char thisFnName[64] = "";
-        if (decl->type == AST_PROCEDURE_DECL || decl->type == AST_FUNCTION_DECL) {
-            /* a procedure's body is on the right, a function's on extra */
-            bool hasBody = decl->type == AST_PROCEDURE_DECL ? decl->right != NULL : decl->extra != NULL;
-            thisDeclKind = hasBody ? SEMI_AFTER_BRACE : SEMI_AFTER_HEADER;
-            if (decl->token && decl->token->value)
-                snprintf(thisFnName, sizeof(thisFnName), "%.60s", decl->token->value);
-        } else if (endsInBrace) {
-            thisDeclKind = SEMI_AFTER_BRACE;
-        }
+        if (decl->type == AST_PROCEDURE_DECL || decl->type == AST_FUNCTION_DECL) endsInBrace = true;
         int stmtsBefore = stmts->child_count;
         appendTopLevelDecl(decls, stmts, decl);
         /* A top-level `let` is a declaration, not user code, even when its
@@ -29532,17 +29528,47 @@ static AST *parseAetherAstFile(const char *rawSource) {
             if (!has_executable_stmt) {
                 firstStmtLine = stmtLine;
                 firstStmtIsSemi = stmtIsSemi;
-                firstSemiKind = lastDeclKind;
-                snprintf(firstSemiFn, sizeof(firstSemiFn), "%s", lastFnName);
+                firstSemiAfterBrace = lastDeclEndsInBrace;
             }
             has_executable_stmt = true;
         }
-        lastDeclKind = thisDeclKind;
-        snprintf(lastFnName, sizeof(lastFnName), "%s", thisFnName);
+        lastDeclEndsInBrace = endsInBrace;
         stmtIsLet = false;
     }
 
     aetherFreePending(&p.pending);
+
+    /* D152: `fn weight(x: Int) -> Int` with no `{ ... }` compiled, in a type
+     * and a module as at the top level, and a call to it stopped the program
+     * with a message about a routine that was never compiled. */
+    if (!p.hadError && p.noBodyCount > 0) {
+        char detail[160], hint[320];
+        int definedAt = aetherFuncBodyLine(decls, p.noBody[0].name);
+        if (definedAt > 0) {
+            /* C's forward declarations, three in a row above a recursive-descent
+             * parser in the benchmark's archive: every line to delete, at once. */
+            char lines[96] = "";
+            size_t k = 0;
+            int more = 0;
+            for (int i = 0; i < p.noBodyCount; i++) {
+                if (i > 0 && aetherFuncBodyLine(decls, p.noBody[i].name) <= 0) continue;
+                int w = snprintf(lines + k, sizeof(lines) - k, "%s%d", k ? ", " : "", p.noBody[i].line);
+                if (w < 0 || (size_t)w >= sizeof(lines) - k) break;
+                k += (size_t)w;
+                more++;
+            }
+            snprintf(detail, sizeof(detail), "`fn %s` has no body here, and is defined on line %d.",
+                     p.noBody[0].name, definedAt);
+            snprintf(hint, sizeof(hint),
+                     "delete line%s %s: Aether has no forward declarations, and a function may be called above "
+                     "its definition.", more > 1 ? "s" : "", lines);
+        } else {
+            snprintf(detail, sizeof(detail), "`fn %s` has no body.", p.noBody[0].name);
+            snprintf(hint, sizeof(hint), "write the body in braces after the header, `{ ... }`.");
+        }
+        reportAetherAstErrorWithCode(p.noBody[0].line, "SYN-001", detail, hint);
+        p.hadError = true;
+    }
 
     if (modulePrelude && !p.hadError)
         aetherParseModulePrelude(prelude, &bindings, &funcReturns, &fieldTypes, &tuples,
@@ -29560,6 +29586,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
     if (!p.hadError && aetherCheckMemberCalls(program, decls) > 0) {
         p.hadError = true;
     }
+    if (!p.hadError) aetherWarnLiteralBreaksPre(program);
     int deepLine = g_aetherTooDeepLine ? g_aetherTooDeepLine : p.hadError ? 0 : astTooDeepLine(program);
     if (deepLine) {
         g_aetherTooDeepLine = 0;
@@ -29827,17 +29854,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
                                 ? "leave out the `;`: a `type` or a `fn` ends at its `}`."
                                 : "move the top-level statements into main, or end the file with `main();`. "
                                   "Top-level `let` and `const` declarations are fine beside main.";
-                static PSCAL_THREAD_LOCAL char semiMsg[256], semiHint[320];
-                if (firstStmtIsSemi && firstSemiKind == SEMI_AFTER_HEADER) {
-                    snprintf(semiMsg, sizeof(semiMsg),
-                             "fn main will not run: `fn %s` has no body, and the `;` after it counts as a "
-                             "top-level statement.", firstSemiFn);
-                    snprintf(semiHint, sizeof(semiHint),
-                             "write the body, `{ ... }`, where the `;` is. Aether has no forward declarations: if "
-                             "`%s` is defined further on, delete this line.", firstSemiFn);
-                    entryMsg = semiMsg;
-                    entryHint = semiHint;
-                } else if (firstStmtIsSemi && firstSemiKind == SEMI_EXTRA) {
+                if (firstStmtIsSemi && !firstSemiAfterBrace) {
                     entryMsg = "fn main will not run: the extra `;` on this line counts as a top-level statement.";
                     entryHint = "delete the `;`.";
                 }

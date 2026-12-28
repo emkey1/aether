@@ -293,6 +293,12 @@ typedef struct {
     /* The `type` names declared in this file so far (NAME-001 warning). */
     AetherTypeDeclSeen *typeDecls;
     int typeDeclCount;
+    /* The first functions of the file whose header no `{` follows (D152). */
+    struct {
+        int line;
+        char name[64];
+    } noBody[8];
+    int noBodyCount;
 } AetherParser;
 
 /* One right-hand operand of a left-nested array-`+` chain, in APPLY order.
@@ -478,6 +484,9 @@ bool astHasValueReturn(const AST *node);
 bool astBlockHasFallthroughStmt(const AST *block);
 bool astStmtNeverFallsThrough(const AST *s);
 int aetherCheckMemberCalls(AST *node, AST *decls);
+void aetherWarnLiteralBreaksPre(AST *program);
+int aetherFuncBodyLine(const AST *node, const char *name);
+bool aetherIntKeyLiteralValue(const AST *k, long long *out);
 
 /* ---- Tuple annotations (ast_parser.c, W4-25) ------------------------- */
 

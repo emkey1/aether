@@ -19,7 +19,8 @@ synthetic program and compiles that with today's `--no-run --diagnostics-json`.
     an error in one cannot hide another's (a SCOPE-001 or an FX-001 stops the compiler before its type pass).
 
 A function whose return type has no default value (ToonDoc, ToonNode, MStream, or a type nobody declared)
-keeps its body when it has one; a signature-only one is reported as unstubbable.
+keeps its body when it has one; a signature-only one gets a body that never returns, `{ while true { } }`, which
+is pure too. Nothing here is run, only compiled.
 
 The stubbing is done in the source text, not on a tree, because the front end's semantic pass scans the
 text as well as the AST (src/aether/semantic.c, aetherPerformSemanticAnalysis). Line structure is kept
@@ -304,7 +305,9 @@ def default_value(ret: str, records: set[str]) -> str | None:
     return None
 
 
-def stub_text(value: str) -> str:
+def stub_text(value: str | None) -> str:
+    if value is None:
+        return "{ while true { } }"
     return "{ ret; }" if value == "" else f"{{ ret {value}; }}"
 
 
@@ -312,18 +315,12 @@ def stub_text(value: str) -> str:
 class Stubbed:
     text: str
     stubbed: list[str]
-    unstubbable: list[str]
     has_main: bool
 
 
-def _fn_edits(src: str, d: Decl, records: set[str], label: str, stubbed: list[str],
-              unstubbable: list[str]) -> list[tuple[int, int, str]]:
+def _fn_edits(src: str, d: Decl, records: set[str], label: str, stubbed: list[str]) -> list[tuple[int, int, str]]:
     value = default_value(d.ret or "", records)
-    if value is None:
-        if d.signature_only:
-            # Kept as a bare signature, which today's compiler accepts as long as no `;` follows it.
-            unstubbable.append(f"{label} -> {d.ret}")
-            return [(d.header_end, d.end, "")]
+    if value is None and not d.signature_only:
         return []  # a body with no default to stand for it stays as written
     stubbed.append(label)
     if d.body:
@@ -339,7 +336,6 @@ def stub_source(src: str, drop: set[str], records: set[str], keep_main: bool = T
     m = mask(src)
     edits: list[tuple[int, int, str]] = []
     stubbed: list[str] = []
-    unstubbable: list[str] = []
     has_main = False
     for d in scan_decls(m):
         if d.kind == "stmt" or (d.name in drop and d.kind in ("fn", "type", "mod", "const", "let")):
@@ -351,15 +347,15 @@ def stub_source(src: str, drop: set[str], records: set[str], keep_main: bool = T
                     edits.append((d.start, d.end, blank(src[d.start:d.end])))
                     continue
                 has_main = True
-            edits.extend(_fn_edits(src, d, records, d.name or "?", stubbed, unstubbable))
+            edits.extend(_fn_edits(src, d, records, d.name or "?", stubbed))
         elif d.kind in ("type", "mod"):
             for inner in d.inner:
                 if inner.kind == "fn":
-                    edits.extend(_fn_edits(src, inner, records, f"{d.name}.{inner.name}", stubbed, unstubbable))
+                    edits.extend(_fn_edits(src, inner, records, f"{d.name}.{inner.name}", stubbed))
     out = src
     for a, b, rep in sorted(edits, key=lambda e: e[0], reverse=True):
         out = out[:a] + rep + out[b:]
-    return Stubbed(out, stubbed, unstubbable, has_main)
+    return Stubbed(out, stubbed, has_main)
 
 
 def stub_named(src: str, names: set[str], records: set[str]) -> str:
@@ -368,7 +364,7 @@ def stub_named(src: str, names: set[str], records: set[str]) -> str:
     edits: list[tuple[int, int, str]] = []
     for d in scan_decls(m):
         if d.kind == "fn" and d.name in names:
-            edits.extend(_fn_edits(src, d, records, d.name, [], []))
+            edits.extend(_fn_edits(src, d, records, d.name, []))
     for a, b, rep in sorted(edits, key=lambda e: e[0], reverse=True):
         src = src[:a] + rep + src[b:]
     return src
@@ -556,13 +552,11 @@ def check_piece(piece: str, context: str, aether_bin: pathlib.Path, flags: list[
         called = f", called with {_plural(u['arity'], 'argument')}" if u["arity"] is not None else ""
         lines.append(f"not in scope: {u['name']}{called}. No builtin has that name; if it is a function you will "
                      f"write, put its signature after CONTEXT:, such as `fn {u['name']}(...) -> Int`.")
-    if ctx.unstubbable:
-        lines.append("no stub for these (give their bodies in the context): " + ", ".join(ctx.unstubbable))
     if ctx.stubbed:
         lines.append("stubbed from the context: " + ", ".join(ctx.stubbed))
     meta = {"ok": whole["ok"], "codes": [e.get("code") for e in errs],
             "isolated_codes": [e.get("code") for i in isolated for e in i["diagnostics"]],
-            "stubbed": ctx.stubbed, "unstubbable": ctx.unstubbable, "undeclared": undeclared,
+            "stubbed": ctx.stubbed, "undeclared": undeclared,
             "added_main": add_main, "piece_lines": p_lines, "context_lines": c_lines}
     return {"text": adb.truncate_for_prompt("\n".join(lines), limit), "meta": meta}
 

@@ -487,7 +487,9 @@ parsed as no fields, which is what this section used to claim).
 
 `@pre` and `@post` lower to real checks: an entry guard and a guard before each
 return, which stop the program with `[CON-001] Aether @pre failed in f` (or
-`@post`) on stderr and exit status 1. `@pure` is checked statically: a pure function may not
+`@post`) on stderr and exit status 1. A call whose literal arguments make a
+`@pre` false is a CON-001 warning at compile time too
+(`aetherWarnLiteralBreaksPre`). `@pure` is checked statically: a pure function may not
 contain an `fx` block or call an effectful builtin (ANN-001). The front end
 rejects an annotation it can recognise as malformed: `@pre` with no expression,
 `@pure noisy`, a `@cost` with a zero budget, an unknown unit or a duplicate, and

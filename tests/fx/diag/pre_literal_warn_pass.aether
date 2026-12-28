@@ -1,0 +1,37 @@
+// A call whose literal arguments make the @pre false: a warning when it is
+// compiled, and the program still runs. None of these calls is reached.
+type Counter {
+    value: Int;
+    @pre by > 0
+    fn bump(self, by: Int) -> Void { self.value = self.value + by; ret; }
+}
+@pre n > 0
+fn half(n: Int) -> Int { ret n div 2; }
+@pre lo <= hi
+@pre lo >= 0
+fn span(lo: Int, hi: Int) -> Int { ret hi - lo; }
+@pre rate >= 0.0 && rate <= 1.0
+fn share(x: Real, rate: Real) -> Real { ret x * rate; }
+@pre name != ""
+fn greet(name: Text) -> Text { ret "hi " + name; }
+@pre n > 0 && small(n)
+fn both(n: Int) -> Int { ret n; }
+fn small(n: Int) -> Bool { ret n < 10; }
+fn main() -> Void {
+    let c = new Counter();
+    let go = false;
+    @pre k != 3
+    fn inner(k: Int) -> Int { ret k; }
+    if go {
+        fx {
+            println(half(-4));
+            println(span(5, 1));
+            println(share(2.0, 1.5));
+            println(greet(""));
+            println(both(0));
+            println(inner(3));
+        }
+        c.bump(0);
+    }
+    fx { println("done"); }
+}

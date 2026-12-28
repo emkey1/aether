@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-28-1
+
+The front end on `1.22-dev`; not a release, no pin moves.
+
+- **Freeze break** (D152, an owner decision under D75): a function with no body is SYN-001. `fn weight(x: Int) -> Int`
+  with nothing after it compiled, at the top level, in a `type`, in a `mod` and as a nested function; a call to it
+  stopped the program with the uncoded "Type mismatch: Cannot assign NIL to integer". A program that held one and never
+  called it ran, and no longer compiles: delete the header, or write its body. `fn weight(x: Int) -> Int;` was
+  ENTRY-001 beside a `main` and is SYN-001 now. The message names the line of the
+  definition when the file has one, and every such line to delete. A file that failed on anything else in its text keeps
+  that message. Of 26,095 distinct archived programs one compiled and is refused now, and it is `fn main() -> Void` alone
+  (`results/decisions/no_body_pre_literal_2026-12-28.md`).
+- **New warning**, CON-001: a call whose literal arguments make the `@pre` of the function it calls false, as `half(0)`
+  under `@pre n > 0`, which compiled without a word and stopped when it ran. It reads numbers, Bools and texts, and a
+  condition of comparisons, `&&`, `||` and `!`. It changes no program's stdout or
+  exit status. No archived program holds such a call; 1,500 random contracts agree with what their calls did when run.
+
 ## 2026-12-17-3
 
 **Release `1.21`** (D75, D151): declared by the owner on 2026-12-17 and tagged `1.21`; `--version` prints

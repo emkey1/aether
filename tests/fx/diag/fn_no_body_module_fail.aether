@@ -1,0 +1,4 @@
+mod Shapes {
+    export fn area(w: Int, h: Int) -> Int { ret w * h; }
+    export fn edge(w: Int) -> Int;
+}

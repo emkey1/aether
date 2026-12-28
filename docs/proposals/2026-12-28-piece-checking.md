@@ -130,7 +130,7 @@ from `origin/main` at `1385420b`. The probes are small files compiled with
 | A stub `@pure fn weight(x: Int) -> Int { halt(99); ret 0; }` | ANN-001: `halt` is effectful, so a trapping stub cannot be pure |
 | `@post` violated at run time | CON-001 with the function and the clause, coded in JSON |
 | `--diagnostics-json` | an array of `{severity, phase, kind, code, file, line, column, message, hint, raw}` |
-| A function header with no body, `fn weight(x: Int) -> Int` | compiles; calling it fails at run time with an uncoded backend error (see section 6) |
+| A function header with no body, `fn weight(x: Int) -> Int` | compiled then; calling it failed at run time with an uncoded backend error (section 6). SYN-001 since `2026-12-28-1` |
 
 Other surface:
 
@@ -262,9 +262,8 @@ are listed with the arity seen at each call, so the model can declare them.
   invented.
 - **`--diagnostics-json` gains a per-target wrapper:**
   `{"target":"score","ok":false,"stubbed":["weight"],"undeclared":["helper"],"effects":{"pure":true,"fx_builtins":[]},"diagnostics":[...]}`.
-- **The signature-only form.** A header with no body already parses and compiles today (section 6),
-  so `--check` can adopt it. In a normal compile it should become a coded error; that is a
-  separate silent-wrong fix with its own row.
+- **The signature-only form.** A header with no body still parses, so `--check` can adopt it. In a
+  normal compile it is SYN-001 since `2026-12-28-1` (D152, section 6).
 - **Tests.** Fixtures go in a new `tests/fx/check/`. New statics follow the `aether_ios_check`
   rule (`static const` or `PSCAL_THREAD_LOCAL`).
 
@@ -439,8 +438,8 @@ judged by the I9-F pipeline into a new dated file, with its own decision row.
   `fn weight(x: Int) -> Int` followed by `fn main() -> Void { let w: Int = weight(2); ... }`.
   `--no-run` succeeds, and the run fails with the uncoded backend line "Type mismatch: Cannot
   assign NIL to integer". A program that never calls it runs normally. It is undocumented and not
-  in `tests/backlog/`. As a coded compile error it would change what compiles, so it needs a
-  D75-exception row and a VERSION bump. It is also the natural signature form for `--check`.
+  in `tests/backlog/`. It is also the natural signature form for `--check`. Fixed in `2026-12-28-1`:
+  SYN-001, under a D75-exception row (D152).
 - **The ENTRY-001 hint for `fn weight(x: Int) -> Int;` was wrong.** It said the `;` comes "after a
   `}`" when there is no `}`. Fixed the same day: it names the function with no body.
 
@@ -462,8 +461,8 @@ Steps 1 and 2 of section 5, with A3 left for later. How they differ from the pla
   per-target JSON wrapper and no effect summary: the result is text, with the codes in the run
   record. Each piece function is compiled alone (the others stubbed) only when the piece fails
   and holds more than one function, at most eight. A signature-only declaration whose return
-  type has no default value (`ToonDoc` and the like) is kept as a bare signature, which compiles
-  only because of the first side finding (section 6). Fixing that finding means changing the runner too.
+  type has no default value (`ToonDoc` and the like) gets a body that never returns,
+  `{ while true { } }`, which is pure and is only compiled. Until D152 it was kept as a bare signature.
 - **Wall time** is the sum of the model calls' times; compile and run time are not counted.
 - **Smoke runs** (7 specifications, one per category; not results). Qwen3.5-9B with the medium
   guide never called a tool. Dory 2.0 4B with thinking off called tools on 13 of 14 tool-arm
@@ -504,7 +503,7 @@ below would have to be measured here.
    - *Aether, before this note:* nothing like it. A model had a whole guide in its prompt, or none.
      `--dump-ext-builtins` lists names without parameters.
    - *Built 2026-12-28* (`be57178c`): `lookup` in `tools/aether_runner.py` and the arm `a1-lookup` in
-     the tool lap. No model has run it.
+     the tool lap. One model has run it, in a trial of 7 specifications (section 7).
    - *Why it fits:* in the 13 I9-F runs of 2026-12-14 to 16, SCOPE-001 is the first diagnostic of
      102 failing programs. Over half of the 100 names recorded are near misses for a builtin that
      exists (`rename` 35, `remove_file` 10, `atan` 4); `PI` (14) and `ignore` (10) have no
@@ -535,10 +534,11 @@ below would have to be measured here.
      an additive language form with a guide cost, so it waits for arm A3 to show a gain.
 4. **A `@pre` broken by a literal, caught at compile time.**
    - *Blood:* `contract_violation_static` for the plain cases.
-   - *Aether today:* with `@pre n > 0`, the call `half(0)` compiles and stops at run time with
-     CON-001.
-   - *Form:* a warning for a literal argument against a comparison with a constant. It changes no
-     program. Small.
+   - *Aether, before this note:* with `@pre n > 0`, the call `half(0)` compiled without a word and
+     stopped at run time with CON-001.
+   - *Built 2026-12-28* (language `2026-12-28-1`): a CON-001 warning when a call's literal arguments
+     (numbers, Bools, texts) make a `@pre` of comparisons false. It changes no program. A `@pre` with a
+     quantifier or a call in it, and a function of another file, are not checked.
 5. **A step limit.**
    - *Blood:* `@budget(max_steps: ...)` stops a program after a fixed count, the same on every
      machine, and says why.

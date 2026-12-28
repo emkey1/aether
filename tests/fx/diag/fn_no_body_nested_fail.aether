@@ -1,0 +1,4 @@
+fn main() -> Void {
+    fn g(x: Int) -> Int;
+    fx { println(1); }
+}

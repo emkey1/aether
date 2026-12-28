@@ -1,0 +1,3 @@
+fn_no_body_forward_fail.aether:2: [SYN-001]
+`fn term` has no body here, and is defined on line 6.
+delete lines 2, 3: Aether has no forward declarations, and a function may be called above its definition.

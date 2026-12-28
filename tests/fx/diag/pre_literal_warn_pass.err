@@ -1,0 +1,9 @@
+pre_literal_warn_pass.aether:27: warning: [CON-001] Aether contract warning: this call breaks the @pre of `half`: `n > 0` is false when `n` is -4.
+hint: the program stops here when the call runs: pass a value the @pre accepts, or fix the contract.
+:28: warning: [CON-001] Aether contract warning: this call breaks the @pre of `span`: `(lo <= hi) && (lo >= 0)` is false when `lo` is 5 and `hi` is 1.
+:29: warning: [CON-001] Aether contract warning: this call breaks the @pre of `share`: `rate >= 0.0 && rate <= 1.0` is false when `rate` is 1.5.
+:30: warning: [CON-001] Aether contract warning: this call breaks the @pre of `greet`: `name != ""` is false when `name` is "".
+:31: warning: [CON-001] Aether contract warning: this call breaks the @pre of `both`: `n > 0 && small(n)` is false when `n` is 0.
+:32: warning: [CON-001] Aether contract warning: this call breaks the @pre of `inner`: `k != 3` is false when `k` is 3.
+:34: warning: [CON-001] Aether contract warning: this call breaks the @pre of `bump`: `by > 0` is false when `by` is 0.
+!error

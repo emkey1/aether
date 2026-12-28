@@ -4139,8 +4139,10 @@ FAILURE_CLASSES = ("pass", "silent_wrong", "crash_hang", "no_answer", "contract_
 
 
 def attempt_broke_a_contract(run: dict[str, Any]) -> bool:
-    """The program stopped on a failed @pre or @post (CON-001)."""
-    if any(isinstance(d, dict) and d.get("code") == "CON-001" for d in (run.get("diagnostics") or [])):
+    """The program stopped on a failed @pre or @post (CON-001). The compiler's CON-001 warning (a literal
+    argument a @pre rejects, since language 2026-12-28-1) is not that: the call may never have run."""
+    if any(isinstance(d, dict) and d.get("code") == "CON-001" and d.get("severity") != "warning"
+           for d in (run.get("diagnostics") or [])):
         return True
     return bool(_CONTRACT_RE.search(run.get("stderr") or "") or _CONTRACT_RE.search(run.get("stdout") or ""))
 

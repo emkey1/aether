@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-17-4*
+*Guide version: 2026-12-28-1*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -2189,9 +2189,9 @@ The compiler tags most rejections with a stable code in brackets and usually a
 The codes the compiler actually emits are FX-001, SYN-001, ANN-001, IMP-001,
 SCOPE-001, TOON-001, MS-001, TYPE-001, TYPE-002, TUP-001, FLOW-001, FLOW-002,
 FIELD-002, FIELD-003, PAR-001, PAR-002, NAME-001, BUILT-002, ARR-001, ARR-002,
-REC-001, FUNC-001, NARROW-001, PARAM-001, PREC-001, FMT-001, DIV-002, LOOP-001, LOOP-002, MAP-001, and ENTRY-001; the finer rule names
-below map onto them. Run-time errors (ARR-003, CON-001, `AETH-RUNTIME-*`) carry their
-own message and hint. A compile-time code you receive that is not on this list
+REC-001, FUNC-001, NARROW-001, PARAM-001, PREC-001, FMT-001, DIV-002, LOOP-001, LOOP-002, MAP-001, CON-001, and ENTRY-001; the finer rule names
+below map onto them. Run-time errors (ARR-003, `AETH-RUNTIME-*`, and CON-001 when a
+contract fails as the program runs) carry their own message and hint. A compile-time code you receive that is not on this list
 does not exist — re-read the message rather than inventing a rule for it.
 
 - **[FX-001]** an output, task helper, or `ai_chat` call outside an effect block
@@ -2202,6 +2202,8 @@ does not exist — re-read the message rather than inventing a rule for it.
   **field or method named after an Aether keyword or operator word** (`new`,
   `for`, `loop`, `div`, `and`, ...) → rename the member (see Records: `type`).
   And `new Int[n]`: there is no sized array constructor → write `[0; n]`.
+  And a `fn` header with no `{ ... }` after it → write the body; there are no
+  forward declarations, and a function may be called above its definition.
 - **[SCOPE-001]** a name/scope problem — the catch-all. It is one of:
   - a helper not listed in this document → it does not exist; inline the logic (BUILT-001)
   - an export called by a guessed name → use the exact exported name (MOD-001)
@@ -2310,7 +2312,9 @@ does not exist — re-read the message rather than inventing a rule for it.
 - **[CON-001]** *(runtime)* `Aether @pre failed in f` (or `@post`) on stderr,
   exit status 1: a call broke `f`'s contract. For `@pre` the caller passed a bad
   argument; for `@post`, `f` computed the wrong `result`. Fix the code, not the
-  contract, unless the contract is what is wrong.
+  contract, unless the contract is what is wrong. As a compile-time warning, a
+  call's literal arguments already make the `@pre` false: `half(0)` under
+  `@pre n > 0` → pass a value it accepts.
 - **[FLOW-001]** a fallthrough path with no return value → add an explicit final
   `ret ...` on every reachable top-level path in the non-`Void` helper.
 - **[FLOW-002]** an empty `ret;` in a non-`Void` function (a `ret` with no value)

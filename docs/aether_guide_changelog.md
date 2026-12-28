@@ -27,6 +27,7 @@ touched several guides at once, the same entry appears under each.
 
 | version | date | commit | change |
 |---|---|---|---|
+| `2026-12-28-1` | 2026-12-28 | (this commit) | Language `2026-12-28-1`, unscored; checked on that build. SYN-001 names a `fn` header with no body (D152), and says there are no forward declarations. CON-001 joins the emitted-codes list: a call whose literal arguments make a `@pre` false is a compile-time warning. Medium and small are unchanged: both messages carry their fix. |
 | `2026-12-17-4` | 2026-12-17 | (this commit) | Language `2026-12-17-3`, unscored. The merge of `main` into the campaign branch: the text of `2026-12-17-3` with the appendix row of `2026-12-17-1` (`system_info`). The branch's own stamps, written as `2026-12-17-1` and `2026-12-17-2` before `main` took `2026-12-17-1`, are `2026-12-17-2` and `2026-12-17-3` here. |
 | `2026-12-17-3` | 2026-12-17 | (this commit) | Unscored; decision D128 (language `2026-12-17-3`): a value after `ret` in a `Void` function is FLOW-002, no longer a warning. |
 | `2026-12-17-2` | 2026-12-17 | (this commit) | Unscored; from the campaign's group 6. `[v; n]` makes at most 2,000,000 values (`AETH-RUNTIME-TOO-LARGE` past it; a longer list grows by `+`); `read_lines` reads at most 2,000,000 lines and `try_read_lines` gives `([], false)` past that; `Type(x: 3, y: 4)` is read only as a typed `let`'s whole value (`SYN-001` in a list, an argument or after `new`). |

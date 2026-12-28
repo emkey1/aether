@@ -1,0 +1,7 @@
+// C's forward declarations: every line to delete is named at once.
+fn term(n: Int) -> Int;
+fn factor(n: Int) -> Int
+fn lost(n: Int) -> Int
+fn main() -> Void { fx { println(term(3)); } }
+fn term(n: Int) -> Int { if n <= 0 { ret 0; } ret factor(n - 1) + 1; }
+fn factor(n: Int) -> Int { ret term(n - 1) + 2; }

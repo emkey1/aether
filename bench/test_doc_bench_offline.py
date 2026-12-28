@@ -1597,6 +1597,9 @@ def test_a_broken_contract_is_a_contract_violation():
     # A program that printed the words and exited 0 broke nothing.
     run.update(returncode=0, expected_returncode=0, stdout="Aether @pre failed in inc\n", diagnostics=[])
     assert adb.classify_attempt(attempt) == "silent_wrong"
+    # Language 2026-12-28-1: the compiler warns of a literal argument a @pre rejects. The call may never run.
+    run.update(stdout="wrong\n", diagnostics=[{"code": "CON-001", "severity": "warning"}])
+    assert adb.classify_attempt(attempt) == "silent_wrong"
     # Any other coded failure stays coded.
     run.update(returncode=1, stdout="", stderr="t.aether:3: [FX-001] needs fx\n")
     assert adb.classify_attempt(attempt) == "coded_error"

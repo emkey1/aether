@@ -780,17 +780,20 @@ Found and reproduced on language `2026-11-24-2`; none is new since `1.0`.
 - **`length()` with no argument** compiles and stops at run time; `length` is
   kept out of the compile-time arity table on purpose (see its comment). Out of roadmap DG2 by D96.
 
-### Found while studying Blood — 2026-12-28 — *gap*
+### Found while studying Blood — 2026-12-28 — *done*
 Each checked on `2026-12-17-3+1385420`; from `docs/proposals/2026-12-28-piece-checking.md`.
 
-- **A function header with no body compiles.** `fn weight(x: Int) -> Int` with nothing after it passes
-  `--no-run`; calling it stops with the uncoded "Type mismatch: Cannot assign NIL to integer". A coded
-  compile error changes what compiles, so it needs a D75-exception row and a VERSION bump.
-  `tools/aether_runner.py` keeps a bare header for a return type with no default value (`ToonDoc`),
-  so the fix has to change the runner too.
+- **A function header with no body compiled** — *fixed in `2026-12-28-1` (D152).* `fn weight(x: Int) -> Int`
+  with nothing after it passed `--no-run`; calling it stopped with the uncoded "Type mismatch: Cannot
+  assign NIL to integer". It is SYN-001 now, in a type, a module and a nested function too
+  (`tests/fx/diag/fn_no_body_fail` and its siblings). `tools/aether_runner.py` gives a function whose
+  return type has no default value (`ToonDoc`) the body `{ while true { } }` instead of none.
+- **A call whose literal argument breaks a `@pre` compiled without a word** — *a CON-001 warning since
+  `2026-12-28-1`* (`tests/fx/diag/pre_literal_warn_pass`). Not covered: a `@pre` with a quantifier or a
+  call in it, a list or map literal, and a call of another file's function.
 - **ENTRY-001's hint for `fn weight(x: Int) -> Int;` was wrong** — *fixed 2026-12-28.* It said the `;`
-  comes after a `}`, and there is none. `;;` and a `;` that opens the file were told the same. Each case
-  has its own message now (`tests/fx/entry/entry_semicolon_after_header_fail`, `entry_extra_semicolon_fail`).
+  comes after a `}`, and there is none. `;;` and a `;` that opens the file were told the same and have
+  their own message now (`tests/fx/entry/entry_extra_semicolon_fail`). The header is SYN-001 since D152.
 - **SCOPE-001 had no hint for `PI`, `atan`, `ignore` or `map_len`** — *fixed 2026-12-28.* The first three
   are 28 of the 100 names recorded in the I9-F runs of 2026-12-14 to 16. Their siblings `pi`, `M_PI`,
   `asin`, `acos`, `log` and `map_size` had none either and have one now

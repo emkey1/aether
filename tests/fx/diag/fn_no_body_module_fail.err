@@ -1,0 +1,2 @@
+fn_no_body_module_fail.aether:3: [SYN-001]
+`fn edge` has no body.
