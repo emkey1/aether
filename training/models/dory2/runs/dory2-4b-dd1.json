@@ -379,6 +379,22 @@
     ]
    },
    "note": "dd1 repeats across the machines and v1 does not: v1's first-machine run (799) is 15 to 17 tasks above both second-machine runs. A repeat of v1 on the first machine is to show whether that run was high. Same trained weights throughout, so this checks the measurement, not the training seed."
+  },
+  "deeper_loops": {
+   "loops4": {
+    "date": "2026-12-28",
+    "dd1_first": 866,
+    "v1_first": 870,
+    "difference_points": -0.39,
+    "interval_95": [
+     -2.25,
+     1.37
+    ],
+    "gained": 43,
+    "lost": 47,
+    "sign_test_p": 0.752,
+    "verdict": "no readable difference; a cost of up to 2.25 points is still possible"
+   }
   }
  },
  "reading_deeper_loops": {
