@@ -7,7 +7,8 @@ unsandboxed only inside this test (the tool itself always uses the harness's
 sandbox). Covers the reply parser, output comparison, feature detection, the
 oracle's verdicts, and generate -> oracle -> report end to end, resume included;
 and I9-F: a spec writer's run -> oracle -> freeze -> programs for the frozen
-specifications -> the paired report.
+specifications -> the paired report; and the tool lap (arms a0, a1, a2): the
+request parser, the turn prompt, and runs of every arm through to the report.
 
 Run standalone:  python3 bench/test_open_programs_offline.py
 """
@@ -355,6 +356,178 @@ def test_fixed_end_to_end() -> None:
             raise AssertionError("a changed fixed-spec file was used")
         except SystemExit as stop:
             assert "does not match" in str(stop), stop
+
+
+TOOL_MOCK = textwrap.dedent(
+    """\
+    import os, pathlib, re, sys
+    prompt = pathlib.Path(sys.argv[1]).read_text()
+    seed = int(os.environ.get("AETHER_BENCH_SEED") or 0)
+    n = int(re.search(r"Print the word hello(\\d+)", prompt).group(1))
+    if "Tools:" not in prompt:                    # arm a0: today's first attempt
+        print("//! write hello")
+        print(f"//! print {n}")
+        print("__AETHER_BENCH_END__")
+        sys.exit(0)
+    turn = prompt.count("[Your reply ")
+    has_piece = "- check_piece:" in prompt
+    print(f"Thinking it over (seed {seed}).")      # prose before the request is tolerated
+    if "First" in prompt:
+        if turn == 0:
+            print("TOOL: check_program")
+            print("```aether")
+            print(f"//! print hello{n}")
+            print("```")
+        elif turn == 1 and has_piece:
+            print("**TOOL: check_piece**")
+            print("fn f() -> Int {")
+            print('  //! diag [{"severity":"error","code":"SCOPE-001","line":3,"message":"identifier \\'heavy\\' not in scope."}]')
+            print("  ret heavy(1);")
+            print("  //! exit 1")
+            print("}")
+            print("CONTEXT:")
+            print("fn g() -> Int")
+        elif turn == 1:
+            print("TOOL: run_program")
+            print(f"//! print hello{n}")
+        else:
+            print("//! write hello")
+            print(f"//! print {n}")
+    else:                                         # never stops asking: an overrun
+        if turn == 0:
+            print("TOOL: check_piece")
+            print("fn f() -> Int {\\n  //! print x\\n  ret 1;\\n}")
+            print("CONTEXT:")
+        else:
+            print("TOOL: run_program")
+            print("//! print wrong")
+    print("__AETHER_BENCH_END__")
+    """
+)
+
+
+def test_parse_tool_request() -> None:
+    assert op.parse_tool_request("fn main() -> Void { ret; }\n__AETHER_BENCH_END__") is None
+    assert op.parse_tool_request(None) is None
+    req = op.parse_tool_request("<think>x</think>\nLet me check.\n`TOOL: check_program`\n```aether\nfn main() -> Void { ret; }\n```\n"
+                                "__AETHER_BENCH_END__\ntrailing")
+    assert req == {"tool": "check_program", "program": "fn main() -> Void { ret; }"}, req
+    req = op.parse_tool_request("TOOL: check_piece\nfn f() -> Int { ret g(); }\n**CONTEXT:**\nfn g() -> Int\n")
+    assert req == {"tool": "check_piece", "piece": "fn f() -> Int { ret g(); }", "context": "fn g() -> Int"}, req
+    # code on the CONTEXT: line itself belongs to the context (Dory 2.0 4B wrote it so, smoke run 2026-12-28)
+    req = op.parse_tool_request("TOOL: check_piece\nfn f() -> Int { ret n; }\nCONTEXT: let n: Int = 3;\nfn g() -> Int\n")
+    assert req == {"tool": "check_piece", "piece": "fn f() -> Int { ret n; }", "context": "let n: Int = 3;\nfn g() -> Int"}, req
+    req = op.parse_tool_request("## TOOL: check_piece\nfn f() -> Int { ret 1; }\n")
+    assert req == {"tool": "check_piece", "piece": "fn f() -> Int { ret 1; }", "context": ""}, req
+    assert op.parse_tool_request("TOOL: frobnicate\nx")["tool"] == "frobnicate"
+    # a TOOL: inside a line of code is not a request
+    assert op.parse_tool_request('fn main() -> Void { fx { println("TOOL: x"); } }') is None
+
+
+def test_tool_prompt() -> None:
+    base = "You are writing Aether code.\n\nTask:\nPrint hi.\n\nExpected stdout:\nhi\n\nAether source:\n"
+    p1 = op.tool_prompt(base, op.ARMS["a1"], 3, [], 3)
+    p2 = op.tool_prompt(base, op.ARMS["a2"], 3, [], 3)
+    assert "Aether source:" not in p1 and p1.startswith("You are writing Aether code.") and p1.endswith("Your reply:\n")
+    assert "Expected stdout:\nhi\n" in p1 and "Tool calls left: 3." in p1
+    d1, d2 = p1.splitlines(), p2.splitlines()
+    assert [ln for ln in d2 if ln not in d1] == ["- " + op.TOOL_DESCRIPTIONS["check_piece"]], "the arms differ only in the tool list"
+    turns = [{"turn": i, "request": {"tool": "check_program", "program": "x" * 9000}, "result": f"result {i}"}
+             for i in range(5)]
+    last = op.tool_prompt(base, op.ARMS["a1"], 5, turns, 0)
+    assert "No tool calls are left" in last and "[Your reply 5]" in last and "result 4" in last
+    assert "earlier tool calls omitted]" in last and "[Your reply 1]" not in last, "the oldest turns go first"
+    assert len(last) < op.TRANSCRIPT_LIMIT + len(base) + 2000
+    assert last.count("...[truncated]...") >= 1, "an echoed input is capped"
+
+
+def test_tool_lap_end_to_end() -> None:
+    with tempfile.TemporaryDirectory() as d:
+        tmp = pathlib.Path(d)
+        p = write_setup(tmp)
+        cats = op.load_categories(p["cats"])
+        specs = []
+        for cat, title in (("first", "Say First 0"), ("second", "Say Second 0")):
+            s = {"id": f"{cat}-00", "category": cat, "index": 0, "title": title,
+                 "specification": "Print the word hello0.", "expected_stdout": "hello0\n"}
+            s["spec_sha256"] = op.spec_sha256(s)
+            specs.append(s)
+        frozen = tmp / "fixed.json"
+        frozen.write_text(json.dumps({"schema": op.FIXED_SCHEMA, "version": "t-fixed", "categories_sha256": cats["_sha256"],
+                                      "writer": {"model": "w", "docs": "none"}, "oracle": {"models": ["x", "y"]},
+                                      "per_category": 1, "specs": specs}))
+        (tmp / "tool_mock.py").write_text(TOOL_MOCK)
+        p["model"].write_text(json.dumps({"destinations": [{
+            "id": "under-test", "type": "command", "model": "mock-model", "request_timeout_seconds": 60,
+            "command_template": f"{sys.executable} {tmp / 'tool_mock.py'} {{prompt_file}}"}]}))
+        fake = tmp / "aether"
+        fake.write_text(f"#!/bin/sh\nexec {sys.executable} {FAKE_AETHER} \"$@\"\n")
+        fake.chmod(0o755)
+        common = ["generate", "--categories", str(p["cats"]), "--destinations-config", str(p["model"]),
+                  "--aether-bin", str(fake), "--sandbox-deny", "", "--specs", str(frozen)]
+        try:
+            op.main(common[:-2] + ["--arm", "a1", "--out", str(tmp / "open.json")])
+            raise AssertionError("a tool arm ran without --specs")
+        except SystemExit as stop:
+            assert "takes --specs" in str(stop), stop
+        outs = {arm: tmp / f"{arm}.json" for arm in ("a0", "a1", "a2")}
+        for arm, out in outs.items():
+            assert op.main(common + ["--arm", arm, "--tool-calls", "2", "--out", str(out)]) == 0, arm
+        r0 = json.loads(outs["a0"].read_text())
+        assert "arm" not in r0 and "tools" not in r0, "a0 writes today's header, so earlier runs resume unchanged"
+        assert "turns" not in r0["items"]["first-00"] and r0["items"]["first-00"]["grade"]["prints_spec"]
+        r1, r2 = json.loads(outs["a1"].read_text()), json.loads(outs["a2"].read_text())
+        assert r1["arm"] == "a1" and r1["tools"] == ["check_program", "run_program"] and r1["tool_calls_max"] == 2
+        assert r2["tools"] == ["check_program", "run_program", "check_piece"] and r2["tool_protocol"] == op.TOOL_PROTOCOL
+        assert r1["mode"] == "fixed", "a tool run pairs with a0 in the fixed report"
+
+        f1 = r1["items"]["first-00"]
+        assert [t["tool"] for t in f1["turns"]] == ["check_program", "run_program"] and f1["tool_calls"] == 2
+        assert f1["turns"][0]["result"] == "check_program: compiles", f1["turns"][0]["result"]
+        assert f1["turns"][1]["result"].startswith("run_program: exit status 0\nstdout:\nhello0\n")
+        assert [f"seed {42 + i}" in t["reply"]["text"] for i, t in enumerate(f1["turns"])] == [True, True]
+        assert "seed 44" in f1["program_reply"]["text"], "turn t uses the program call's seed + t"
+        assert f1["grade"]["prints_spec"] and f1["source_code"] == "Thinking it over (seed 44).\n//! write hello\n//! print 0"
+        s1 = r1["items"]["second-00"]
+        assert s1["turns"][0]["result"].startswith("no tool named check_piece here"), s1["turns"][0]["result"]
+        assert s1["overrun"] and s1["grade"]["no_program"] and s1["tool_calls"] == 2, "a request on the last turn is no program"
+
+        f2 = r2["items"]["first-00"]
+        assert [t["tool"] for t in f2["turns"]] == ["check_program", "check_piece"]
+        piece = f2["turns"][1]
+        assert piece["request"]["context"] == "fn g() -> Int", piece["request"]
+        assert "piece line 3: [SCOPE-001]" in piece["result"] and "not in scope: heavy, called with 1 argument." in piece["result"]
+        assert piece["meta"]["stubbed"] == ["g"] and not piece["meta"]["ok"], piece["meta"]
+        s2 = r2["items"]["second-00"]
+        assert s2["turns"][0]["result"].startswith("check_piece: compiles") and s2["turns"][0]["meta"]["ok"]
+
+        try:  # a resume under another arm is refused
+            op.main(common + ["--arm", "a2", "--tool-calls", "2", "--out", str(outs["a1"])])
+            raise AssertionError("an a1 run was resumed as a2")
+        except SystemExit as stop:
+            assert "arm differs" in str(stop), stop
+        try:
+            op.main(common + ["--arm", "a1", "--tool-calls", "3", "--out", str(outs["a1"])])
+            raise AssertionError("a run was resumed under another budget")
+        except SystemExit as stop:
+            assert "tool_calls_max differs" in str(stop), stop
+
+        js, md = tmp / "t.json", tmp / "t.md"
+        rc = op.main(["report", "--categories", str(p["cats"]), "--specs", str(frozen), "--run", str(outs["a0"]),
+                      "--run", str(outs["a1"]), "--run", str(outs["a2"]), "--names", "a0", "a1", "a2",
+                      "--pair", "a2:a1", "--pair", "a1:a0", "--out-json", str(js), "--out-md", str(md)])
+        assert rc == 0, rc
+        rep = json.loads(js.read_text())
+        assert rep["runs"]["a1"]["summary"]["passes"] == 1 and rep["runs"]["a1"]["summary"]["no_program"] == 1
+        row = [x for x in rep["runs"]["a2"]["rows"] if x["id"] == "first-00"][0]
+        assert row["tool_calls"] == 2 and row["tools_called"] == ["check_program", "check_piece"] and row["check_piece_ok"] == 0
+        assert "tool_calls" not in rep["runs"]["a0"]["rows"][0]
+        text = md.read_text()
+        assert "reported, not deciding, until a decision row adopts the tool lap" in text, text
+        # an a1 call of check_piece, a tool a1 does not have, is counted under its name (and answered as unknown)
+        assert "| a1 | a1 (2) | 4 | 2.00 | 2 of 2 (100%) | 1 | 2 | 1 (0) | 1 | 1 of 2 | not reported | 0 min |" in text, text
+        assert "| a2 | a2 (2) | 4 | 2.00 | 2 of 2 (100%) | 1 | 1 | 2 (1) | 1 | 1 of 2 | not reported | 0 min |" in text, text
+        assert rep["runs"]["a0"]["summary"]["passes"] == 2 and rep["pairs"]["a1:a0"]["old_only"] == 1
 
 
 if __name__ == "__main__":

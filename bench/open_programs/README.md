@@ -165,6 +165,35 @@ comparisons across families are reported, not deciding.
 **The I9-F specifications never become training data and are never read for
 task writing.**
 
+## The tool lap (built 2026-12-28; reported, not deciding)
+
+The tool lap measures whether checking a piece of a program while writing it
+helps (`docs/proposals/2026-12-28-piece-checking.md`). It is I9-F with tools:
+before its final program the model may call tools through a plain-text
+protocol, so it works with every destination kind. Each turn is one prompt: the
+first-attempt prompt, the tool list, the earlier calls with their results, and
+the calls left. A reply with a line `TOOL: <name>` asks for a tool; any other
+reply is the final program, graded as in I9-F. A tool call on the last turn
+counts as no program. Turn t uses the program call's seed plus t, at its
+temperature.
+
+| Arm | Tools |
+|---|---|
+| a0 | none: the I9-F first attempt, byte for byte, so an I9-F run with the same model, guide and grader is an a0 run |
+| a1 | `check_program` (compile, no run), `run_program` (compile and run as the grader does) |
+| a2 | a1's tools and `check_piece` (`tools/aether_runner.py`): declarations checked against the program so far or signatures, with the context's function bodies stubbed |
+
+The arms' prompts differ only in the tool list. a2 against a1 is the measure of
+`check_piece`; a1 against a0 is the measure of tools at all. The report adds a
+tool-use table (calls by tool, overruns, passes after a tool call, tokens).
+
+```sh
+python3 tools/aether_open_programs.py generate --specs bench/open_programs/fixed-20261214.json \
+    --destinations-config DEST.json --docs none --aether-bin build/aether --arm a2 --tool-calls 6 --out MODEL.a2.json
+python3 tools/aether_open_programs.py report --specs bench/open_programs/fixed-20261214.json \
+    --run MODEL.a0.json --run MODEL.a1.json --run MODEL.a2.json --names a0 a1 a2 --pair a2:a1 --pair a1:a0
+```
+
 ## Policy and ledger
 
 - The programs and specifications are model outputs. They do not become training
@@ -182,6 +211,7 @@ task writing.**
 | 2026-12-14 | I9-F: 440 specifications written, judged under `oracle-20261213.json` and again under `oracle-20261214.json`; 280 frozen (above) | writer `deepseek/deepseek-v4.1-flash` with the medium guide; judges Mistral Large 3 and Qwen3.8-Flash | `fixed-20261214.json`, `fixed-20261214/` |
 | 2026-12-14 | I9-F programs, queued on the training host: Gemma v5, seed 42, v4 and the published v3; Qwen4 v2, the published v1 with no guide and with the medium guide, and the untrained base with the medium guide; Flash-Next v2 and the published v1 | as listed | `runs-fixed-20261214/` (results at the end) |
 | 2026-12-15 | I9-F programs for inspection and one more seed: Gemma v5 at step 800 and Qwen4 v2 at step 375 (the lowest eval loss), and Qwen4 v2 trained again at seed 42 (owner: "Yes, train one") | as listed | `runs-fixed-20261214/` |
+| 2026-12-28 | smoke runs of the tool lap (arms a0, a1, a2), the first specification of each category (7), not results. `qwen3.5-9b-mlx` made no tool call in a1 (a2 was stopped). Dory 2.0 4B, thinking off, called tools on 13 of 14 tool-arm programs, often repeating one request until the budget ran out. Its first a2 run showed a parser bug (code on the `CONTEXT:` line), fixed and run again. Passes: a0 5, a1 6, a2 6 of 7 | `qwen3.5-9b-mlx` and Dory 2.0 4B (Q4_K_M), medium guide, 1.21 grader | not kept |
 
 ## First measured run (2026-12-12)
 
