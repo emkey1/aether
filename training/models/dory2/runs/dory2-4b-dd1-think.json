@@ -15,5 +15,46 @@
   "large": "a gain of 5 points or more would mean the next training should include reasoning, as each arm is about 150 tasks short of full marks.",
   "also": "output tokens per task and the time taken, and how many answers were cut at the limit.",
   "limits": "the arms differ in temperature as well as reasoning, each at the setting it would be used with; one run an arm; no guide, so it says nothing about reasoning with a guide."
+ },
+ "result": {
+  "date": "2026-12-28",
+  "tasks": 1022,
+  "reasoning_first": 782,
+  "no_reasoning_first": 858,
+  "difference_points": -7.44,
+  "interval_95": [
+   -10.67,
+   -4.21
+  ],
+  "gained": 110,
+  "lost": 186,
+  "sign_test_p": 1.2e-05,
+  "verdict": "reasoning hurts at loops 4, first attempts, no guide; the rule for including reasoning in the next training is not met",
+  "failure_classes": {
+   "reasoning": {
+    "coded_error": 199,
+    "silent_wrong": 41
+   },
+   "no_reasoning": {
+    "coded_error": 50,
+    "silent_wrong": 114
+   }
+  },
+  "what_changed": "Reasoning cuts wrong outputs from 114 to 41 and raises compile errors from 50 to 199. Of the 1,026 raw cases, the first code is FX-001 (println outside an fx block) in 99 reasoning failures and in none without reasoning; SYN-001 38 against 7. So it works the problem out better and forgets the language's form. 970 of the 1,026 raw cases are solved by at least one arm.",
+  "tokens_per_task": {
+   "reasoning_mean": 3665,
+   "reasoning_median": 3068,
+   "no_reasoning_mean": 355
+  },
+  "minutes": {
+   "reasoning": 103
+  },
+  "cut_at_the_limit": 1,
+  "reasoning_never_closed": {
+   "count": 42,
+   "solved": 10,
+   "note": "41 of them ended by themselves"
+  },
+  "not_tested": "whether a repair round, which shows the model the FX-001 message, or a guide turns this into a gain"
  }
 }

@@ -430,6 +430,18 @@
     "sign_test_p": 0.00904
    },
    "note": "v1 at loops 2 has now scored 799 and 791 on the first machine and 782 and 784 on the second, so the 799 behind the primary reading was its highest of four runs; dd1 scored 823 and 826."
+  },
+  "loops4_second_machine": {
+   "date": "2026-12-28",
+   "tasks": 1022,
+   "dd1_first": 858,
+   "v1_first": 861,
+   "difference_points": -0.29,
+   "interval_95": [
+    -2.15,
+    1.57
+   ],
+   "reading": "no readable difference, as on the first machine"
   }
  },
  "reading_deeper_loops": {
