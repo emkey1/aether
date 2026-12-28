@@ -10,6 +10,7 @@
  * call hintLinesReset() first, so a new program is always indexed afresh. */
 
 #include "core/globals.h"
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -60,6 +61,27 @@ static inline const char *hintLineAt(const char *src, int line) {
     if (line < 1 || line > h->n) return NULL;
     const char *c = h->starts[line - 1];
     return *c ? c : NULL;
+}
+
+/* The number that starts at *pc, which goes past its digits. What is longer than nine digits is only "large". */
+static inline int hintNumber(const char **pc, const char *end) {
+    int n = 0;
+    for (; *pc < end && **pc >= '0' && **pc <= '9'; (*pc)++) {
+        if (n < 100000000) n = n * 10 + (**pc - '0');
+    }
+    return n;
+}
+
+/* The sum and the difference of numbers from the program, as `i <= 10` is `..11`. A number at the end of an Int's
+ * range, or past it, stays at the end: the program hears of that number itself. */
+static inline long hintPlus(long a, long b) {
+    long r;
+    return !__builtin_add_overflow(a, b, &r) ? r : b < 0 ? LONG_MIN : LONG_MAX;
+}
+
+static inline long hintMinus(long a, long b) {
+    long r;
+    return !__builtin_sub_overflow(a, b, &r) ? r : b < 0 ? LONG_MAX : LONG_MIN;
 }
 
 #endif

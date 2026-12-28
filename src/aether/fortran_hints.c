@@ -1241,6 +1241,7 @@ static bool xlText(FBuf *o, const char *c, const char *e) {
 }
 
 static bool xlExpr(FCtx *cx, int l, FBuf *o, const char *a, const char *b, bool inIndex) {
+    if (pscalStackLow()) return false;
     trimSp(&a, &b);
     for (const char *c = a; c < b;) {
         if (*c == '\'' || *c == '"') {
@@ -2703,6 +2704,7 @@ static bool hbDeclared(HCtx *cx, const char *name) {
 
 /* the type of a value: a literal's, or a name's from its `let` */
 static const char *hbTypeOf(HCtx *cx, const char *a, const char *b) {
+    if (pscalStackLow()) return NULL;
     trimSp(&a, &b);
     if (a >= b) return NULL;
     if (*a == '"') return "Text";

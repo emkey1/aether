@@ -329,6 +329,7 @@ static const char *typeClose(const char *lt, const char *b) {
 
 /* Dart's type [a, b) in Aether's words: `List<double>` is `Real[]`. */
 static bool daType(const char *a, const char *b, char *out, size_t n) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (b > a && b[-1] == '?') b--;
     static const struct {
@@ -676,6 +677,7 @@ static bool xlMember(char *p, size_t pn, char *pt, size_t ptn, const char *d, co
 
 /* One operand at c: a prefix, a value and what follows it; *end past it. */
 static bool xlOperand(DaBuf *o, const char *c, const char *b, const char **end, char *ty, size_t tn) {
+    if (pscalStackLow()) return false;
     char p[1400], pt[72] = "";
     DaBuf pb;
     binit(&pb, p, sizeof(p));
@@ -1062,6 +1064,7 @@ static const char *topAssign(const char *a, const char *b, char *opc) {
 static bool xlHead(DaBuf *o, const char *a, const char *b, const char **rest, bool record, int line);
 
 static bool xlStmt(DaBuf *o, const char *a, const char *b) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return true;
     if (spanIs(a, b, "continue") || spanIs(a, b, "break")) {

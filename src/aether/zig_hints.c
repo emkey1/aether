@@ -356,6 +356,7 @@ static void elemOf(const char *t, char *out, size_t n) {
 
 /* a Zig type in Aether's words */
 static bool zigType(ZCx *cx, const char *a, const char *b, char *out, size_t n) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return false;
     static const char *const ints[] = { "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64",
@@ -554,6 +555,7 @@ static const char *xStd(ZCx *cx, const char *c, const char *b, ZBuf *o, char *ty
 
 /* an operand with its `.field`, `[i]` and calls; `*getMap`/`*getKey` set by a map's `.get(k)` */
 static const char *xPostfix(ZCx *cx, const char *c, const char *b, ZBuf *o, char *ty) {
+    if (pscalStackLow()) return NULL;
     c = skipSp(c, b);
     if (c >= b) return NULL;
     char pb_[ZB];
@@ -849,6 +851,7 @@ static const char *xPostfix(ZCx *cx, const char *c, const char *b, ZBuf *o, char
 }
 
 static const char *xUnary(ZCx *cx, const char *c, const char *b, ZBuf *o, char *ty) {
+    if (pscalStackLow()) return NULL;
     c = skipSp(c, b);
     if (c < b && *c == '!' && !(c + 1 < b && c[1] == '=')) {
         bput(o, "!");
@@ -889,6 +892,7 @@ static int opAt(const char *c, const char *b, const char **text, int *len) {
 }
 
 static const char *xBinary(ZCx *cx, const char *c, const char *b, int minPrec, ZBuf *o, char *ty) {
+    if (pscalStackLow()) return NULL;
     char lb[ZB], lt[64];
     ZBuf lo;
     binit(&lo, lb, sizeof(lb));
@@ -1323,7 +1327,7 @@ static int xDecl(ZCx *cx, const char *a, const char *b, ZBuf *o, char *why, size
             while (te < ib && isdigit((unsigned char)*te)) te++;
             if (te != ib || te == ta) return ZG_Z_FAIL;
             times = atoi(ta);
-            if (times < 1 || times * n > 32) return ZG_Z_FAIL;
+            if (times < 1 || times > 32 || times * n > 32) return ZG_Z_FAIL;
         }
         char items[ZB];
         ZBuf io;
@@ -1740,6 +1744,7 @@ static int xSort(ZCx *cx, const char *a, const char *b, ZBuf *o) {
 }
 
 static int xStmt(ZCx *cx, const char *a, const char *b, ZBuf *o, char *why, size_t wn) {
+    if (pscalStackLow()) return ZG_Z_FAIL;
     trim(&a, &b);
     while (b > a && b[-1] == ';') {
         b--;

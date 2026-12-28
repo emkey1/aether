@@ -262,6 +262,7 @@ static bool vbType(const char *a, const char *b, VT *t, bool *isNew) {
     trimSp(&a, &b);
     *isNew = false;
     memset(t, 0, sizeof(*t));
+    if (pscalStackLow()) return false;
     if (kw(a, b, "New")) {
         *isNew = true;
         a = skipSp(a + 3, b);
@@ -319,6 +320,7 @@ static bool vbType(const char *a, const char *b, VT *t, bool *isNew) {
 static bool aethType(const char *a, const char *b, VT *t) {
     trimSp(&a, &b);
     memset(t, 0, sizeof(*t));
+    if (pscalStackLow()) return false;
     if (b - a > 2 && b[-1] == ']' && b[-2] == '[') {
         if (!aethType(a, b - 2, t) || t->shape != VS_SCALAR) return false;
         t->shape = VS_LIST;
@@ -779,9 +781,8 @@ static int formatPieces(VCtx *cx, const char *fa, const char *fb, const char **p
     for (const char *c = s; c < e; c++) {
         if (*c != '{') continue;
         const char *z = c + 1;
-        long idx = 0;
         if (z >= e || !isdigit((unsigned char)*z)) return -1;
-        while (z < e && isdigit((unsigned char)*z)) idx = idx * 10 + (*z++ - '0');
+        long idx = hintNumber(&z, e);
         const char *fmt = NULL, *fe = NULL;
         if (z < e && *z == ':') {
             fmt = z + 1;
@@ -1320,6 +1321,7 @@ static bool xlCmp(VCtx *cx, const char *a, const char *b, VBuf *o, VT *t) {
 }
 
 static bool xlNot(VCtx *cx, const char *a, const char *b, VBuf *o, VT *t) {
+    if (pscalStackLow()) return false;
     trimSp(&a, &b);
     if (!kw(a, b, "Not")) return xlCmp(cx, a, b, o, t);
     char x[600];
@@ -1333,6 +1335,7 @@ static bool xlNot(VCtx *cx, const char *a, const char *b, VBuf *o, VT *t) {
 }
 
 static bool xlExpr(VCtx *cx, const char *a, const char *b, VBuf *o, VT *t) {
+    if (pscalStackLow()) return false;
     trimSp(&a, &b);
     if (a >= b) return false;
     static const char *const ops[] = { "OrElse", "Or", "AndAlso", "And" };
@@ -2238,6 +2241,7 @@ static int primKind(VCtx *cx, const char *a, const char *b) {
 }
 
 static void rsSpan(VCtx *cx, const char *a, const char *b, VBuf *o, RState *st, bool cond, bool print) {
+    if (pscalStackLow()) o->ok = false;
     int depth = 0;
     const char *c = a, *wrapEnd = NULL;
     while (c < b && o->ok) {

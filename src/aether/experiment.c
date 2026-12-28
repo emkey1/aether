@@ -106,15 +106,21 @@ const char *aetherDumpTypesTarget(void) {
 /* ------------------------------------------------------------------ */
 
 static PSCAL_THREAD_LOCAL FILE *g_log = NULL;
+static PSCAL_THREAD_LOCAL int g_logTried = 0;
 
 static FILE *experimentLog(void) {
-    static PSCAL_THREAD_LOCAL int opened = 0;
-    if (!opened) {
+    if (!g_logTried) {
         const char *path = getenv("AETHER_EXPERIMENT_LOG");
-        opened = 1;
+        g_logTried = 1;
         if (path && *path) g_log = fopen(path, "a");
     }
     return g_log;
+}
+
+static void experimentLogDone(void) {
+    if (g_log) fclose(g_log);
+    g_log = NULL;
+    g_logTried = 0;
 }
 
 static const char *useName(AetherUseKind k) {
@@ -209,10 +215,10 @@ static void rememberRewrite(DivCtx *c, const AST *e) {
 }
 
 static int containsRewrite(const DivCtx *c, const AST *n) {
-    if (!n) return 0;
+    if (!n || astNoRoomFor(n)) return 0;
     for (int i = 0; i < c->count; i++)
         if (c->rewritten[i] == n) return 1;
-    if (containsRewrite(c, n->left) || containsRewrite(c, n->right) || containsRewrite(c, n->extra))
+    if (containsRewrite(c, astOwnLeft(n)) || containsRewrite(c, n->right) || containsRewrite(c, n->extra))
         return 1;
     for (int i = 0; i < n->child_count; i++)
         if (containsRewrite(c, n->children[i])) return 1;
@@ -403,7 +409,7 @@ typedef struct {
 } ArrParam;
 
 static void arrCollectReturns(const AST *n, ArrParam *ps, int np) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return;
     /* `ret p;`, a tuple slot `__aether_retobj_N.itemK = p;`, or the @post
      * lowering's `__aether_post_N = p;` */
@@ -418,7 +424,7 @@ static void arrCollectReturns(const AST *n, ArrParam *ps, int np) {
     }
     for (int i = 0; v && i < np; i++)
         if (sameName(ps[i].name, v)) ps[i].returned = 1;
-    arrCollectReturns(n->left, ps, np);
+    arrCollectReturns(astOwnLeft(n), ps, np);
     arrCollectReturns(n->right, ps, np);
     arrCollectReturns(n->extra, ps, np);
     for (int i = 0; i < n->child_count; i++) arrCollectReturns(n->children[i], ps, np);
@@ -495,7 +501,7 @@ static void arrReport(const ArrCtx *c, ArrParam *p, const char *kind, int line) 
 }
 
 static void arrScanWrites(const AST *n, const ArrCtx *c, ArrParam *ps, int np) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return;
     if (n->type == AST_ASSIGN && n->left) {
         const AST *lv = n->left;
@@ -537,7 +543,7 @@ static void arrScanWrites(const AST *n, const ArrCtx *c, ArrParam *ps, int np) {
             arrReport(c, &ps[i], indices > 0 ? "nested" : "resize", nodeLineOf(n));
         }
     }
-    arrScanWrites(n->left, c, ps, np);
+    arrScanWrites(astOwnLeft(n), c, ps, np);
     arrScanWrites(n->right, c, ps, np);
     if (n->type == AST_NEW && n->extra && n->extra->type == AST_COMPOUND) {
         /* `new T { heights: heights }`: each init is ASSIGN(field-name VARIABLE,
@@ -568,7 +574,7 @@ static int arrFnIsPure(const AST *fn) {
 }
 
 static void arrWalkFunctionsMode(const AST *n, AetherArraysRule rule, int asError) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) &&
         (n->right || n->extra)) {
         ArrParam ps[64];
@@ -605,7 +611,7 @@ static void arrWalkFunctionsMode(const AST *n, AetherArraysRule rule, int asErro
             arrScanWrites(body, &c, ps, np);
         }
     }
-    arrWalkFunctionsMode(n->left, rule, asError);
+    arrWalkFunctionsMode(astOwnLeft(n), rule, asError);
     arrWalkFunctionsMode(n->right, rule, asError);
     arrWalkFunctionsMode(n->extra, rule, asError);
     for (int i = 0; i < n->child_count; i++) arrWalkFunctionsMode(n->children[i], rule, asError);
@@ -635,12 +641,12 @@ void aetherValidateArrayParamWrites(AST *root) {
 static const char *arrArgRoot(const AST *a);
 
 static const AST *arrFindDecl(const AST *n, const char *name) {
-    if (!n) return NULL;
+    if (!n || astNoRoomFor(n)) return NULL;
     if (n->token && sameName(n->token->value, name) &&
         ((n->type == AST_FUNCTION_DECL && n->extra) || (n->type == AST_PROCEDURE_DECL && n->right)))
         return n;
     const AST *r;
-    if ((r = arrFindDecl(n->left, name)) || (r = arrFindDecl(n->right, name)) ||
+    if ((r = arrFindDecl(astOwnLeft(n), name)) || (r = arrFindDecl(n->right, name)) ||
         (r = arrFindDecl(n->extra, name)))
         return r;
     for (int i = 0; i < n->child_count; i++)
@@ -666,7 +672,7 @@ static const AST *arrParamDecl(const AST *fn, int idx, const char **pname) {
 /* Does a body change `p`: an assignment into it, or a call that hands it to a
  * by-reference parameter (D122's `partition(xs, lo, hi)`)? */
 static int arrChanges(const AST *root, const AST *n, const char *p) {
-    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return 0;
+    if (!n || astNoRoomFor(n) || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return 0;
     if (n->type == AST_ASSIGN && sameName(arrArgRoot(n->left), p)) return 1;
     if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value && !isUnaliasCopy(n, p)) {
         const AST *g = NULL;
@@ -678,7 +684,7 @@ static int arrChanges(const AST *root, const AST *n, const char *p) {
             if (d && d->by_ref) return 1;
         }
     }
-    if (arrChanges(root, n->left, p) || arrChanges(root, n->right, p) || arrChanges(root, n->extra, p))
+    if (arrChanges(root, astOwnLeft(n), p) || arrChanges(root, n->right, p) || arrChanges(root, n->extra, p))
         return 1;
     for (int i = 0; i < n->child_count; i++)
         if (arrChanges(root, n->children[i], p)) return 1;
@@ -687,15 +693,15 @@ static int arrChanges(const AST *root, const AST *n, const char *p) {
 
 /* How often `v` is named in a body, the lowering's un-alias copies left out. */
 static int arrNamed(const AST *n, const char *v) {
-    if (!n || (n->type == AST_PROCEDURE_CALL && isUnaliasCopy(n, v))) return 0;
+    if (!n || astNoRoomFor(n) || (n->type == AST_PROCEDURE_CALL && isUnaliasCopy(n, v))) return 0;
     int c = sameName(varName(n), v) ? 1 : 0;
-    c += arrNamed(n->left, v) + arrNamed(n->right, v) + arrNamed(n->extra, v);
+    c += arrNamed(astOwnLeft(n), v) + arrNamed(n->right, v) + arrNamed(n->extra, v);
     for (int i = 0; i < n->child_count; i++) c += arrNamed(n->children[i], v);
     return c;
 }
 
 static void arrDroppedWalk(const AST *root, const AST *body, const AST *n) {
-    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return;
+    if (!n || astNoRoomFor(n) || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return;
     const AST *call = n->type == AST_VAR_DECL ? n->left : NULL;
     if (call && call->type == AST_PROCEDURE_CALL && call->token && call->token->value &&
         !strchr(call->token->value, '.') && strncmp(call->token->value, "__aether_", 9) != 0) {
@@ -723,19 +729,19 @@ static void arrDroppedWalk(const AST *root, const AST *body, const AST *n) {
             }
         }
     }
-    arrDroppedWalk(root, body, n->left);
+    arrDroppedWalk(root, body, astOwnLeft(n));
     arrDroppedWalk(root, body, n->right);
     arrDroppedWalk(root, body, n->extra);
     for (int i = 0; i < n->child_count; i++) arrDroppedWalk(root, body, n->children[i]);
 }
 
 static void arrDroppedFunctions(const AST *root, const AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) {
         const AST *body = n->type == AST_FUNCTION_DECL ? n->extra : n->right;
         if (body) arrDroppedWalk(root, body, body);
     }
-    arrDroppedFunctions(root, n->left);
+    arrDroppedFunctions(root, astOwnLeft(n));
     arrDroppedFunctions(root, n->right);
     arrDroppedFunctions(root, n->extra);
     for (int i = 0; i < n->child_count; i++) arrDroppedFunctions(root, n->children[i]);
@@ -789,7 +795,7 @@ static const char *arrArgRoot(const AST *a) {
  * function? Then the callee's writes are this function's writes too: a
  * quicksort that only writes its array through `swap(a, i, j)`. */
 static int arrPassedToRef(const AST *n, const char *name, const ArrRefMark *marks, int nmarks) {
-    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return 0;
+    if (!n || astNoRoomFor(n) || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return 0;
     if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value) {
         for (int m = 0; m < nmarks; m++) {
             if (!sameName(marks[m].fn, n->token->value) || marks[m].nparams != n->child_count) continue;
@@ -797,7 +803,7 @@ static int arrPassedToRef(const AST *n, const char *name, const ArrRefMark *mark
                 if ((marks[m].marks & (1ULL << k)) && sameName(arrArgRoot(n->children[k]), name)) return 1;
         }
     }
-    if (arrPassedToRef(n->left, name, marks, nmarks) || arrPassedToRef(n->right, name, marks, nmarks) ||
+    if (arrPassedToRef(astOwnLeft(n), name, marks, nmarks) || arrPassedToRef(n->right, name, marks, nmarks) ||
         arrPassedToRef(n->extra, name, marks, nmarks))
         return 1;
     for (int i = 0; i < n->child_count; i++)
@@ -806,7 +812,7 @@ static int arrPassedToRef(const AST *n, const char *name, const ArrRefMark *mark
 }
 
 static void arrMarkByRef(AST *n, ArrRefMark *marks, int *nmarks, int cap) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && (n->right || n->extra) &&
         n->token && n->token->value) {
         ArrParam ps[64];
@@ -867,14 +873,14 @@ static void arrMarkByRef(AST *n, ArrRefMark *marks, int *nmarks, int cap) {
             }
         }
     }
-    arrMarkByRef(n->left, marks, nmarks, cap);
+    arrMarkByRef(astOwnLeft(n), marks, nmarks, cap);
     arrMarkByRef(n->right, marks, nmarks, cap);
     arrMarkByRef(n->extra, marks, nmarks, cap);
     for (int i = 0; i < n->child_count; i++) arrMarkByRef(n->children[i], marks, nmarks, cap);
 }
 
 static void arrSeedByRef(const AST *n, ArrRefMark *marks, int *nmarks, int cap) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && (n->right || n->extra) &&
         n->token && n->token->value && *nmarks < cap) {
         unsigned long long bits = 0;
@@ -892,7 +898,7 @@ static void arrSeedByRef(const AST *n, ArrRefMark *marks, int *nmarks, int cap) 
             (*nmarks)++;
         }
     }
-    arrSeedByRef(n->left, marks, nmarks, cap);
+    arrSeedByRef(astOwnLeft(n), marks, nmarks, cap);
     arrSeedByRef(n->right, marks, nmarks, cap);
     arrSeedByRef(n->extra, marks, nmarks, cap);
     for (int i = 0; i < n->child_count; i++) arrSeedByRef(n->children[i], marks, nmarks, cap);
@@ -900,7 +906,7 @@ static void arrSeedByRef(const AST *n, ArrRefMark *marks, int *nmarks, int cap) 
 
 /* The body-less prototypes of the marked functions get the same marks. */
 static void arrMarkPrototypes(AST *n, const ArrRefMark *marks, int nmarks) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && !n->right && !n->extra &&
         n->token && n->token->value) {
         for (int m = 0; m < nmarks; m++) {
@@ -914,7 +920,7 @@ static void arrMarkPrototypes(AST *n, const ArrRefMark *marks, int nmarks) {
             }
         }
     }
-    arrMarkPrototypes(n->left, marks, nmarks);
+    arrMarkPrototypes(astOwnLeft(n), marks, nmarks);
     arrMarkPrototypes(n->right, marks, nmarks);
     arrMarkPrototypes(n->extra, marks, nmarks);
     for (int i = 0; i < n->child_count; i++) arrMarkPrototypes(n->children[i], marks, nmarks);
@@ -1049,10 +1055,10 @@ static const AST *pcBody(const AST *fn) {
 }
 
 static int pcReads(const AST *n, const char *name) {
-    if (!n || pcIsFn(n)) return 0;
+    if (!n || astNoRoomFor(n) || pcIsFn(n)) return 0;
     if (n->type == AST_VARIABLE) return sameName(varName(n), name);
-    if (n->type == AST_FIELD_ACCESS) return pcReads(n->left, name); /* .right names the field */
-    if (pcReads(n->left, name) || pcReads(n->right, name) || pcReads(n->extra, name)) return 1;
+    if (n->type == AST_FIELD_ACCESS) return pcReads(astOwnLeft(n), name); /* .right names the field */
+    if (pcReads(astOwnLeft(n), name) || pcReads(n->right, name) || pcReads(n->extra, name)) return 1;
     for (int i = 0; i < n->child_count; i++)
         if (pcReads(n->children[i], name)) return 1;
     return 0;
@@ -1070,7 +1076,7 @@ static int pcIsSelfUpdate(const AST *n, const char *name) {
 }
 
 static void pcScanCallee(const AST *n, PcFn *f) {
-    if (!n || pcIsFn(n)) return;
+    if (!n || astNoRoomFor(n) || pcIsFn(n)) return;
     if (n->type == AST_ASSIGN && n->left) {
         for (int i = 0; i < f->np; i++)
             if (sameName(varName(n->left), f->params[i].name)) f->params[i].assigned = 1;
@@ -1087,7 +1093,7 @@ static void pcScanCallee(const AST *n, PcFn *f) {
         for (int i = 0; i < f->np; i++)
             if (sameName(varName(n->left), f->params[i].name)) f->params[i].retPlain = 1;
     }
-    pcScanCallee(n->left, f);
+    pcScanCallee(astOwnLeft(n), f);
     pcScanCallee(n->right, f);
     pcScanCallee(n->extra, f);
     for (int i = 0; i < n->child_count; i++) pcScanCallee(n->children[i], f);
@@ -1103,7 +1109,7 @@ typedef struct {
 } PcLive;
 
 static int pcLiveBefore(PcLive *L, const AST *n, int after, int exitLive, int headLive) {
-    if (!n || pcIsFn(n)) return after;
+    if (!n || astNoRoomFor(n) || pcIsFn(n)) return after;
     switch (n->type) {
         case AST_COMPOUND: {
             int live = after;
@@ -1188,7 +1194,7 @@ int aetherForeachDeadStoreLine(const AST *body, const char *name) {
 }
 
 static void pcIndexFns(PcIndex *x, const AST *n, const char *path, const char *module) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (pcIsFn(n) && pcBody(n) && n->token && n->token->value) {
         if (x->count == x->cap) {
             int cap = x->cap ? x->cap * 2 : 32;
@@ -1228,7 +1234,7 @@ static void pcIndexFns(PcIndex *x, const AST *n, const char *path, const char *m
                    p->deadLine ? "dead" : "live");
         }
     }
-    pcIndexFns(x, n->left, path, module);
+    pcIndexFns(x, astOwnLeft(n), path, module);
     pcIndexFns(x, n->right, path, module);
     pcIndexFns(x, n->extra, path, module);
     for (int i = 0; i < n->child_count; i++) pcIndexFns(x, n->children[i], path, module);
@@ -1258,14 +1264,14 @@ static int pcLost(const PcParam *p) {
 /* Does `n` write v: directly, or by passing it to a by-reference parameter
  * (a nested fn's written capture)? */
 static int pcWrites(const PcIndex *x, const AST *n, const char *v) {
-    if (!n || pcIsFn(n)) return 0;
+    if (!n || astNoRoomFor(n) || pcIsFn(n)) return 0;
     if (n->type == AST_ASSIGN && sameName(varName(n->left), v)) return 1;
     if (n->type == AST_PROCEDURE_CALL) {
         const PcFn *g = pcLookup(x, n);
         for (int i = 0; g && i < n->child_count && i < g->np; i++)
             if (g->params[i].byRef && sameName(varName(n->children[i]), v)) return 1;
     }
-    if (pcWrites(x, n->left, v) || pcWrites(x, n->right, v) || pcWrites(x, n->extra, v)) return 1;
+    if (pcWrites(x, astOwnLeft(n), v) || pcWrites(x, n->right, v) || pcWrites(x, n->extra, v)) return 1;
     for (int i = 0; i < n->child_count; i++)
         if (pcWrites(x, n->children[i], v)) return 1;
     return 0;
@@ -1283,7 +1289,7 @@ typedef struct {
 } PcScan;
 
 static int pcFirst(PcScan *s, const AST *n, int keyed) {
-    if (!n || pcIsFn(n)) return PC_NONE;
+    if (!n || astNoRoomFor(n) || pcIsFn(n)) return PC_NONE;
     if (n == s->call) {
         s->passed = 1;
         return PC_NONE;
@@ -1297,7 +1303,7 @@ static int pcFirst(PcScan *s, const AST *n, int keyed) {
             }
             return PC_NONE;
         case AST_FIELD_ACCESS:
-            return pcFirst(s, n->left, keyed);
+            return pcFirst(s, astOwnLeft(n), keyed);
         case AST_ASSIGN:
             if (sameName(varName(n->left), s->v)) {
                 int before = s->passed;
@@ -1308,16 +1314,16 @@ static int pcFirst(PcScan *s, const AST *n, int keyed) {
                 return s->passed ? PC_WRITE : PC_NONE;
             }
             if ((r = pcFirst(s, n->right, keyed))) return r;
-            return pcFirst(s, n->left, keyed);
+            return pcFirst(s, astOwnLeft(n), keyed);
         case AST_VAR_DECL:
-            return pcFirst(s, n->left, keyed);
+            return pcFirst(s, astOwnLeft(n), keyed);
         case AST_IF:
         case AST_WHILE:
-            if ((r = pcFirst(s, n->left, 1))) return r;
+            if ((r = pcFirst(s, astOwnLeft(n), 1))) return r;
             if ((r = pcFirst(s, n->right, keyed))) return r;
             return n->type == AST_IF ? pcFirst(s, n->extra, keyed) : PC_NONE;
         case AST_ARRAY_ACCESS:
-            if ((r = pcFirst(s, n->left, keyed))) return r;
+            if ((r = pcFirst(s, astOwnLeft(n), keyed))) return r;
             for (int i = 0; i < n->child_count; i++)
                 if ((r = pcFirst(s, n->children[i], 1))) return r;
             return PC_NONE;
@@ -1334,7 +1340,7 @@ static int pcFirst(PcScan *s, const AST *n, int keyed) {
         default:
             break;
     }
-    if ((r = pcFirst(s, n->left, keyed))) return r;
+    if ((r = pcFirst(s, astOwnLeft(n), keyed))) return r;
     if ((r = pcFirst(s, n->right, keyed))) return r;
     if ((r = pcFirst(s, n->extra, keyed))) return r;
     for (int i = 0; i < n->child_count; i++)
@@ -1452,7 +1458,7 @@ static void pcCheckCall(PcWalk *w, const AST *call) {
 }
 
 static void pcWalk(PcWalk *w, const AST *n, const AST *loopOfList) {
-    if (!n || pcIsFn(n)) return;
+    if (!n || astNoRoomFor(n) || pcIsFn(n)) return;
     if (n->type == AST_PROCEDURE_CALL) pcCheckCall(w, n);
     if (n->type == AST_COMPOUND) {
         for (int i = 0; i < n->child_count && w->nframes < 64; i++) {
@@ -1462,7 +1468,7 @@ static void pcWalk(PcWalk *w, const AST *n, const AST *loopOfList) {
         }
         return;
     }
-    pcWalk(w, n->left, NULL);
+    pcWalk(w, astOwnLeft(n), NULL);
     pcWalk(w, n->right, n->type == AST_WHILE ? n : NULL);
     pcWalk(w, n->extra, NULL);
     for (int i = 0; i < n->child_count; i++) pcWalk(w, n->children[i], NULL);
@@ -1517,12 +1523,12 @@ typedef struct {
 
 /* Does `body` setlength (resize, append, un-alias) the array named `name`? */
 static int refBodyResizes(const AST *n, const char *name) {
-    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return 0;
+    if (!n || astNoRoomFor(n) || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return 0;
     if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value &&
         strcasecmp(n->token->value, "setlength") == 0 && n->child_count >= 1 &&
         sameName(indexRoot(n->children[0], NULL), name))
         return 1;
-    if (refBodyResizes(n->left, name) || refBodyResizes(n->right, name) ||
+    if (refBodyResizes(astOwnLeft(n), name) || refBodyResizes(n->right, name) ||
         refBodyResizes(n->extra, name))
         return 1;
     for (int i = 0; i < n->child_count; i++)
@@ -1550,7 +1556,7 @@ static unsigned long long refResizeMask(const AST *fn) {
 }
 
 static void refIndex(RefCtx *c, const AST *n, int topLevel) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) {
         for (int i = 0; i < n->child_count; i++) {
             const AST *d = n->children[i];
@@ -1582,7 +1588,7 @@ static void refIndex(RefCtx *c, const AST *n, int topLevel) {
         }
         c->consts[c->nconst++] = n->token->value;
     }
-    refIndex(c, n->left, topLevel);
+    refIndex(c, astOwnLeft(n), topLevel);
     refIndex(c, n->right, topLevel);
     refIndex(c, n->extra, topLevel);
     for (int i = 0; i < n->child_count; i++) refIndex(c, n->children[i], topLevel);
@@ -1653,15 +1659,15 @@ static int refCallIsStatementValue(const AST *stmt, const AST *call) {
  * `stmt` into `out` (VAR_DECLs to insert before it). Does not descend into
  * nested statement bodies; those are visited as statements of their own. */
 static void refHoistIn(RefCtx *c, AST *n, AST **out, int *nout, int maxOut, int inLoopCond) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     switch (n->type) {
         case AST_COMPOUND: case AST_FUNCTION_DECL: case AST_PROCEDURE_DECL:
             return;
         case AST_IF:
-            refHoistIn(c, n->left, out, nout, maxOut, inLoopCond);
+            refHoistIn(c, astOwnLeft(n), out, nout, maxOut, inLoopCond);
             return;
         case AST_WHILE: case AST_REPEAT:
-            refHoistIn(c, n->left, out, nout, maxOut, 1);
+            refHoistIn(c, astOwnLeft(n), out, nout, maxOut, 1);
             return;
         default:
             break;
@@ -1740,14 +1746,14 @@ static void refHoistIn(RefCtx *c, AST *n, AST **out, int *nout, int maxOut, int 
             }
         }
     }
-    refHoistIn(c, n->left, out, nout, maxOut, inLoopCond);
+    refHoistIn(c, astOwnLeft(n), out, nout, maxOut, inLoopCond);
     refHoistIn(c, n->right, out, nout, maxOut, inLoopCond);
     refHoistIn(c, n->extra, out, nout, maxOut, inLoopCond);
     for (int i = 0; i < n->child_count; i++) refHoistIn(c, n->children[i], out, nout, maxOut, inLoopCond);
 }
 
 static void refHoistBlocks(RefCtx *c, AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_COMPOUND) {
         for (int i = 0; i < n->child_count; i++) {
             AST *decls[32];
@@ -1774,7 +1780,7 @@ static void refHoistBlocks(RefCtx *c, AST *n) {
             c->nafter = 0;
         }
     }
-    refHoistBlocks(c, n->left);
+    refHoistBlocks(c, astOwnLeft(n));
     refHoistBlocks(c, n->right);
     refHoistBlocks(c, n->extra);
     for (int i = 0; i < n->child_count; i++) refHoistBlocks(c, n->children[i]);
@@ -1906,7 +1912,7 @@ static AST **refValueSlot(AST *s) {
 }
 
 static void refCopyReads(RefCtx *c, AST *n, const RefParams *rp) {
-    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return;
+    if (!n || astNoRoomFor(n) || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return;
     if (n->type == AST_COMPOUND) {
         for (int i = 0; i < n->child_count; i++) {
             AST **slot = refValueSlot(n->children[i]);
@@ -1935,14 +1941,14 @@ static void refCopyReads(RefCtx *c, AST *n, const RefParams *rp) {
             logRow("arr-ref", line, rp->names[k], "-", NULL, "copied-read");
         }
     }
-    refCopyReads(c, n->left, rp);
+    refCopyReads(c, astOwnLeft(n), rp);
     refCopyReads(c, n->right, rp);
     refCopyReads(c, n->extra, rp);
     for (int i = 0; i < n->child_count; i++) refCopyReads(c, n->children[i], rp);
 }
 
 static void refWalkFunctions(RefCtx *c, AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && (n->right || n->extra)) {
         RefParams rp;
         rp.n = 0;
@@ -1957,7 +1963,7 @@ static void refWalkFunctions(RefCtx *c, AST *n) {
         }
         if (rp.n > 0) refCopyReads(c, n->type == AST_FUNCTION_DECL ? n->extra : n->right, &rp);
     }
-    refWalkFunctions(c, n->left);
+    refWalkFunctions(c, astOwnLeft(n));
     refWalkFunctions(c, n->right);
     refWalkFunctions(c, n->extra);
     for (int i = 0; i < n->child_count; i++) refWalkFunctions(c, n->children[i]);
@@ -1984,7 +1990,7 @@ void aetherRunExperimentsBeforeRea(AST *root) {
     free((void *)c.fns);
     free(c.resizes);
     free((void *)c.consts);
-    if (g_log) fflush(g_log);
+    experimentLogDone();
 }
 
 void aetherRunExperiments(AST *root) {
@@ -2008,5 +2014,5 @@ void aetherRunExperiments(AST *root) {
     v.onDecl = divDecl;
     aetherTypedWalk(root, &v);
     free((void *)dc.rewritten);
-    if (g_log) fflush(g_log);
+    experimentLogDone();
 }

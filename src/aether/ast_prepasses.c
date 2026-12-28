@@ -23,6 +23,7 @@
 
 #include "aether/ast_prepasses.h"
 #include "core/globals.h"
+#include "core/utils.h"
 
 #include <ctype.h>
 #include <limits.h>
@@ -218,7 +219,6 @@ static int bufferAppendN(Buffer *buf, const char *text, size_t len);
 static int bufferAppend(Buffer *buf, const char *text);
 static char *dupRange(const char *start, const char *end);
 static char *dupCString(const char *text);
-static char *readTextFile(const char *path);
 static char *trimmedCopy(const char *start, const char *end);
 static const char *skipSpaces(const char *p);
 static const char *skipSpacesInRange(const char *p, const char *end);
@@ -411,46 +411,6 @@ static char *dupRange(const char *start, const char *end) {
 
 static char *dupCString(const char *text) {
     return text ? dupRange(text, text + strlen(text)) : NULL;
-}
-
-static char *readTextFile(const char *path) {
-    FILE *fp;
-    long size;
-    char *buffer;
-
-    if (!path) {
-        return NULL;
-    }
-    fp = fopen(path, "rb");
-    if (!fp) {
-        return NULL;
-    }
-    if (fseek(fp, 0, SEEK_END) != 0) {
-        fclose(fp);
-        return NULL;
-    }
-    size = ftell(fp);
-    if (size < 0) {
-        fclose(fp);
-        return NULL;
-    }
-    if (fseek(fp, 0, SEEK_SET) != 0) {
-        fclose(fp);
-        return NULL;
-    }
-    buffer = (char *)malloc((size_t)size + 1);
-    if (!buffer) {
-        fclose(fp);
-        return NULL;
-    }
-    if (size > 0 && fread(buffer, 1, (size_t)size, fp) != (size_t)size) {
-        free(buffer);
-        fclose(fp);
-        return NULL;
-    }
-    buffer[size] = '\0';
-    fclose(fp);
-    return buffer;
 }
 
 static char *trimmedCopy(const char *start, const char *end) {
@@ -1575,7 +1535,7 @@ static char *inferAetherBindingTypeName(const char *exprStart,
     char *objectInitType;
     char *newObjectType;
 
-    if (!exprStart || !exprEnd || exprEnd < exprStart) {
+    if (!exprStart || !exprEnd || exprEnd < exprStart || pscalStackLow()) {
         return NULL;
     }
     {
@@ -3145,7 +3105,7 @@ static char *applyJsonAliasesToLine(const char *line,
     const char *cursor = line;
     Buffer out = {0};
 
-    if (!line || !jsonState) {
+    if (!line || !jsonState || pscalStackLow()) {
         return line ? dupRange(line, line + strlen(line)) : NULL;
     }
     if (*line == '\0') {
@@ -3549,7 +3509,7 @@ static char *readUsedModuleSource(const char *path, const char *importPath,
                                   char **resolvedOut) {
     char *resolved = resolveRelativePath(path, importPath);
     if (!resolved) return NULL;
-    char *moduleSource = readTextFile(resolved);
+    char *moduleSource = pscalReadTextFile(resolved, NULL);
     /* D91: `use "m_util";`, the canonical spelling, names no
      * extension, and the file is `m_util.aether`. This read
      * the bare name only, found nothing, and so no imported
@@ -3559,7 +3519,7 @@ static char *readUsedModuleSource(const char *path, const char *importPath,
     if (!moduleSource) {
         char *found = aetherResolveImportPath(importPath);
         if (found) {
-            moduleSource = readTextFile(found);
+            moduleSource = pscalReadTextFile(found, NULL);
             if (moduleSource) {
                 free(resolved);
                 resolved = found;

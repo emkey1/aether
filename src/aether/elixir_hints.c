@@ -137,6 +137,7 @@ static int indentOf(const char *ls) {
 /* Past the string that opens at q: its closing quote, a `#{...}` with quotes
  * of its own included. */
 static const char *skipQuote(const char *q, const char *b) {
+    if (pscalStackLow()) return b;
     for (q++; q < b && *q != '"'; q++) {
         if (*q == '\\' && q + 1 < b) {
             q++;
@@ -501,6 +502,7 @@ static bool xlCall(ExBuf *o, const char *na, const char *ne, const char *aa, con
  * `%{}`, `<>`, `and`/`or`/`not`, pipes and the calls of kCalls; false for
  * anything else (a tuple, an atom, a closure, `nil`). */
 static bool xlExpr(ExBuf *o, const char *a, const char *b, int depth) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b || depth > 6) return false;
     char un[700];
@@ -625,6 +627,7 @@ static bool typeOfName(const char *w, size_t wl, char *out, size_t n, int depth)
 }
 
 static bool typeOf(const char *a, const char *b, char *out, size_t n, int depth) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b || depth > 5) return false;
     char un[700];

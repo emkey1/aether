@@ -122,6 +122,7 @@ static bool hasText(const char *a, const char *b, const char *w) {
 /* past the closing quote of a Swift string whose opening quote is q (a
  * `\(...)` in it may hold strings of its own), or NULL */
 static const char *swStrEnd(const char *q, const char *b) {
+    if (pscalStackLow()) return NULL;
     for (const char *c = q + 1; c < b; c++) {
         if (*c == '\n') return NULL;
         if (*c == '\\' && c + 1 < b) {
@@ -496,6 +497,7 @@ static const char *enumCase(SCx *cx, SEnum *only, const char *c) {
 /* a Swift type in Aether's words: `String` is `Text`, `[Int]` is `Int[]`,
  * `[String: T]` is `Map[Text, T]` */
 static bool swType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return false;
     static const struct {
@@ -840,6 +842,7 @@ typedef struct {
 static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v);
 
 static bool xCloBody(SCx *cx, const XV *f, const char *ty1, const char *a1, const char *ty2, const char *a2, XV *out) {
+    if (pscalStackLow()) return false;
     if (f->fnref[0]) {
         /* `map(String.init)` on texts is the texts; `compactMap(parseJob)` is `parseJob` of each (a model tester's Swift
            series, walked ahead of round 1462) */
@@ -1515,6 +1518,7 @@ static bool isEntryTy(SCx *cx, const char *t) {
 
 /* `.member` or `.member(args)` on r */
 static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, XV *v) {
+    if (pscalStackLow()) return false;
     if (r->opt) return false;
     for (int i = 0; i < na; i++)
         if (a[i].v.fnref[0] && strcmp(m, "map") && strcmp(m, "filter") && strcmp(m, "compactMap")) return false;
@@ -2412,6 +2416,7 @@ static bool xPost(SCx *cx, XV *v) {
 }
 
 static bool xUn(SCx *cx, XV *v) {
+    if (pscalStackLow()) return false;
     if (at("!")) {
         g_p++;
         if (!xUn(cx, v) || strcmp(v->t, "Bool")) return false;
@@ -2509,7 +2514,7 @@ static bool xRange(SCx *cx, XV *v) {
         }
         snprintf(lo, sizeof(lo), "%s", v->s);
         if (incl) {
-            if (isIntLit(r.s)) snprintf(hi, sizeof(hi), "%lld", atoll(r.s) + 1);
+            if (isIntLit(r.s)) snprintf(hi, sizeof(hi), "%ld", hintPlus(strtol(r.s, NULL, 10), 1));
             else {
                 paren(&r, SW_P_ADD);
                 snprintf(hi, sizeof(hi), "%s + 1", r.s);
@@ -2526,6 +2531,7 @@ static bool xRange(SCx *cx, XV *v) {
 }
 
 static bool xCoal(SCx *cx, XV *v) {
+    if (pscalStackLow()) return false;
     if (!xRange(cx, v)) return false;
     if (at("??")) {
         g_p++;
@@ -2628,6 +2634,7 @@ static bool xOr(SCx *cx, XV *v) {
 
 /* `c ? a : b` */
 static bool xTern(SCx *cx, XV *v) {
+    if (pscalStackLow()) return false;
     if (!xOr(cx, v)) return false;
     if (at("?")) {
         g_p++;
@@ -2658,6 +2665,7 @@ static bool xStmt(SCx *cx, int from, int to, SBuf *o);
 
 /* statements from `from` to `to`, each on its own line or after a `;` */
 static bool xStmts(SCx *cx, int from, int to, SBuf *o) {
+    if (pscalStackLow()) return false;
     int i = from, n = 0;
     while (i < to) {
         if (tIs(i, ";")) {
@@ -2863,6 +2871,7 @@ static bool xCond(SCx *cx, int from, int to, bool negate, char *cond, size_t cn,
 
 /* `if c { ... } else ...` on one line */
 static bool xIf(SCx *cx, int from, int to, SBuf *o) {
+    if (pscalStackLow()) return false;
     int ob = findTop(from + 1, to, "{");
     if (ob < 0) return false;
     int cb = closeOf(ob);
@@ -3437,6 +3446,7 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
 
 /* `for x in xs { ... }` on one line, or its head */
 static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds, size_t bn) {
+    if (pscalStackLow()) return false;
     int in = findTop(from + 1, ob, "in");
     if (in < 0) return false;
     int wh = findTop(in + 1, ob, "where");
@@ -3714,6 +3724,7 @@ static bool aethLine(SLine *L) {
 
 /* an Aether type: `Int`, `Text[]`, `Map[Text, T]`, a record */
 static bool aethType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return false;
     if (b - a > 2 && b[-1] == ']' && b[-2] == '[') {
@@ -5151,6 +5162,7 @@ static int ktOperandEnd(int i) {
 
 /* a Kotlin type from token i in Swift's words; the token after it, or -1 */
 static int ktType(int i, char *o, size_t n) {
+    if (pscalStackLow()) return -1;
     if (!ktId(i)) return -1;
     char nm[48];
     ktText(i, nm, sizeof(nm));
@@ -5287,6 +5299,10 @@ static bool ktLambda(int open, char *param, size_t pn, int *bodyFrom, int *bodyT
 
 /* the first pass: words, strings and operators, each in Swift's words */
 static void ktWords(void) {
+    if (pscalStackLow()) {
+        g_kBad = true;
+        return;
+    }
     for (int i = 0; i < g_kn && !g_kBad; i++) {
         KTok *k = &g_kk[i];
         if (k->k == 's') {

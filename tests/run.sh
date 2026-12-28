@@ -262,7 +262,7 @@ fi
 # is not compiled in, the same way the showcase tolerates a missing yyjson. The
 # umbrella build links OpenAI in, so it still runs the full set over this corpus.
 HAS_OPENAI=0
-if "$AETHER_BIN" --dump-ext-builtins 2>/dev/null | grep -qi 'OpenAIChatCompletions'; then
+if "$AETHER_BIN" --dump-ext-builtins 2>/dev/null | grep -i 'OpenAIChatCompletions' > /dev/null; then
     HAS_OPENAI=1
 else
     echo "[skip] OpenAI ext-builtin not present in this binary; AI fixtures skipped" >&2

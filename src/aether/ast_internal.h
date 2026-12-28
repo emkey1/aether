@@ -56,6 +56,7 @@
  * common/frontend_symbol_aliases.h, pulled in transitively). */
 void addCompilerConstant(const char *name_original_case, const Value *value, int line);
 Value evaluateCompileTimeValue(AST *node);
+bool pscalFoldIntegers(TokenType op, Value left, Value right, Value *out, bool *overflows);
 
 /* ------------------------------------------------------------------ */
 /* Binding table -- name -> Aether type name (e.g. "Int","Real","Text",        */

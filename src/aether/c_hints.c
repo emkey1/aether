@@ -457,6 +457,7 @@ static bool freshName(const char *base, char *out, size_t n) {
 }
 
 static const char *typeName(CT t, char *buf, size_t n) {
+    if (pscalStackLow()) return NULL;
     switch (t.k) {
     case TI: return "Int";
     case TR: return "Real";
@@ -810,6 +811,7 @@ static bool simpleText(const char *s) {
 }
 
 static bool xUnary(char *out, size_t n, CT *t) {
+    if (pscalStackLow()) return false;
     if (eat("!")) {
         char in[700];
         CT it;
@@ -993,6 +995,7 @@ static bool combine(const char *op, char *l, CT lt, char *r, CT rt, char *out, s
 }
 
 static bool xBin(int minPrec, char *out, size_t n, CT *t) {
+    if (pscalStackLow()) return false;
     char lb[700];
     CT lt;
     if (!xUnary(lb, sizeof(lb), &lt)) return false;
@@ -1017,6 +1020,7 @@ static bool xBin(int minPrec, char *out, size_t n, CT *t) {
 }
 
 static bool xE(char *out, size_t n, CT *t) {
+    if (pscalStackLow()) return false;
     char c[700];
     CT ct;
     if (!xBin(1, c, sizeof(c), &ct)) return false;
@@ -1754,6 +1758,7 @@ no:
 
 static bool xStmt(CBuf *o, bool *open) {
     *open = false;
+    if (pscalStackLow()) return false;
     if (atEnd()) return false;
     if (eat(";")) return true;
     if (at("{")) return false;
@@ -3024,7 +3029,7 @@ static bool xEnum(CBuf *o) {
         }
         bfmt(o, "%sconst %s: Int = %ld;", k++ ? " " : "", nm, v);
         varSet(nm, (int)strlen(nm), mk(TI));
-        v++;
+        v = hintPlus(v, 1);
         if (!eat(",")) break;
     }
     if (!eat("}")) return false;

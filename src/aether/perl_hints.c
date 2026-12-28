@@ -748,6 +748,7 @@ static bool hashArg(const char *c, const char *b, const char **ha, const char **
 }
 
 static bool xlExpr(PlBuf *o, const char *a, const char *b) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     for (const char *c = a; c < b && o->ok;) {
         char ch = *c;
@@ -1513,6 +1514,7 @@ static bool xlStmts(PlBuf *o, const char *a, const char *b, PlPre *pre);
 
 /* One statement at [a, b), its `;` left out, in o with its `;`. */
 static bool xlStmt(PlBuf *o, const char *a, const char *b, PlPre *pre) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return true;
     if (spanIs(a, b, "next")) {

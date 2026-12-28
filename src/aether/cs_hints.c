@@ -166,6 +166,7 @@ static bool hasText(const char *a, const char *b, const char *w) {
 
 /* a C# literal at c: `"..."`, `$"...{x}..."`, `@"..."`, `'c'`; past its end, or NULL */
 static const char *litEnd(const char *c, const char *b) {
+    if (pscalStackLow()) return NULL;
     bool interp = false, verb = false;
     const char *q = c;
     while (q < b && (*q == '$' || *q == '@') && q - c < 2) {
@@ -664,6 +665,7 @@ static SEnum *findEnum(SCx *cx, const char *nm) {
 static PSCAL_THREAD_LOCAL bool g_swSet;
 
 static bool swType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return false;
     if (g_rust) {
@@ -1693,16 +1695,14 @@ static bool fmtPieces(const char *lit, XArg *a, int na, bool pieces, char *out, 
             c++;
         }
         if (isdigit((unsigned char)*c)) {
-            width = 0;
-            while (isdigit((unsigned char)*c)) width = width * 10 + (*c++ - '0');
+            width = hintNumber(&c, c + strlen(c));
             if (width > 80) return false;
         } else if (left || zero)
             return false;
         if (*c == '.') {
             c++;
             if (!isdigit((unsigned char)*c)) return false;
-            prec = 0;
-            while (isdigit((unsigned char)*c)) prec = prec * 10 + (*c++ - '0');
+            prec = hintNumber(&c, c + strlen(c));
         }
         char k = *c++;
         if (ai >= na || a[ai].v.opt || a[ai].v.pipe || a[ai].v.clo) return false;
@@ -3473,6 +3473,7 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
 
 /* a method reference on the item a1 of type ty: `Reading::city`, `String::toLowerCase`, `Integer::parseInt` */
 static bool mrefApply(SCx *cx, const XV *f, const char *ty, const char *a1, XV *out) {
+    if (pscalStackLow()) return false;
     const char *T = f->mrT, *M = f->mrM;
     XV r;
     if (!xset(&r, ty, CS_P_ATOM, "%s", a1)) return false;
@@ -3666,6 +3667,7 @@ static bool cmpOne(const XV *f, int s, int e, XV *c) {
 
 /* the keys of a comparator of two from s to e: one comparison, or `X == Y ? tie : first` (`X.equals(Y)`, `!=`) */
 static bool cmpKeys(const XV *f, int s, int e, XV *c, int depth) {
+    if (pscalStackLow()) return false;
     while (tIs(s, "(") && closeOf(s) == e - 1) {
         s++;
         e--;
@@ -3964,7 +3966,7 @@ static bool xInterp(SCx *cx, int i, XV *v, bool pieces) {
             bool neg = w < we && *w == '-';
             if (neg) w++;
             if (w >= we) return false;
-            for (; w < we && isdigit((unsigned char)*w); w++) width = width * 10 + (*w - '0');
+            width = hintNumber(&w, we);
             while (w < we && *w == ' ') w++;
             if (w != we || width <= 0 || width > 200) return false;
             if (neg) width = -width;
@@ -4039,8 +4041,7 @@ static bool composite(SCx *cx, int i, XArg *a, int na, char *o, size_t n) {
         }
         if (*c != '{') continue;
         const char *e = c + 1;
-        int k = 0;
-        while (e < b && isdigit((unsigned char)*e)) k = k * 10 + (*e++ - '0');
+        int k = hintNumber(&e, b);
         const char *fs = NULL, *fe = NULL;
         if (e < b && *e == ':') {
             fs = e + 1;
@@ -4486,6 +4487,7 @@ static bool rustCast(SCx *cx, XV *v) {
 }
 
 static bool xUn(SCx *cx, XV *v) {
+    if (pscalStackLow()) return false;
     if (g_rust && (at("&") || at("*"))) {
         /* a reference, `&xs`, `&mut m`, and a dereference, `*v`, are the value in Aether */
         g_p++;
@@ -4616,6 +4618,7 @@ static bool xRange(SCx *cx, XV *v) {
 }
 
 static bool xCoal(SCx *cx, XV *v) {
+    if (pscalStackLow()) return false;
     if (!xRange(cx, v)) return false;
     if (at("??")) {
         g_p++;
@@ -4715,6 +4718,7 @@ static SVar *nullTest(SCx *cx, int c0, int c1, bool *eq) {
 
 /* `c ? a : b` */
 static bool xTern(SCx *cx, XV *v) {
+    if (pscalStackLow()) return false;
     int c0 = g_p;
     if (!xOr(cx, v)) return false;
     if (at("?")) {
@@ -4891,12 +4895,9 @@ static bool rustFmt(SCx *cx, int i, XArg *a, int na, bool pieces, char *out, siz
             if (next >= na) return false;
             x = a[next++].v;
         } else if (isdigit((unsigned char)*na0)) {
-            int k = 0;
-            for (const char *q = na0; q < nb0; q++) {
-                if (!isdigit((unsigned char)*q)) return false;
-                k = k * 10 + (*q - '0');
-            }
-            if (k >= na) return false;
+            const char *q = na0;
+            int k = hintNumber(&q, nb0);
+            if (q < nb0 || k >= na) return false;
             x = a[k].v;
         } else if (!xText(cx, na0, nb0, &x))
             /* `{name}`: the variable itself */
@@ -5282,6 +5283,7 @@ static bool rustStructLit(SCx *cx, int i, XV *v) {
 
 /* `if c { a } else { b }` as a value, at i */
 static bool rustIfExpr(SCx *cx, int i, XV *v) {
+    if (pscalStackLow()) return false;
     int ob = findTop(i + 1, g_lim, "{");
     if (ob <= i + 1) return false;
     int cb = closeOf(ob);
@@ -5427,6 +5429,7 @@ static void notOf(const char *has, char *o, size_t n) {
 
 /* Rust's methods: 1 told into v, -1 not told, 0 the C# reading goes on with mo */
 static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, XV *v, char *mo, size_t mn, bool *callo) {
+    if (pscalStackLow()) return -1;
     snprintf(mo, mn, "%s", m);
     *callo = call;
     const char *t = r->t;
@@ -7619,6 +7622,7 @@ static bool rustIfLet(SCx *cx, int s, int ob, int scope, int *mark, char *test, 
 static bool tupTell(SCx *cx, int from, int to, const char *want, char *out, size_t on);
 
 static int rustStmt(SCx *cx, int from, int to, SBuf *o) {
+    if (pscalStackLow()) return -1;
     if (tIs(from, "const") || tIs(from, "static")) return rustLet(cx, from, to, o) ? 1 : -1;
     if (tIs(from, "if") && tIs(from + 1, "let")) {
         int ob = findTop(from + 1, to, "{");
@@ -7986,6 +7990,7 @@ static bool xSwitchExpr(SCx *cx, int from, int to, const char *put, const char *
 
 /* the end of the C# statement at k (past its `;`, its block, or its `if`'s `else`), or -1 */
 static int csStmtEnd(int k, int to) {
+    if (pscalStackLow()) return -1;
     if (k >= to) return -1;
     if (g_rust) {
         int re = rustStmtEnd(k, to);
@@ -8202,6 +8207,7 @@ static bool csLeaves(int k, int e) {
 }
 
 static bool xIf(SCx *cx, int from, int to, SBuf *o) {
+    if (pscalStackLow()) return false;
     if (!tIs(from + 1, "(")) return false;
     int cp = closeOf(from + 1);
     if (cp < 0 || cp + 1 >= to) return false;
@@ -8806,6 +8812,7 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
 /* an arm of a `switch`, from..to: its statements up to `break;`; an `if (c) { ...; break; }`
  * with more after it is an `if` whose `else` holds the rest */
 static bool armBody(SCx *cx, int from, int to, SBuf *o) {
+    if (pscalStackLow()) return false;
     int i = from, n = 0;
     if (tIs(i, "{") && closeOf(i) == to - 1) {
         i++;
@@ -9289,7 +9296,7 @@ static bool xForHead(SCx *cx, int from, int cp, int scope, SBuf *o) {
     g_lim = sl;
     if (!ok) return false;
     if (le) {
-        if (isIntLit(hi.s)) snprintf(hi.s, sizeof(hi.s), "%lld", atoll(hi.s) + 1);
+        if (isIntLit(hi.s)) snprintf(hi.s, sizeof(hi.s), "%ld", hintPlus(strtol(hi.s, NULL, 10), 1));
         else {
             paren(&hi, CS_P_ADD);
             size_t hl = strlen(hi.s);
@@ -9409,6 +9416,7 @@ static bool xTry(SCx *cx, int from, int to, SBuf *o) {
 }
 
 static bool xStmt(SCx *cx, int from, int to, SBuf *o) {
+    if (pscalStackLow()) return false;
     char sp[1500];
     snprintf(sp, sizeof(sp), "%s", cx->pre);
     cx->pre[0] = '\0';
@@ -9575,6 +9583,7 @@ static bool aethLine(SLine *L) {
 
 /* an Aether type: `Int`, `Text[]`, `Map[Text, T]`, a record */
 static bool aethType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return false;
     if (b - a > 2 && b[-1] == ']' && b[-2] == '[') {
@@ -11172,6 +11181,7 @@ static bool aetherLooksLikeGo(const char *src) {
 
 /* a Go type in Rust's words: `[]string` is `Vec<String>`, `map[string]int` `HashMap<String, i64>` */
 static bool goType(const char *a, const char *b, char *o, size_t n) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     while (a < b && *a == '*') a++;
     if (a >= b) return false;
@@ -11602,6 +11612,7 @@ static bool goPrint(GoSt *g, const char *nm, const char *p, const char *b, SBuf 
 static bool goX(GoSt *g, const char *a, const char *b, SBuf *o) {
     trim(&a, &b);
     g->openList = false;
+    if (pscalStackLow()) return false;
     const char *c = a;
     while (c < b && o->ok) {
         if (*c == '"' || *c == '\'') {
@@ -13028,6 +13039,7 @@ static bool goAethLine(GoSt *g, const char *a, const char *b) {
 
 /* an Aether type in Rust's words: `Text[]` is `Vec<String>`, `Map[Text, Int]` `HashMap<String, i64>` */
 static bool goAethType(const char *a, const char *b, SBuf *o) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return false;
     if (b - a > 2 && b[-1] == ']' && b[-2] == '[') {
@@ -14162,6 +14174,7 @@ static int tsMethod(const TsCls *C, const char *m) {
 
 /* a type in Rust's words in Aether's: `f64` is `Real`, `Vec<String>` `Text[]` */
 static bool tsAethT(const char *t, char *o, size_t n) {
+    if (pscalStackLow()) return false;
     char in[48], ai[48];
     if (tsIsReal(t)) snprintf(o, n, "Real");
     else if (tsIsInt(t)) snprintf(o, n, "Int");
@@ -14232,6 +14245,7 @@ static bool tsWholeField(const char *f) {
 }
 
 static bool tsType(int i, int j, bool param, char *out, size_t n) {
+    if (pscalStackLow()) return false;
     if (i >= j) return false;
     if (kIs(i, "{") && kCloseOf(i) == j - 1 && g_tsDeclNm[0] && j > i + 4) {
         /* `new Map<string, { n: number; total: number }>()`: a record of its own, named for the map, `Stat` for
@@ -14882,7 +14896,7 @@ static bool tsPost(int i, int j, SBuf *o, char *ty, size_t tn) {
                ahead of round 1446) */
             char d[12];
             kText(k + 1, d, sizeof(d));
-            bputf(&c, "[%s..%d].to_string()", d, atoi(d) + 1);
+            bputf(&c, "[%s..%ld].to_string()", d, hintPlus(strtol(d, NULL, 10), 1));
             snprintf(ct, sizeof(ct), "String");
             k = kCloseOf(k) + 1;
             continue;
@@ -15167,6 +15181,7 @@ static bool tsConcat(int i, int j, SBuf *o) {
 }
 
 static bool tsX(int i, int j, SBuf *o, char *ty, size_t tn) {
+    if (pscalStackLow()) return false;
     if (i >= j) return false;
     ty[0] = '\0';
     /* `c ? a : b` */
@@ -15933,6 +15948,7 @@ static bool tsLog(int p, int e, bool err, SBuf *o) {
 }
 
 static bool tsStmt(int i, int j, SBuf *o) {
+    if (pscalStackLow()) return false;
     while (j > i && kIs(j - 1, ";")) j--;
     if (i >= j) return true;
     if (kIs(i, "export")) i++;
@@ -17125,6 +17141,7 @@ static bool jsBoxT(const JsBox *B, char *o, size_t n) {
 }
 /* a type in TypeScript's words: `Vec<Sale>` is `Sale[]` */
 static bool jsTsWords(const char *t, char *o, size_t n) {
+    if (pscalStackLow()) return false;
     char in[48], tw[64];
     int r = -1;
     if (!strcmp(t, "String")) r = snprintf(o, n, "string");
@@ -17365,6 +17382,7 @@ static int jsOpAt(int i, int j, const char *const *ops) {
 }
 
 static bool jsT(int i, int j, char *o, size_t n) {
+    if (pscalStackLow()) return false;
     if (i >= j) return false;
     int q = kTop(i, j, "?");
     if (q > i) {
@@ -18560,7 +18578,7 @@ static const char *tsRewrite1(const char *src) {
             snprintf(sr, sizeof(sr), "%s", g_tss.ret);
             bool so = g_tss.opt;
             ok = tsFnHead(k0, g_tkn - 1, &lb, false, NULL) && lb.ok;
-            if (ok && sp < 128) {
+            if (sp < 128) {
                 snprintf(saveRet[sp], sizeof(saveRet[0]), "%s", sr);
                 saveOpt[sp] = so;
             }
@@ -19097,6 +19115,7 @@ static bool cpIsTypeWord(int i) {
 
 /* a C++ type at token i: the token after it and the type in out, or -1 */
 static int cpType(int i, char *out, size_t n) {
+    if (pscalStackLow()) return -1;
     SBuf o;
     binit(&o, out, n);
     while (cpIs(i, "const") || cpIs(i, "static") || cpIs(i, "inline")) i++;
@@ -19166,6 +19185,7 @@ static bool cpRealTy(const char *t) { return !strcmp(t, "double") || !strcmp(t, 
 
 /* a C++ type in Java's words; boxed for a generic's argument */
 static bool cpJava(const char *t, bool boxed, char *out, size_t n) {
+    if (pscalStackLow()) return false;
     char name[48], args[4][96];
     int na = cpTypeArgs(t, name, sizeof(name), args, 4);
     char j0[96], j1[96];
@@ -19384,6 +19404,7 @@ static bool cpHelperCall(int i, int j, SBuf *o, int *next) {
 static int cpRange(int k);
 
 static bool cpExpr(int i, int j, SBuf *o) {
+    if (pscalStackLow()) return false;
     for (int k = i; k < j;) {
         const CpTok *t = &g_cpt[k];
         {
@@ -21191,6 +21212,7 @@ static bool rbNum(const char *t) { return !strcmp(t, "Int") || !strcmp(t, "Real"
 
 /* what both say: d's type with what s adds to it */
 static void rbMerge(char *d, size_t n, const char *s) {
+    if (pscalStackLow()) return;
     if (!s[0] || !strcmp(s, "nil")) return;
     if (!d[0] || !strcmp(d, "?") || !strcmp(d, "nil")) {
         snprintf(d, n, "%s", s);
@@ -21613,7 +21635,8 @@ static bool rbFormat(int fk, int *as, int *ae, int na, bool args, int trim, RbV 
             int prec = -1;
             if (q < end && f->a[q] == '.') {
                 prec = 0;
-                for (q++; q < end && isdigit((unsigned char)f->a[q]); q++) prec = prec * 10 + (f->a[q] - '0');
+                for (q++; q < end && isdigit((unsigned char)f->a[q]); q++)
+                    if (prec < 100) prec = prec * 10 + (f->a[q] - '0');
             }
             char conv = q < end ? f->a[q] : 0;
             if (ai >= na || !strchr("sdif", conv) || !conv) return false;
@@ -22206,6 +22229,7 @@ out:
 static bool rbPrimary(int *k, int j, RbV *v);
 
 static bool rbPostfix(int *k, int j, RbV *v) {
+    if (pscalStackLow()) return false;
     int start = *k;
     if (!rbPrimary(k, j, v)) return false;
     while (*k < j) {
@@ -22545,6 +22569,7 @@ static bool rbUnary(int *k, int j, RbV *v) {
 }
 
 static bool rbUnary1(int *k, int j, RbV *v) {
+    if (pscalStackLow()) return false;
     if (rbAt(*k, j, "!")) {
         (*k)++;
         if (!rbUnary(k, j, v)) return false;
@@ -22632,6 +22657,7 @@ static bool rbCombine(RbV *l, int op, int prec, RbV *r) {
 }
 
 static bool rbBinary(int *k, int j, int min, RbV *v) {
+    if (pscalStackLow()) return false;
     if (!rbUnary(k, j, v)) return false;
     for (;;) {
         int p = rbOpPrec(*k, j);
@@ -23542,6 +23568,7 @@ static bool rbStmt(int i, int j, SBuf *o) {
 }
 
 static bool rbStmt1(int i, int j, SBuf *o) {
+    if (pscalStackLow()) return false;
     g_rbDel = false;
     if (i >= j) return false;
     /* `return nil unless ok`, `skipped += 1 if bad` */

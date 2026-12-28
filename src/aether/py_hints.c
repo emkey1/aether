@@ -195,13 +195,17 @@ static void lineCode(int l, const char **a, const char **b) {
     trim(a, b);
 }
 
-/* a unit's code, from its first line's start to its last line's end */
+/* a unit's code, from its first line's start to its last line's end; one whose bracket is
+ * never closed goes to the program's end, where the last line can be no line at all */
 static void unitCode(int s, const char **a, const char **b) {
-    const char *x, *y;
     lineCode(s, a, b);
-    if (g_ue[s] > s) {
-        lineCode(g_ue[s], &x, &y);
-        if (y > *a) *b = y;
+    for (int l = g_ue[s]; l > s; l--) {
+        const char *x, *y;
+        lineCode(l, &x, &y);
+        if (y > x) {
+            *b = y;
+            return;
+        }
     }
 }
 
@@ -602,6 +606,7 @@ static const char *typeName(PT t, char *buf, size_t n) {
 }
 
 static PT aetherType(const char *a, const char *b) {
+    if (pscalStackLow()) return mk(PY_Y_UNK);
     trim(&a, &b);
     if (startsWith(a, b, "Map[Text,")) {
         PT v = aetherType(a + 9, b - 1);
@@ -691,6 +696,7 @@ static PT listOf(PT t) {
 
 /* a Python annotation's type: `str`, `list[int]`, `dict[str, float]`, a class's name */
 static PT pyAnnType(const char *a, const char *b) {
+    if (pscalStackLow()) return mk(PY_Y_UNK);
     while (a < b && (*a == ' ' || *a == '\t')) a++;
     while (b > a && (b[-1] == ' ' || b[-1] == '\t')) b--;
     size_t n = (size_t)(b - a);
@@ -961,6 +967,10 @@ enum { PR_TERN = 10, PR_OR = 30, PR_AND = 40, PR_NOT = 50, PR_CMP = 60, PR_ADD =
 
 /* the test that fails a Python `all(p ...)`: `x >= 90` as `x < 90`, else `!(p)` */
 static void negCmp(const char *x, int xp, char *out, size_t n) {
+    if (pscalStackLow()) {
+        snprintf(out, n, "!(%s)", x);
+        return;
+    }
     static const char *const ops[][2] = {{" >= ", " < "}, {" <= ", " > "}, {" == ", " != "},
                                    {" != ", " == "}, {" > ", " <= "}, {" < ", " >= "}};
     const char *hit = NULL;
@@ -1141,6 +1151,7 @@ static bool xRange(int a, int b, char *out, size_t n, PT *t, int *pr) {
     g_ntk = b;
     g_pos = a;
     bool ok = xE(out, n, t, pr) && g_pos == b;
+    if (!ok) *t = mk(PY_Y_UNK);
     g_tk[b] = saved;
     g_ntk = saveN;
     g_pos = saveP;
@@ -1848,6 +1859,7 @@ static bool xPostfix(char *out, size_t n, PT *t, int *pr) {
 }
 
 static bool xUnary(char *out, size_t n, PT *t, int *pr) {
+    if (pscalStackLow()) return false;
     if (eat("-")) {
         char x[1400];
         int xp;
@@ -2012,6 +2024,7 @@ static bool xCmp(char *out, size_t n, PT *t, int *pr) {
 }
 
 static bool xNot(char *out, size_t n, PT *t, int *pr) {
+    if (pscalStackLow()) return false;
     if (eat("not") || eat("!")) {
         char x[1400];
         int xp;
@@ -2069,7 +2082,7 @@ static bool xOr(char *out, size_t n, PT *t, int *pr) {
     return true;
 }
 
-static bool xE(char *out, size_t n, PT *t, int *pr) {
+static bool xTern(char *out, size_t n, PT *t, int *pr) {
     if (!xOr(out, n, t, pr)) return false;
     if (at("if")) {
         g_pos++;
@@ -2100,6 +2113,13 @@ static bool xE(char *out, size_t n, PT *t, int *pr) {
         *pr = PR_TERN;
     }
     return strlen(out) < n - 1;
+}
+
+/* What can't be read has no type, for a caller that asks for one all the same. */
+static bool xE(char *out, size_t n, PT *t, int *pr) {
+    if (!pscalStackLow() && xTern(out, n, t, pr)) return true;
+    *t = mk(PY_Y_UNK);
+    return false;
 }
 
 /* an f-string: as Text (`"a" + int_to_text(n)`), or, for print, as
@@ -2457,6 +2477,12 @@ static PT iterType(int a, int b, int *kind) {
     return mk(PY_Y_UNK);
 }
 
+/* the type written from token i up to token j, which can be the end of the lines */
+static PT aetherTypeAt(int i, int j) {
+    if (i >= g_ntk || i >= j) return mk(PY_Y_UNK);
+    return aetherType(g_tk[i].s, j < g_ntk ? g_tk[j].s : g_tk[g_ntk - 1].s + g_tk[g_ntk - 1].n);
+}
+
 /* the names an Aether line already mended declares: each `let x: T`, `let
  * (v, ok) = try_parse_int(...)` and `loop x in ... {` on it */
 static void learnAetherLine(int s, int fn) {
@@ -2465,7 +2491,7 @@ static void learnAetherLine(int s, int fn) {
             int eq = i + 3;
             while (eq < g_ntk && !tIs(eq, "=") && !tIs(eq, ";")) eq++;
             if (eq < g_ntk && eq > i + 3) {
-                PT t = aetherType(g_tk[i + 3].s, g_tk[eq].s);
+                PT t = aetherTypeAt(i + 3, eq);
                 if (t.k != PY_Y_UNK) varSet(g_tk[i + 1].s, g_tk[i + 1].n, t, fn, s);
             }
         } else if (tIs(i, "let") && tIs(i + 1, "(") && g_tk[i + 2].k == PY_P_ID && tIs(i + 3, ",") &&
@@ -2567,7 +2593,7 @@ static void learnUnit(int s, bool second) {
                     j++;
                 }
                 snprintf(f->pn[f->np], 32, "%.*s", g_tk[i].n, g_tk[i].s);
-                f->pt[f->np] = aetherType(g_tk[i + 2].s, g_tk[j].s);
+                f->pt[f->np] = aetherTypeAt(i + 2, j);
                 varSet(g_tk[i].s, g_tk[i].n, f->pt[f->np], s, s);
                 f->np++;
                 i = j;
@@ -2578,7 +2604,7 @@ static void learnUnit(int s, bool second) {
         if (tIs(i + 1, "->")) {
             int j = i + 2;
             while (j < g_ntk && !tIs(j, "{")) j++;
-            f->ret = aetherType(g_tk[i + 2].s, g_tk[j].s);
+            f->ret = aetherTypeAt(i + 2, j);
             f->hasRet = f->ret.k != PY_Y_UNK;
         }
         return;
@@ -5447,6 +5473,7 @@ static bool xTry(PBuf *o, int s, int *end) {
 /* the units of lines from..to (a block's body, all at its indentation or
  * deeper) as statements on one line */
 static bool xBlockStmts(PBuf *o, int from, int to, int depth) {
+    if (pscalStackLow()) return false;
     if (depth > 3) return false;
     bool first = true;
     for (int u = from; u && u <= to;) {

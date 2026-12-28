@@ -748,6 +748,7 @@ static int pDo(void) {
 }
 
 static int pAtom(void) {
+    if (pscalStackLow()) return -1;
     HTok *t = &g_tk[g_pos];
     switch (t->t) {
     case HS_T_ID:
@@ -812,6 +813,7 @@ static int pApp(void) {
 }
 
 static int pExpr(int minPrec) {
+    if (pscalStackLow()) return -1;
     int lhs;
     if (atOp("-")) {
         const char *a = g_tk[g_pos].a;
@@ -899,6 +901,7 @@ static int pStmt(void) {
 
 /* the head and arguments of an application, through `$` */
 static int appParts(int n, int *parts, int max) {
+    if (pscalStackLow()) return 0;
     if (n < 0) return 0;
     HNode *x = &g_nd[n];
     if (x->k == HS_N_BIN && nodeIs(n, "$")) {
@@ -1006,6 +1009,7 @@ static HRec *findRec(const char *t) {
 
 /* A Haskell type in Aether's words. */
 static bool hsType(const char *a, const char *b, char *out, size_t n) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     while (a < b && *a == '(' && b[-1] == ')') {
         a++;
@@ -1435,6 +1439,7 @@ static bool emitIn(int n, HBuf *o, char *ty, size_t tn, int *prec) {
 }
 
 static bool emitE(int n, HBuf *o, char *ty, size_t tn, int need) {
+    if (pscalStackLow()) return false;
     if (n < 0 || g_depth > 30) return false;
     g_depth++;
     char tmp[1800];
@@ -1527,8 +1532,7 @@ static bool fmtPieces(HPieces *ps, int fmt, const int *args, int na) {
         int precision = -1;
         if (*c == '.') {
             c++;
-            precision = 0;
-            while (c < e && isdigit((unsigned char)*c)) precision = precision * 10 + (*c++ - '0');
+            precision = hintNumber(&c, e);
         }
         if (c >= e || ai >= na) return false;
         char ty[64];
@@ -1554,6 +1558,7 @@ static bool fmtPieces(HPieces *ps, int fmt, const int *args, int na) {
 }
 
 static bool addPieces(HPieces *ps, int n) {
+    if (pscalStackLow()) return false;
     if (n < 0 || ps->n > 24) return false;
     HNode *x = &g_nd[n];
     char ty[64];
@@ -2324,6 +2329,7 @@ static bool emitLoop(int xs, int f, HBuf *o) {
 }
 
 static bool emitAction(int n, HBuf *o) {
+    if (pscalStackLow()) return false;
     if (n < 0) return false;
     if (g_nd[n].k == HS_N_DO) {
         for (int i = 0; i < g_nd[n].nk; i++)

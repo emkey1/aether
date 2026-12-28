@@ -513,6 +513,7 @@ static NProc *findProc(NCx *cx, const char *name) {
 /* an F# type in Aether's words: `int`, `float`, `string list`,
  * `list<string>`, `Map<string, int>`, `Dictionary<string, int>` */
 static bool fsType(NCx *cx, const char *a, const char *b, char *o, size_t n) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return false;
     if (spanIs(a, b, "Int") || spanIs(a, b, "Real") || spanIs(a, b, "Text") || spanIs(a, b, "Bool")) {
@@ -815,8 +816,7 @@ static bool fmtPrintf(const NTok *f, XV *args, int na, bool asArgs, NBuf *o, int
         int prec = -1;
         if (d < f->b && *d == '.') {
             d++;
-            prec = 0;
-            while (d < f->b && isdigit((unsigned char)*d)) prec = prec * 10 + (*d++ - '0');
+            prec = hintNumber(&d, f->b);
         }
         if (d >= f->b || ai >= na) return false;
         char cv = *d;
@@ -1295,6 +1295,7 @@ static bool xApp(NCx *cx, XV *v) {
 }
 
 static bool xUn(NCx *cx, XV *v) {
+    if (pscalStackLow()) return false;
     if (at("-")) {
         g_p++;
         XV x;
@@ -1433,6 +1434,7 @@ static bool xOr(NCx *cx, XV *v) {
 
 /* `x |> f a` is `f a x` */
 static bool xE(NCx *cx, XV *v) {
+    if (pscalStackLow()) return false;
     if (at("if")) return xIfExpr(cx, v);
     if (!xOr(cx, v)) return false;
     while (at("|>")) {
@@ -2526,6 +2528,7 @@ static int xDecl(NCx *cx, int from, int to, NBuf *o) {
 }
 
 static int xStmtRange(NCx *cx, int from, int to, NBuf *o, char *why, size_t wn) {
+    if (pscalStackLow()) return FS_R_FAIL;
     if (from >= to) return FS_R_FAIL;
     char saved[1200];
     snprintf(saved, sizeof(saved), "%s", cx->pre);

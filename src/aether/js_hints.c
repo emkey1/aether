@@ -159,7 +159,7 @@ static int jsFloatFormat(const char *a, const char *b) {
     int v = 0;
     for (const char *c = a + 2; c < b - 1; c++) {
         if (!isdigit((unsigned char)*c)) return -1;
-        v = v * 10 + (*c - '0');
+        if (v <= 12) v = v * 10 + (*c - '0');
     }
     return b - a - 3 > 0 && v <= 12 ? v : -1;
 }
@@ -187,6 +187,7 @@ static bool jsInto(char *out, size_t n, const char *a, const char *b, int depth)
 
 /* One operand: a primary and the `.method(...)`, `.field` and `[i]` after it. */
 static bool jsOperand(JsBuf *o, const char **pc, const char *b, int depth) {
+    if (pscalStackLow()) return false;
     const char *c = *pc;
     char cur[400], tmp[400], arg[300];
     if (*c == '"' || *c == '\'') {
@@ -455,6 +456,7 @@ static bool jsSeq(JsBuf *o, const char *a, const char *b, int depth) {
 }
 
 static bool jsExpr(JsBuf *o, const char *a, const char *b, int depth) {
+    if (pscalStackLow()) return false;
     if (depth > 12) return false;
     jsTrim(&a, &b);
     if (a >= b) return false;

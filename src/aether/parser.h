@@ -13,6 +13,8 @@ void aetherReadTokens(const char *source,
  * from Aether source; parseAether() is a thin wrapper over it. (The legacy
  * text rewriter this replaced was retired 2026-07-01; see docs/parser_roadmap.md.) */
 AST *parseAetherAst(const char *source);
+/* "the program is nested too deeply", for the line where the stack ended. */
+void aetherReportNestedTooDeeply(int line);
 
 void aetherSetStrictMode(int enable);
 const char *aetherGetLastSource(void);

@@ -121,6 +121,7 @@ static const char *codeClose(const char *open, const char *b);
 /* the closing quote of the string at q, or NULL: `'...'` with `''`, and
  * `"..."` with a backtick's escape, `""` and `$(...)` inside */
 static const char *strEnd(const char *q, const char *b) {
+    if (pscalStackLow()) return NULL;
     char Q = *q;
     for (const char *c = q + 1; c < b; c++) {
         if (Q == '\'') {
@@ -535,6 +536,7 @@ static bool eUn(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr);
 static bool ePost(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr);
 
 static bool exprSpan(PCtx *cx, const char *a, const char *b, PBuf *o, PT *t, int *pr) {
+    if (pscalStackLow()) return false;
     trimSp(&a, &b);
     if (a >= b) return false;
     Sc s = { a, b };
@@ -1292,6 +1294,7 @@ list : {
 }
 
 static bool ePost(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
+    if (pscalStackLow()) return false;
     char cb[EB];
     PBuf cur;
     pinit(&cur, cb, sizeof(cb));
@@ -1372,6 +1375,7 @@ static bool ePost(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
 }
 
 static bool eUn(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
+    if (pscalStackLow()) return false;
     ws(s);
     if (s->c >= s->b) return false;
     char ib[EB];
@@ -1843,6 +1847,7 @@ static bool xlIf(PCtx *cx, const char *a, const char *b, PBuf *o, bool elseIf) {
 }
 
 static bool elseRest(PCtx *cx, const char *r, const char *b, PBuf *o) {
+    if (pscalStackLow()) return false;
     r = skipSp(r, b);
     if (r == b) return true;
     if (kwCI(r, b, "elseif")) {
@@ -2475,6 +2480,7 @@ static bool xlStmt(PCtx *cx, const char *a, const char *b, PBuf *o) {
 }
 
 static bool xlStmts(PCtx *cx, const char *a, const char *b, PBuf *o) {
+    if (pscalStackLow()) return false;
     int d = 0;
     const char *st = a;
     bool first = true;

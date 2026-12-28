@@ -475,6 +475,7 @@ static PVar *findVar(PProg *pg, const char *name, int scope) {
 
 /* A Pascal type as Aether writes it. */
 static bool pasType(PProg *pg, const char *a, const char *b, PVar *v) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     v->lo = v->hi = -1;
     v->elem[0] = '\0';
@@ -497,7 +498,7 @@ static bool pasType(PProg *pg, const char *a, const char *b, PVar *v) {
             long l0 = strtol(lo, &e1, 10), h0 = strtol(hi, &e2, 10);
             if (*e1 || !lo[0] || (l0 != 0 && l0 != 1)) return false;
             v->lo = (int)l0;
-            v->hi = (*e2 || !hi[0]) ? -1 : (int)h0;
+            v->hi = (*e2 || !hi[0] || h0 > 99999999) ? -1 : (int)h0;
             q = skipSp(c + 1, b);
         } else {
             v->lo = 0;
@@ -546,6 +547,7 @@ static bool pasType(PProg *pg, const char *a, const char *b, PVar *v) {
 
 /* The zero value of an Aether type. */
 static bool zeroOf(PProg *pg, const char *t, char *out, size_t n, int depth) {
+    if (pscalStackLow()) return false;
     if (!strcmp(t, "Int")) return snprintf(out, n, "0") < (int)n;
     if (!strcmp(t, "Real")) return snprintf(out, n, "0.0") < (int)n;
     if (!strcmp(t, "Text")) return snprintf(out, n, "\"\"") < (int)n;
@@ -1505,7 +1507,7 @@ static bool xIndex0(PW *w, PBuf *o, const char *a, const char *b) {
     else {
         char *e;
         long v = strtol(t, &e, 10);
-        if (!*e && t[0]) bfmt(o, "%ld", v - 1);
+        if (!*e && t[0]) bfmt(o, "%ld", hintMinus(v, 1));
         else bfmt(o, "%s - 1", t);
     }
     return true;
@@ -1592,6 +1594,7 @@ static bool xCall(PW *w, PBuf *o, const char *n0, const char *n1, const char *op
 }
 
 static bool xExpr(PW *w, PBuf *o, const char *a, const char *b) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return false;
     char prevOp[4] = "";
@@ -1788,7 +1791,7 @@ static bool xUpper(PW *w, PBuf *o, const char *a, const char *b) {
     size_t l = strlen(t);
     char *e;
     long v = strtol(t, &e, 10);
-    if (!*e && t[0]) bfmt(o, "%ld", v + 1);
+    if (!*e && t[0]) bfmt(o, "%ld", hintPlus(v, 1));
     else if (l > 4 && !strcmp(t + l - 4, " - 1")) bputn(o, t, l - 4);
     else bfmt(o, "%s + 1", t);
     return true;
@@ -2043,6 +2046,7 @@ static bool xSimple(PW *w, PBuf *o, const char *a, const char *b) {
 static bool xStmt(PW *w, PBuf *o, const char **pp, const char *b, int gid, bool *open) {
     const char *p = skipSp(*pp, b);
     *open = false;
+    if (pscalStackLow()) return false;
     int line = w->pg->u[w->unit].from;
     if (ciWordAt(p, b, "if")) {
         w->forms |= PF_IF;
@@ -2172,7 +2176,9 @@ static bool xStmts(PW *w, PBuf *o, const char *a, const char *b, int gid, bool *
         }
         if (!first) bput(o, " ");
         bool op = false;
-        if (!xStmt(w, o, &p, b, gid, &op)) return false;
+        const char *from = p;
+        /* A word that ends a statement and stands where one begins (`then`, `end`) is passed by nothing. */
+        if (!xStmt(w, o, &p, b, gid, &op) || p == from) return false;
         first = false;
         if (op) {
             *open = true;

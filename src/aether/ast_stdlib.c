@@ -283,7 +283,7 @@ static void reportSortedByField(AetherParser *p, int line, const char *detail, c
  * `self.ps`, `hs[0].ps`), a list literal, or a sum of lists. NULL when it is
  * none of these. */
 static char *aetherSortedListTypeName(AetherParser *p, AST *e) {
-    if (!e) return NULL;
+    if (!e || astNoRoomFor(e)) return NULL;
     if (e->type == AST_ARRAY_LITERAL) {
         AST *first = e->child_count > 0 ? e->children[0] : NULL;
         if (!first) return NULL;
@@ -982,7 +982,7 @@ AST *aetherMapHoistRead(AetherParser *p, AST *get, int line) {
 /* Every `<map read>.field` in a just-parsed postfix chain that is not a
  * store target. */
 AST *aetherMapHoistFieldReceivers(AetherParser *p, AST *node) {
-    if (!node) return node;
+    if (!node || astNoRoomFor(node)) return node;
     if (node->type == AST_FIELD_ACCESS || node->type == AST_ARRAY_ACCESS) {
         AST *l = aetherMapHoistFieldReceivers(p, node->left);
         if (node->type == AST_FIELD_ACCESS && aetherIsMapGet(l)) {
@@ -1029,9 +1029,9 @@ void aetherNoteStmtCall(AetherParser *p, AST *call) {
 }
 
 static bool aetherSubtreeHas(const AST *root, const AST *n) {
-    if (!root) return false;
+    if (!root || astNoRoomFor(root)) return false;
     if (root == n) return true;
-    if (aetherSubtreeHas(root->left, n) || aetherSubtreeHas(root->right, n) ||
+    if (aetherSubtreeHas(astOwnLeft(root), n) || aetherSubtreeHas(root->right, n) ||
         aetherSubtreeHas(root->extra, n))
         return true;
     for (int i = 0; i < root->child_count; i++)
@@ -1144,7 +1144,7 @@ AST *aetherBindCallRecord(AetherParser *p, AST *node, int line) {
 }
 
 AST *aetherHoistCallReceivers(AetherParser *p, AST *node) {
-    if (!p || !node || p->forwardScan || p->detachedText) return node;
+    if (!p || !node || p->forwardScan || p->detachedText || astNoRoomFor(node)) return node;
     if (node->type == AST_FIELD_ACCESS || node->type == AST_ARRAY_ACCESS) {
         AST *was = node->left;
         AST *l = aetherHoistCallReceivers(p, was);
@@ -1182,7 +1182,7 @@ bool aetherChainHasMapGet(const AST *lv) {
 static void aetherMapExprText(const AST *e, char *buf, size_t n) {
     if (!buf || n == 0) return;
     buf[0] = '\0';
-    if (!e) { snprintf(buf, n, "m"); return; }
+    if (!e || astNoRoomFor(e)) { snprintf(buf, n, "m"); return; }
     if (e->type == AST_VARIABLE && e->token && e->token->value) {
         const char *v = e->token->value;
         snprintf(buf, n, "%s", (strcasecmp(v, "myself") == 0 || strcasecmp(v, "my") == 0) ? "self" : v);
@@ -1246,7 +1246,7 @@ char *aetherLocalMapTypeNameOfExpr(AetherParser *p, AST *base) {
 /* The source spelling of a key named by a variable or a field, `w` or
  * `e.key`; false for a literal or a computed key. */
 static bool aetherMapKeyText(const AST *k, char *buf, size_t n) {
-    if (!k || !k->token || !k->token->value) return false;
+    if (!k || astNoRoomFor(k) || !k->token || !k->token->value) return false;
     if (k->type == AST_VARIABLE) {
         snprintf(buf, n, "%s", k->token->value);
         return strlen(k->token->value) < 48;
@@ -1309,7 +1309,7 @@ static bool aetherSimpleEqual(const AST *a, const AST *b) {
 /* Two lvalue chains that name the same place: variables, fields, simple
  * indexes and simple map keys. */
 bool aetherChainEqual(const AST *a, const AST *b) {
-    if (!a || !b) return false;
+    if (!a || astNoRoomFor(a) || !b) return false;
     if (aetherIsMapGet(a) || aetherIsMapGet(b)) {
         return aetherIsMapGet(a) && aetherIsMapGet(b) &&
                aetherSimpleEqual(a->children[1], b->children[1]) &&

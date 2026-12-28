@@ -223,7 +223,7 @@ static AetherType scalarFromTypeName(const char *n, VarType fallback) {
 }
 
 AetherType aetherTypeFromTypeNode(const AST *n, VarType fallback) {
-    if (!n) return fromVarType(fallback);
+    if (!n || astNoRoomFor(n)) return fromVarType(fallback);
     switch (n->type) {
         case AST_TYPE_IDENTIFIER:
             if (n->var_type == TYPE_MAP) {
@@ -424,11 +424,11 @@ static void indexFree(Index *ix) {
 static PSCAL_THREAD_LOCAL const AST *g_walkedUnit;
 
 static int unitDeclaresFunction(const AST *n, const char *name) {
-    if (!n) return 0;
+    if (!n || astNoRoomFor(n)) return 0;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && n->token && n->token->value &&
         strcmp(n->token->value, name) == 0)
         return 1;
-    if (unitDeclaresFunction(n->left, name) || unitDeclaresFunction(n->right, name) ||
+    if (unitDeclaresFunction(astOwnLeft(n), name) || unitDeclaresFunction(n->right, name) ||
         unitDeclaresFunction(n->extra, name))
         return 1;
     for (int i = 0; i < n->child_count; i++)
@@ -437,7 +437,7 @@ static int unitDeclaresFunction(const AST *n, const char *name) {
 }
 
 static void indexProgram(const AST *n, int topLevel) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     switch (n->type) {
         case AST_TYPE_DECL:
             if (n->token && n->token->value && n->left && n->left->type == AST_RECORD_TYPE)
@@ -464,7 +464,7 @@ static void indexProgram(const AST *n, int topLevel) {
         default:
             break;
     }
-    indexProgram(n->left, topLevel);
+    indexProgram(astOwnLeft(n), topLevel);
     indexProgram(n->right, topLevel);
     indexProgram(n->extra, topLevel);
     for (int i = 0; i < n->child_count; i++) indexProgram(n->children[i], topLevel);
@@ -1060,7 +1060,7 @@ static AetherType typeOfCall(const AST *e, const AetherTypeEnv *env) {
 }
 
 AetherType aetherTypeOf(const AST *e, const AetherTypeEnv *env) {
-    if (!e) return mk(AETHER_T_UNKNOWN);
+    if (!e || astNoRoomFor(e)) return mk(AETHER_T_UNKNOWN);
     switch (e->type) {
         case AST_NUMBER:
             if (e->token && e->token->type == TOKEN_REAL_CONST) return mk(AETHER_T_REAL);
@@ -1210,7 +1210,7 @@ static void emitSink(Walker *w, const AST *site, AST *value, AetherUse use) {
 }
 
 static void walkValue(Walker *w, const AST *site, AST *value, AetherUse use) {
-    if (!value) return;
+    if (!value || astNoRoomFor(value)) return;
     emitSink(w, site, value, use);
     walkExpr(w, value, use);
 }
@@ -1281,7 +1281,7 @@ static void walkCallArgs(Walker *w, AST *e, AetherUse use) {
 static void walkExprInner(Walker *w, AST *e, AetherUse use);
 
 static void walkExpr(Walker *w, AST *e, AetherUse use) {
-    if (!e) return;
+    if (!e || astNoRoomFor(e)) return;
     if (w->v->onExpr) w->v->onExpr(w->v->ctx, e, &use, &w->env);
     walkExprInner(w, e, use);
     if (w->v->onExprPost) w->v->onExprPost(w->v->ctx, e, &use, &w->env);
@@ -1444,11 +1444,11 @@ static void walkFunction(Walker *w, AST *fn) {
 }
 
 static void walkStmt(Walker *w, AST *s) {
-    if (!s) return;
+    if (!s || astNoRoomFor(s)) return;
     switch (s->type) {
         case AST_PROGRAM:
             walkStmt(w, s->right);
-            walkStmt(w, s->left);
+            walkStmt(w, astOwnLeft(s));
             return;
         case AST_BLOCK:
             for (int i = 0; i < s->child_count; i++) walkStmt(w, s->children[i]);
@@ -1566,7 +1566,7 @@ static void walkStmt(Walker *w, AST *s) {
             walkExpr(w, s, useOf(AETHER_USE_NONE));
             return;
         default:
-            walkStmt(w, s->left);
+            walkStmt(w, astOwnLeft(s));
             walkStmt(w, s->right);
             walkStmt(w, s->extra);
             for (int i = 0; i < s->child_count; i++) walkStmt(w, s->children[i]);
@@ -1817,12 +1817,12 @@ static int mapIncrementTold(const char *line, const char *mt, char *out, size_t 
 
 /* Whether `e` holds a `/` anywhere: `sorted[n/2-1]` is a `-` over a `/`. */
 static int holdsSlash(const AST *e) {
-    if (!e) return 0;
+    if (!e || astNoRoomFor(e)) return 0;
     if (e->type == AST_BINARY_OP && e->token && e->token->type == TOKEN_SLASH) return 1;
     if (e->type != AST_BINARY_OP && e->type != AST_UNARY_OP) return 0;
     for (int i = 0; i < e->child_count; i++)
         if (holdsSlash(e->children[i])) return 1;
-    return holdsSlash(e->left) || holdsSlash(e->right);
+    return holdsSlash(astOwnLeft(e)) || holdsSlash(e->right);
 }
 
 static void reportRealInIntPosition(RuleCtx *c, const AST *at, const char *where) {
@@ -2284,7 +2284,7 @@ static int isTupleSlotAssign(const AST *site) {
  * aetherNarrowingRealReason reads no types (the tester's round 178, 2026-12-03). A
  * division of two Ints stays quiet, alone and inside a sum, as it does there. */
 static const char *typedRealReason(const AST *e, const AetherTypeEnv *env, int depth) {
-    if (!e || depth > 6) return NULL;
+    if (!e || astNoRoomFor(e) || depth > 6) return NULL;
     const char *r = aetherNarrowingRealReason(e);
     if (r) return r;
     int real = aetherTypeOf(e, env).kind == AETHER_T_REAL;
@@ -2300,12 +2300,12 @@ static const char *typedRealReason(const AST *e, const AetherTypeEnv *env, int d
                        ? "a Real tuple slot" : "a Real field";
         }
         case AST_UNARY_OP:
-            return typedRealReason(e->left, env, depth + 1);
+            return typedRealReason(astOwnLeft(e), env, depth + 1);
         case AST_BINARY_OP: {
             TokenType tt = e->token ? e->token->type : TOKEN_UNKNOWN;
             if (!real || (tt != TOKEN_PLUS && tt != TOKEN_MINUS && tt != TOKEN_MUL && tt != TOKEN_SLASH))
                 return NULL;
-            r = typedRealReason(e->left, env, depth + 1);
+            r = typedRealReason(astOwnLeft(e), env, depth + 1);
             return r ? r : typedRealReason(e->right, env, depth + 1);
         }
         case AST_TERNARY:
@@ -2495,7 +2495,7 @@ static void wrapElement(AST *value, TokenType op, const char *opText, TokenType 
  * (2026-12-03). An Int in a Real[] becomes a Real here, and a value the typed pass
  * knows gets its annotation. */
 static void realizeElement(AST *value, AetherTypeKind want, const AetherTypeEnv *env, int depth) {
-    if (!value || depth > 8) return;
+    if (!value || astNoRoomFor(value) || depth > 8) return;
     if (value->type == AST_UNARY_OP && value->left && value->left->type == AST_NUMBER)
         realizeElement(value->left, want, env, depth + 1);
     if (value->type == AST_TERNARY) {
@@ -2543,7 +2543,7 @@ static void realizeElement(AST *value, AetherTypeKind want, const AetherTypeEnv 
 }
 
 static void realizeArray(AST *value, AetherType want, const AetherTypeEnv *env, int depth) {
-    if (!value || depth > 16 || want.kind != AETHER_T_ARRAY ||
+    if (!value || astNoRoomFor(value) || depth > 16 || want.kind != AETHER_T_ARRAY ||
         (want.elem != AETHER_T_REAL && want.elem != AETHER_T_INT && want.elem != AETHER_T_TEXT))
         return;
     const char *n = callName(value);
@@ -2561,7 +2561,7 @@ static void realizeArray(AST *value, AetherType want, const AetherTypeEnv *env, 
         realizeArray(value->right, want, env, depth + 1);
         realizeArray(value->extra, want, env, depth + 1);
     } else if (value->type == AST_BINARY_OP && value->token && value->token->type == TOKEN_PLUS) {
-        realizeArray(value->left, want, env, depth + 1);
+        realizeArray(astOwnLeft(value), want, env, depth + 1);
         realizeArray(value->right, want, env, depth + 1);
     } else if (value->type == AST_PROCEDURE_CALL && !value->left && n && !strcmp(n, "aether_repeat_array") &&
                value->child_count > 0) {
@@ -4155,7 +4155,7 @@ static void reportFileStopgap(RuleCtx *c, const AST *at, const char *what) {
 }
 
 static void fileScan(RuleCtx *c, const AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     switch (n->type) {
         case AST_FUNCTION_DECL:
         case AST_PROCEDURE_DECL:
@@ -4186,7 +4186,7 @@ static void fileScan(RuleCtx *c, const AST *n) {
         default:
             break;
     }
-    fileScan(c, n->left);
+    fileScan(c, astOwnLeft(n));
     fileScan(c, n->right);
     fileScan(c, n->extra);
     for (int i = 0; i < n->child_count; i++) fileScan(c, n->children[i]);
@@ -4231,7 +4231,7 @@ static void dumpSink(void *vctx, const AST *site, const AST *value, const Aether
     int line = nodeLine(value);
     if (line <= 0) line = nodeLine(site);
     fprintf(d->out, "%d\t%s\t%s\t%s\t%s\t%s\n", line, use->sinkLabel ? use->sinkLabel : "sink",
-            value->type == AST_NEW ? "NEW" : astTypeToString(value->type), aetherTypeFormat(use->want, want, sizeof(want)),
+            astTypeToString(value->type), aetherTypeFormat(use->want, want, sizeof(want)),
             aetherTypeFormat(t, have, sizeof(have)), aetherAgreementName(a));
 }
 

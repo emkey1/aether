@@ -502,6 +502,7 @@ static ValKind kindOfName(const char *src, const char *w, size_t wl, int depth) 
 }
 
 static ValKind kindOfExpr(const char *src, const char *a, const char *b, int depth) {
+    if (pscalStackLow()) return SC_K_UNKNOWN;
     trim(&a, &b);
     if (a >= b || depth > 4) return SC_K_UNKNOWN;
     if (*a == '"' && skipQuote(a, b) == b - 1) return SC_K_TEXT;
@@ -605,6 +606,7 @@ static bool isRecordName(const char *src, const char *w, size_t wl) {
 /* ---- Scala's types ---- */
 
 static bool xlType(const char *src, ScBuf *o, const char *a, const char *b) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     while (startsWith(a, b, "scala.") || startsWith(a, b, "collection.") || startsWith(a, b, "mutable.") ||
            startsWith(a, b, "immutable."))
@@ -1204,6 +1206,7 @@ static bool xlOperand(const char *src, ScBuf *o, const char *a, const char *b, b
 
 /* `expr` as Aether writes it, or false. */
 static bool xlExpr(const char *src, ScBuf *o, const char *a, const char *b) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     bool first = true;
     const char *c = a;

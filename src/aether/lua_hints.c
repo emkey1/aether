@@ -509,6 +509,7 @@ static bool xlFormatArgs(LuaCtx *cx, LuaBuf *o, const char *a, const char *b) {
 /* One Lua expression in Aether's words. `printJoin`: a top-level `..` is an
  * argument break (println takes the parts one by one). */
 static bool xlExpr(LuaCtx *cx, LuaBuf *o, const char *a, const char *b, bool printJoin) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     /* split at top-level ` and ` / ` or ` so each nil test is seen whole */
     {
@@ -798,12 +799,11 @@ static unsigned luaFormsOf(const char *a, const char *b, char *idx, size_t idxN)
             while (c < b && wordCh(*c)) c++;
             if (c + 2 < b && *c == '[' && isdigit((unsigned char)c[1]) && c[1] != '0') {
                 const char *d = c + 1;
-                long v = 0;
-                while (d < b && isdigit((unsigned char)*d)) v = v * 10 + (*d++ - '0');
-                if (d < b && *d == ']') {
+                int v = hintNumber(&d, b);
+                if (d < b && *d == ']' && d - c <= 10) {
                     f |= LR_INDEX;
                     if (!idx[0])
-                        snprintf(idx, idxN, "indexes count from 0, so Lua's `%.*s[%ld]` is `%.*s[%ld]`", (int)(c - w),
+                        snprintf(idx, idxN, "indexes count from 0, so Lua's `%.*s[%d]` is `%.*s[%d]`", (int)(c - w),
                                  w, v, (int)(c - w), w, v - 1);
                 }
             }

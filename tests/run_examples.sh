@@ -37,12 +37,12 @@ fi
 # Capability probe, mirroring tests/run.sh: AI examples need the OpenAI
 # extended builtin, which minimal builds omit.
 HAS_OPENAI=0
-if "$AETHER_BIN" --dump-ext-builtins 2>/dev/null | grep -qi 'OpenAIChatCompletions'; then
+if "$AETHER_BIN" --dump-ext-builtins 2>/dev/null | grep -i 'OpenAIChatCompletions' > /dev/null; then
     HAS_OPENAI=1
 fi
 
 HAS_SQLITE=0
-if "$AETHER_BIN" --dump-ext-builtins 2>/dev/null | grep -qi 'sqlite'; then
+if "$AETHER_BIN" --dump-ext-builtins 2>/dev/null | grep -i 'sqlite' > /dev/null; then
     HAS_SQLITE=1
 fi
 

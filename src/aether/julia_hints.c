@@ -123,6 +123,7 @@ static int indentOf(const char *ls) {
 }
 
 static const char *skipQuote(const char *q, const char *b) {
+    if (pscalStackLow()) return b;
     char qc = *q;
     for (q++; q < b && *q != qc; q++) {
         if (*q == '\\' && q + 1 < b) {
@@ -453,6 +454,7 @@ static bool isStructName(const char *w, size_t wl) {
 
 /* Julia's type [a, b) in Aether's words. */
 static bool xlType(JlBuf *o, const char *a, const char *b) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (a >= b) return false;
     if (spanIs(a, b, "String") || spanIs(a, b, "AbstractString") || spanIs(a, b, "SubString{String}") ||
@@ -988,6 +990,7 @@ static bool typeOfOperand(const char *a, const char *b, char *out, size_t n, int
 }
 
 static bool typeOfExpr(const char *a, const char *b, char *out, size_t n, int depth) {
+    if (pscalStackLow()) return false;
     if (depth > 8) return false;
     trim(&a, &b);
     if (a >= b) return false;
@@ -1547,6 +1550,7 @@ static bool xlOperand(JlBuf *o, const char *a, const char *b) {
 
 /* `expr` as Aether writes it, or false. */
 static bool xlExpr(JlBuf *o, const char *a, const char *b) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     /* `isempty(late) ? "none" : join(...)`: Aether has `c ? a : b` too (a
      * walk ahead of a model tester's Julia series, round 1162) */
@@ -1686,6 +1690,7 @@ static bool xlFormat(JlBuf *o, const char *fa, const char *fb, const char **pa, 
 
 /* one of println's arguments: an interpolated text, `@sprintf(...)`, or a value */
 static bool xlPrintArg(JlBuf *o, const char *a, const char *b, int *nargs) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (*a == '"' && skipQuote(a, b) == b - 1) {
         const char *e = b - 1, *seg = a + 1;
@@ -2196,6 +2201,7 @@ static int nothingDeclNote(const char *a, const char *b, char *note, size_t n) {
 }
 
 static const char *jlHint(int line) {
+    if (pscalStackLow()) return NULL;
     const char *src = aetherGetLastSource();
     if (!src || line <= 0 || !looksLikeJulia(src)) return NULL;
     g_src = src;
@@ -2362,7 +2368,7 @@ static const char *jlHint(int line) {
             if (!xlExpr(&lb, it, colon) || !xlExpr(&hb, colon + 1, ie)) goto generic;
             char *endp;
             long hv = strtol(hi, &endp, 10);
-            if (*endp == '\0' && hi[0]) bfmt(&o, "loop %.*s in %s..%ld {", (int)(vb - va), va, lo, hv + 1);
+            if (*endp == '\0' && hi[0]) bfmt(&o, "loop %.*s in %s..%ld {", (int)(vb - va), va, lo, hintPlus(hv, 1));
             else bfmt(&o, "loop %.*s in %s..%s + 1 {", (int)(vb - va), va, lo, hi);
         } else if (startsWith(it, ie, "eachindex(") && ie[-1] == ')') {
             if (!xlExpr(&ib, it + 10, ie - 1)) goto generic;

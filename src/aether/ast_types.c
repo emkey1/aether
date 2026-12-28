@@ -223,7 +223,7 @@ const char *aetherBuiltinReturnTypeName(const char *canonical) {
  * recorded return-type table (user fns + builtins); otherwise we fall back to
  * the expression's computed var_type. Returns a malloc'd name or NULL. */
 char *inferLetTypeName(AetherParser *p, AST *init) {
-    if (!init) return NULL;
+    if (!init || astNoRoomFor(init)) return NULL;
     /* new T(...) / record literal -> the class name. */
     if (init->type == AST_NEW && init->token && init->token->value) {
         return strdup(init->token->value);
@@ -468,6 +468,7 @@ static const char *aetherImportedFieldTypeName(const AetherParser *p, const char
  * method of such a module's type straight on a method's result? Such a chain
  * never ran before that type could be named. */
 bool aetherReadsImportedMap(AetherParser *p, AST *e) {
+    if (!e || astNoRoomFor(e)) return false;
     for (; e; e = e->left) {
         if (e->type == AST_VARIABLE && e->token && e->token->value &&
             strncmp(e->token->value, AETHER_IMPORTED_MAP_TEMP, strlen(AETHER_IMPORTED_MAP_TEMP)) == 0)
@@ -559,7 +560,7 @@ char *aetherChainReceiverType(AetherParser *p, AST *call, const char *method) {
  * `.length` property and the array un-alias steps all ask that function, and
  * teaching it fields would change what they do. */
 char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base) {
-    if (!p || !base) return NULL;
+    if (!p || !base || astNoRoomFor(base)) return NULL;
     char *known = inferLetTypeName(p, base);
     if (known) return known;
     switch (base->type) {

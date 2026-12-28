@@ -431,7 +431,7 @@ static int validateCostAnnotationSyntax(const char *body,
     }
     digitsStart = cursor;
     while (cursor < lineEnd && isdigit((unsigned char)*cursor)) {
-        budget = budget * 10 + (*cursor - '0');
+        if (budget < 100000000000000000) budget = budget * 10 + (*cursor - '0');
         cursor++;
     }
     digitsEnd = cursor;
@@ -4559,14 +4559,14 @@ static void validateNoDuplicateLocals(const char *source) {
 static int aetherAstNodeLine(const AST *node) {
     int i;
 
-    if (!node) {
+    if (!node || astNoRoomFor(node)) {
         return 0;
     }
     if (node->token && node->token->line > 0) {
         return node->token->line;
     }
     if (node->left) {
-        int line = aetherAstNodeLine(node->left);
+        int line = aetherAstNodeLine(astOwnLeft(node));
         if (line > 0) {
             return line;
         }
@@ -5208,9 +5208,9 @@ static PSCAL_THREAD_LOCAL int g_aether_root_has_imports = 0;
 static PSCAL_THREAD_LOCAL int g_aether_arity_deferring = 0;
 
 static int aetherSubtreeHasImport(const AST *n, int depth) {
-    if (!n || depth > 4) return 0;
+    if (!n || astNoRoomFor(n) || depth > 4) return 0;
     if (n->type == AST_USES_CLAUSE || n->type == AST_IMPORT) return 1;
-    if (aetherSubtreeHasImport(n->left, depth + 1) || aetherSubtreeHasImport(n->right, depth + 1))
+    if (aetherSubtreeHasImport(astOwnLeft(n), depth + 1) || aetherSubtreeHasImport(n->right, depth + 1))
         return 1;
     for (int i = 0; i < n->child_count; i++)
         if (aetherSubtreeHasImport(n->children[i], depth + 1)) return 1;
@@ -6038,7 +6038,7 @@ static const AST *aetherFirstEffectfulCall(const AST *node, const char **canonic
     const AST *found;
     int i;
 
-    if (!node || aetherAstNodeIsSynthesizedSubtree(node)) {
+    if (!node || astNoRoomFor(node) || aetherAstNodeIsSynthesizedSubtree(node)) {
         return NULL;
     }
     if (node->type == AST_FUNCTION_DECL || node->type == AST_PROCEDURE_DECL) {
@@ -6057,7 +6057,7 @@ static const AST *aetherFirstEffectfulCall(const AST *node, const char **canonic
         *canonicalOut = name;
         return node;
     }
-    if ((found = aetherFirstEffectfulCall(node->left, canonicalOut)) ||
+    if ((found = aetherFirstEffectfulCall(astOwnLeft(node), canonicalOut)) ||
         (found = aetherFirstEffectfulCall(node->right, canonicalOut)) ||
         (found = aetherFirstEffectfulCall(node->extra, canonicalOut))) {
         return found;
@@ -6075,7 +6075,7 @@ static void aetherWalkEffectsAndPurityOperands(const AST *node,
                                                const char *pureFnName) {
     int i;
 
-    aetherWalkEffectsAndPurity(node->left, fxDepth, pureFnName);
+    aetherWalkEffectsAndPurity(astOwnLeft(node), fxDepth, pureFnName);
     aetherWalkEffectsAndPurity(node->right, fxDepth, pureFnName);
     aetherWalkEffectsAndPurity(node->extra, fxDepth, pureFnName);
     for (i = 0; i < node->child_count; i++) {
@@ -6084,7 +6084,7 @@ static void aetherWalkEffectsAndPurityOperands(const AST *node,
 }
 
 static void aetherWalkEffectsAndPurity(const AST *node, int fxDepth, const char *pureFnName) {
-    if (!node) {
+    if (!node || astNoRoomFor(node)) {
         return;
     }
     if (aetherAstNodeIsSynthesizedSubtree(node)) {
@@ -6281,7 +6281,7 @@ static int aetherTypeIsReal(VarType t) {
 /* Returns a short description of why the value is Real (for the message), or
  * NULL when it is not provably Real. */
 static const char *aetherRealValuedReason(const AST *node, int depth) {
-    if (!node || depth > 6) {
+    if (!node || astNoRoomFor(node) || depth > 6) {
         return NULL;
     }
     switch (node->type) {
@@ -6432,7 +6432,7 @@ static void aetherReportNarrowing(const AST *site, const char *target, const cha
 
 static void aetherWalkNarrowing(const AST *node) {
     int i;
-    if (!node) {
+    if (!node || astNoRoomFor(node)) {
         return;
     }
     /* Only an explicitly written `: Int` can contradict its initializer. An
@@ -6473,7 +6473,7 @@ static void aetherWalkNarrowing(const AST *node) {
             aetherReportNarrowing(node, target, reason);
         }
     }
-    aetherWalkNarrowing(node->left);
+    aetherWalkNarrowing(astOwnLeft(node));
     aetherWalkNarrowing(node->right);
     aetherWalkNarrowing(node->extra);
     for (i = 0; i < node->child_count; i++) {
@@ -6533,7 +6533,7 @@ typedef struct {
 } ParIndex;
 
 static void parIndexProgram(ParIndex *ix, const AST *n, bool topLevel) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) {
         if (ix->fnCount == ix->fnCap) {
             int ncap = ix->fnCap ? ix->fnCap * 2 : 32;
@@ -6556,7 +6556,7 @@ static void parIndexProgram(ParIndex *ix, const AST *n, bool topLevel) {
     } else if (n->type == AST_TYPE_DECL) {
         topLevel = false; /* a record's field is not a global */
     }
-    parIndexProgram(ix, n->left, topLevel);
+    parIndexProgram(ix, astOwnLeft(n), topLevel);
     parIndexProgram(ix, n->right, topLevel);
     parIndexProgram(ix, n->extra, topLevel);
     for (int i = 0; i < n->child_count; i++) parIndexProgram(ix, n->children[i], topLevel);
@@ -6595,7 +6595,7 @@ static bool parIsGlobal(const ParAccess *a, const char *name) {
 }
 
 static void parScan(ParAccess *a, const AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     switch (n->type) {
         case AST_FUNCTION_DECL:
         case AST_PROCEDURE_DECL:
@@ -6606,7 +6606,7 @@ static void parScan(ParAccess *a, const AST *n) {
                 if (v && v->type == AST_VARIABLE && v->token && v->token->value)
                     parSetAdd(&a->locals, v->token->value);
             }
-            parScan(a, n->left);
+            parScan(a, astOwnLeft(n));
             return;
         case AST_ASSIGN: {
             const AST *root = parLValueRoot(n->left);
@@ -6621,7 +6621,7 @@ static void parScan(ParAccess *a, const AST *n) {
             return;
         case AST_FIELD_ACCESS:
             /* `x.n` uses `x`: `n` is a field, whatever a global is called. */
-            parScan(a, n->left);
+            parScan(a, astOwnLeft(n));
             if (n->right && n->right->type != AST_VARIABLE) parScan(a, n->right);
             return;
         case AST_NEW:
@@ -6635,7 +6635,7 @@ static void parScan(ParAccess *a, const AST *n) {
                     else
                         parScan(a, set);
                 }
-                parScan(a, n->left);
+                parScan(a, astOwnLeft(n));
                 parScan(a, n->right);
                 for (int i = 0; i < n->child_count; i++) parScan(a, n->children[i]);
                 return;
@@ -6668,7 +6668,7 @@ static void parScan(ParAccess *a, const AST *n) {
         default:
             break;
     }
-    parScan(a, n->left);
+    parScan(a, astOwnLeft(n));
     parScan(a, n->right);
     parScan(a, n->extra);
     for (int i = 0; i < n->child_count; i++) parScan(a, n->children[i]);
@@ -6706,7 +6706,7 @@ static void parScanFunction(ParAccess *a, const AST *fn) {
 
 /* A record-ish argument expression, printed for comparison (`h.c`, `ts[1]`). */
 static bool parExprText(const AST *n, char *buf, size_t cap, size_t *len) {
-    if (!n) return false;
+    if (!n || astNoRoomFor(n)) return false;
     if (n->type == AST_VARIABLE && n->token && n->token->value) {
         int w = snprintf(buf + *len, cap - *len, "%s", n->token->value);
         if (w < 0 || (size_t)w >= cap - *len) return false;
@@ -6852,8 +6852,8 @@ static void parCheckBlock(const ParIndex *ix, ParAliases *al, const AST *block) 
                     bool whole = rx && ry && strcasecmp(rx->token->value, ry->token->value) == 0 &&
                                  (x->type == AST_VARIABLE || y->type == AST_VARIABLE);
                     bool alias = x->type == AST_VARIABLE && y->type == AST_VARIABLE && !same &&
-                                 parAliasFind(al, tx) >= 0 &&
-                                 parAliasFind(al, tx) == parAliasFind(al, ty);
+                                 parAliasFind(al, x->token->value) >= 0 && /* it keeps the name */
+                                 parAliasFind(al, x->token->value) == parAliasFind(al, y->token->value);
                     if (!same && !whole && !alias) continue;
                     char detail[320];
                     if (alias && x->var_type == TYPE_ARRAY && y->var_type == TYPE_ARRAY) {
@@ -6891,15 +6891,53 @@ static void parCheckBlock(const ParIndex *ix, ParAliases *al, const AST *block) 
 
 /* Walk statements in source order, collecting record aliases as they are made,
  * and check each par block with the aliases made before it. */
+static void parWalk(const ParIndex *ix, ParAliases *al, const AST *n);
+
+static void parWalkParts(const ParIndex *ix, ParAliases *al, const AST *n) {
+    parWalk(ix, al, astOwnLeft(n));
+    parWalk(ix, al, n->right);
+    parWalk(ix, al, n->extra);
+    for (int i = 0; i < n->child_count; i++) parWalk(ix, al, n->children[i]);
+}
+
+/* Its own function, like the next one, to keep the names' 6 KB out of parWalk's frame, of which
+ * there is one for every level of the program. */
+__attribute__((noinline)) static void parWalkRoutine(const ParIndex *ix, const AST *n) {
+    ParAliases fresh;
+    memset(&fresh, 0, sizeof(fresh));
+    parWalkParts(ix, &fresh, n);
+}
+
+/* A par loop's workers, `h[k] = spawn __aether_parloop_N(...)`: a global
+ * the body writes was not checked, where a `par { }` block's is PAR-001.
+ * 8 workers adding to one Int lost most updates, and appending to a
+ * global list stopped with a spurious ARR-003: PAR-001 (D136). */
+__attribute__((noinline)) static void parCheckLoopWorkers(const ParIndex *ix, const AST *call) {
+    ParAccess acc;
+    memset(&acc, 0, sizeof(acc));
+    acc.ix = ix;
+    for (int i = 0; i < call->child_count; i++) parScan(&acc, call->children[i]);
+    parScan(&acc, call);
+    if (acc.written.count > 0) {
+        char msg[512];
+        snprintf(msg, sizeof(msg),
+                 "the global '%s' is written by the body of this par loop, and its workers run at the "
+                 "same time, so they race on it (lost updates, or a crash on a list). Give each index its "
+                 "own slot, `out[i] = ...` of a list the loop passes, and combine after the loop.",
+                 acc.written.items[0]);
+        int line = call->token->line;
+        aetherSemanticReportCoded("PAR-001", "par", line > 0 ? line : 1, msg, 1);
+    }
+    parSetFree(&acc.written);
+    parSetFree(&acc.used);
+    parSetFree(&acc.locals);
+    free(acc.seen);
+}
+
 static void parWalk(const ParIndex *ix, ParAliases *al, const AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) {
-        ParAliases fresh;
-        memset(&fresh, 0, sizeof(fresh));
-        parWalk(ix, &fresh, n->left);
-        parWalk(ix, &fresh, n->right);
-        parWalk(ix, &fresh, n->extra);
-        for (int i = 0; i < n->child_count; i++) parWalk(ix, &fresh, n->children[i]);
+        parWalkRoutine(ix, n);
         return;
     }
     if (n->type == AST_VAR_DECL && n->left && n->left->type == AST_VARIABLE &&
@@ -6920,39 +6958,13 @@ static void parWalk(const ParIndex *ix, ParAliases *al, const AST *n) {
         for (int i = 0; i < n->child_count && !isPar; i++) isPar = parSpawnCall(n->children[i]) != NULL;
         if (isPar) parCheckBlock(ix, al, n);
     }
-    /* A par loop's workers, `h[k] = spawn __aether_parloop_N(...)`: a global
-     * the body writes was not checked, where a `par { }` block's is PAR-001.
-     * 8 workers adding to one Int lost most updates, and appending to a
-     * global list stopped with a spurious ARR-003: PAR-001 (D136). */
     if (n->type == AST_ASSIGN && n->right && n->right->type == AST_THREAD_SPAWN && n->right->left &&
         n->right->left->type == AST_PROCEDURE_CALL && n->right->left->token &&
         n->right->left->token->value &&
         strncmp(n->right->left->token->value, "__aether_parloop_", 17) == 0) {
-        const AST *call = n->right->left;
-        ParAccess acc;
-        memset(&acc, 0, sizeof(acc));
-        acc.ix = ix;
-        for (int i = 0; i < call->child_count; i++) parScan(&acc, call->children[i]);
-        parScan(&acc, call);
-        if (acc.written.count > 0) {
-            char msg[512];
-            snprintf(msg, sizeof(msg),
-                     "the global '%s' is written by the body of this par loop, and its workers run at the "
-                     "same time, so they race on it (lost updates, or a crash on a list). Give each index its "
-                     "own slot, `out[i] = ...` of a list the loop passes, and combine after the loop.",
-                     acc.written.items[0]);
-            int line = call->token->line;
-            aetherSemanticReportCoded("PAR-001", "par", line > 0 ? line : 1, msg, 1);
-        }
-        parSetFree(&acc.written);
-        parSetFree(&acc.used);
-        parSetFree(&acc.locals);
-        free(acc.seen);
+        parCheckLoopWorkers(ix, n->right->left);
     }
-    parWalk(ix, al, n->left);
-    parWalk(ix, al, n->right);
-    parWalk(ix, al, n->extra);
-    for (int i = 0; i < n->child_count; i++) parWalk(ix, al, n->children[i]);
+    parWalkParts(ix, al, n);
 }
 
 /* `break` / `continue` outside a loop reached the backend, which reported it
@@ -7019,7 +7031,7 @@ typedef struct {
 } CaseDecls;
 
 static void caseCollect(CaseDecls *d, const AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     switch (n->type) {
         case AST_RECORD_TYPE:
             /* fields: skip the declarations, but methods inside still count */
@@ -7051,7 +7063,7 @@ static void caseCollect(CaseDecls *d, const AST *n) {
         default:
             break;
     }
-    caseCollect(d, n->left);
+    caseCollect(d, astOwnLeft(n));
     caseCollect(d, n->right);
     caseCollect(d, n->extra);
     for (int i = 0; i < n->child_count; i++) caseCollect(d, n->children[i]);
@@ -7086,19 +7098,19 @@ static bool caseIsBuiltinCall(const CaseDecls *d, const char *name) {
 }
 
 static void caseCheckRefs(const CaseDecls *d, const AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     switch (n->type) {
         case AST_VAR_DECL:
             /* the declared names are not references; the type node and the
              * initializer are */
-            caseCheckRefs(d, n->left);
+            caseCheckRefs(d, astOwnLeft(n));
             caseCheckRefs(d, n->right);
             return;
         case AST_VARIABLE:
             if (n->token) caseCheckName(&d->values, n, n->token->value);
             return;
         case AST_FIELD_ACCESS:
-            caseCheckRefs(d, n->left); /* the field name is FIELD-002's */
+            caseCheckRefs(d, astOwnLeft(n)); /* the field name is FIELD-002's */
             return;
         case AST_PROCEDURE_CALL:
             if (n->token && n->token->value) {
@@ -7131,7 +7143,7 @@ static void caseCheckRefs(const CaseDecls *d, const AST *n) {
                     else
                         caseCheckRefs(d, set);
                 }
-                caseCheckRefs(d, n->left);
+                caseCheckRefs(d, astOwnLeft(n));
                 caseCheckRefs(d, n->right);
                 for (int i = 0; i < n->child_count; i++) caseCheckRefs(d, n->children[i]);
                 return;
@@ -7144,15 +7156,21 @@ static void caseCheckRefs(const CaseDecls *d, const AST *n) {
         default:
             break;
     }
-    caseCheckRefs(d, n->left);
+    caseCheckRefs(d, astOwnLeft(n));
     caseCheckRefs(d, n->right);
     caseCheckRefs(d, n->extra);
     for (int i = 0; i < n->child_count; i++) caseCheckRefs(d, n->children[i]);
 }
 
-/* The value names of the program being compiled (they point into its AST),
- * kept for aetherUnknownIdentifierHint's close-spelling pass. */
+/* The value names of the program being compiled, kept for aetherUnknownIdentifierHint's
+ * close-spelling pass. Copies: a later pass renames the methods in the AST. */
 static PSCAL_THREAD_LOCAL CaseNameSet g_declaredValues;
+
+static void aetherForgetDeclaredValues(void) {
+    for (int i = 0; i < g_declaredValues.count; i++) free((char *)g_declaredValues.names[i]);
+    free(g_declaredValues.names);
+    memset(&g_declaredValues, 0, sizeof(g_declaredValues));
+}
 
 size_t aetherSemanticDeclaredValueCount(void) {
     return (size_t)g_declaredValues.count;
@@ -7167,7 +7185,13 @@ static void aetherValidateNameCase(const AST *root) {
     memset(&d, 0, sizeof(d));
     caseCollect(&d, root);
     caseCheckRefs(&d, root);
-    free(g_declaredValues.names);
+    aetherForgetDeclaredValues();
+    int copied = 0;
+    for (int i = 0; i < d.values.count; i++) {
+        char *copy = strdup(d.values.names[i]);
+        if (copy) d.values.names[copied++] = copy;
+    }
+    d.values.count = copied;
     g_declaredValues = d.values;
     free(d.types.names);
     free(d.funcs.names);
@@ -7201,7 +7225,7 @@ typedef struct {
 } BareFieldIndex;
 
 static void bareFieldCollect(BareFieldIndex *ix, const AST *n, bool inRoutine) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     switch (n->type) {
         case AST_TYPE_DECL:
             if (n->token && n->token->value && n->left && n->left->type == AST_RECORD_TYPE) {
@@ -7247,7 +7271,7 @@ static void bareFieldCollect(BareFieldIndex *ix, const AST *n, bool inRoutine) {
         default:
             break;
     }
-    bareFieldCollect(ix, n->left, inRoutine);
+    bareFieldCollect(ix, astOwnLeft(n), inRoutine);
     bareFieldCollect(ix, n->right, inRoutine);
     bareFieldCollect(ix, n->extra, inRoutine);
     for (int i = 0; i < n->child_count; i++) bareFieldCollect(ix, n->children[i], inRoutine);
@@ -7256,7 +7280,7 @@ static void bareFieldCollect(BareFieldIndex *ix, const AST *n, bool inRoutine) {
 /* Every name a routine declares (parameters, lets, loop and quantifier
  * variables, hidden temps): Aether's function scope is flat. */
 static void bareFieldLocals(CaseNameSet *locals, const AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_VAR_DECL) {
         for (int i = 0; i < n->child_count; i++) {
             const AST *v = n->children[i];
@@ -7264,7 +7288,7 @@ static void bareFieldLocals(CaseNameSet *locals, const AST *n) {
                 caseSetAdd(locals, v->token->value);
         }
     }
-    bareFieldLocals(locals, n->left);
+    bareFieldLocals(locals, astOwnLeft(n));
     bareFieldLocals(locals, n->right);
     bareFieldLocals(locals, n->extra);
     for (int i = 0; i < n->child_count; i++) bareFieldLocals(locals, n->children[i]);
@@ -7358,14 +7382,14 @@ static bool bareFieldLineHint(const BareFieldType *t, const CaseNameSet *locals,
 
 static void bareFieldCheckRefs(const BareFieldIndex *ix, const BareFieldType *t,
                                const CaseNameSet *locals, CaseNameSet *reported, const AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     switch (n->type) {
         case AST_VAR_DECL:
             /* the declared names are not references; the initializer is */
-            bareFieldCheckRefs(ix, t, locals, reported, n->left);
+            bareFieldCheckRefs(ix, t, locals, reported, astOwnLeft(n));
             return;
         case AST_FIELD_ACCESS:
-            bareFieldCheckRefs(ix, t, locals, reported, n->left); /* `x.v`: v is a field name */
+            bareFieldCheckRefs(ix, t, locals, reported, astOwnLeft(n)); /* `x.v`: v is a field name */
             return;
         case AST_ASSIGN:
             /* A record literal's `v: value` (`new T { v: self.v + 1 }`) names
@@ -7412,7 +7436,7 @@ static void bareFieldCheckRefs(const BareFieldIndex *ix, const BareFieldType *t,
         default:
             break;
     }
-    bareFieldCheckRefs(ix, t, locals, reported, n->left);
+    bareFieldCheckRefs(ix, t, locals, reported, astOwnLeft(n));
     bareFieldCheckRefs(ix, t, locals, reported, n->right);
     bareFieldCheckRefs(ix, t, locals, reported, n->extra);
     for (int i = 0; i < n->child_count; i++)
@@ -7420,7 +7444,7 @@ static void bareFieldCheckRefs(const BareFieldIndex *ix, const BareFieldType *t,
 }
 
 static void bareFieldCheckMethods(const BareFieldIndex *ix, const AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && n->token &&
         n->token->value) {
         const char *dot = strrchr(n->token->value, '.');
@@ -7442,7 +7466,7 @@ static void bareFieldCheckMethods(const BareFieldIndex *ix, const AST *n) {
         }
         return; /* methods are top-level; nothing nests inside one */
     }
-    bareFieldCheckMethods(ix, n->left);
+    bareFieldCheckMethods(ix, astOwnLeft(n));
     bareFieldCheckMethods(ix, n->right);
     bareFieldCheckMethods(ix, n->extra);
     for (int i = 0; i < n->child_count; i++) bareFieldCheckMethods(ix, n->children[i]);
@@ -7506,15 +7530,15 @@ static bool fePathsOverlap(const FePath *a, const FePath *b) {
 }
 
 static void feIndexVars(const AST *n, CaseNameSet *out, bool inIndex) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_VARIABLE && inIndex && n->token && n->token->value)
         caseSetAdd(out, n->token->value);
     if (n->type == AST_ARRAY_ACCESS) {
-        feIndexVars(n->left, out, inIndex);
+        feIndexVars(astOwnLeft(n), out, inIndex);
         for (int i = 0; i < n->child_count; i++) feIndexVars(n->children[i], out, true);
         return;
     }
-    feIndexVars(n->left, out, inIndex);
+    feIndexVars(astOwnLeft(n), out, inIndex);
     feIndexVars(n->right, out, inIndex);
     feIndexVars(n->extra, out, inIndex);
     for (int i = 0; i < n->child_count; i++) feIndexVars(n->children[i], out, inIndex);
@@ -7522,7 +7546,7 @@ static void feIndexVars(const AST *n, CaseNameSet *out, bool inIndex) {
 
 /* The collection as the user wrote it: `self.items`, `rows[r]`. */
 static void feRender(const AST *n, char *buf, size_t cap) {
-    if (!n || cap == 0) return;
+    if (!n || astNoRoomFor(n) || cap == 0) return;
     size_t len = strlen(buf);
     if (n->type == AST_VARIABLE && n->token && n->token->value) {
         const char *name = strcmp(n->token->value, "myself") == 0 ? "self" : n->token->value;
@@ -7625,7 +7649,7 @@ static const char *feIndexVarWritten(const FeCtx *c, const AST *target) {
 }
 
 static void feScan(FeCtx *c, const AST *n) {
-    if (!n || c->reported) return;
+    if (!n || astNoRoomFor(n) || c->reported) return;
     /* A record literal's `items: value` names a field, not a variable. */
     if (n->type == AST_ASSIGN && n->token && n->token->value && strcmp(n->token->value, ":") == 0) {
         feScan(c, n->right);
@@ -7659,7 +7683,7 @@ static void feScan(FeCtx *c, const AST *n) {
             }
         }
     }
-    feScan(c, n->left);
+    feScan(c, astOwnLeft(n));
     feScan(c, n->right);
     feScan(c, n->extra);
     for (int i = 0; i < n->child_count; i++) feScan(c, n->children[i]);
@@ -7672,7 +7696,7 @@ static bool feHasByRefParam(const AST *fn) {
 }
 
 static void feCollectFns(const AST *n, const AST ***fns, int *count, int *cap) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && n->token &&
         n->token->value && (n->right || n->extra) && feHasByRefParam(n)) {
         if (*count == *cap) {
@@ -7684,14 +7708,14 @@ static void feCollectFns(const AST *n, const AST ***fns, int *count, int *cap) {
         }
         (*fns)[(*count)++] = n;
     }
-    feCollectFns(n->left, fns, count, cap);
+    feCollectFns(astOwnLeft(n), fns, count, cap);
     feCollectFns(n->right, fns, count, cap);
     feCollectFns(n->extra, fns, count, cap);
     for (int i = 0; i < n->child_count; i++) feCollectFns(n->children[i], fns, count, cap);
 }
 
 static void feWalkProgram(const AST *n, const AST **fns, int fnCount) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     const AetherForeachSite *site = aetherAstForeachSiteFor(n);
     if (site && site->coll) {
         FeCtx c;
@@ -7728,7 +7752,7 @@ static void feWalkProgram(const AST *n, const AST **fns, int fnCount) {
             aetherSemanticReportCoded("LOOP-002", "loop", dead, detail, 0);
         }
     }
-    feWalkProgram(n->left, fns, fnCount);
+    feWalkProgram(astOwnLeft(n), fns, fnCount);
     feWalkProgram(n->right, fns, fnCount);
     feWalkProgram(n->extra, fns, fnCount);
     for (int i = 0; i < n->child_count; i++) feWalkProgram(n->children[i], fns, fnCount);
@@ -7747,7 +7771,7 @@ static bool plPartElement(const AST *a) {
 }
 
 static bool plScan(const AST *n, const AST **fns, int fnCount) {
-    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return false;
+    if (!n || astNoRoomFor(n) || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return false;
     if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value) {
         const char *name = n->token->value;
         for (int f = 0; f < fnCount; f++) {
@@ -7784,7 +7808,7 @@ static bool plScan(const AST *n, const AST **fns, int fnCount) {
             }
         }
     }
-    if (plScan(n->left, fns, fnCount) || plScan(n->right, fns, fnCount) || plScan(n->extra, fns, fnCount))
+    if (plScan(astOwnLeft(n), fns, fnCount) || plScan(n->right, fns, fnCount) || plScan(n->extra, fns, fnCount))
         return true;
     for (int i = 0; i < n->child_count; i++)
         if (plScan(n->children[i], fns, fnCount)) return true;
@@ -7792,13 +7816,13 @@ static bool plScan(const AST *n, const AST **fns, int fnCount) {
 }
 
 static void plWalk(const AST *n, const AST **fns, int fnCount) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && n->token && n->token->value &&
         strncmp(n->token->value, "__aether_parloop_", 17) == 0) {
         plScan(n->type == AST_FUNCTION_DECL ? n->extra : n->right, fns, fnCount);
         return;
     }
-    plWalk(n->left, fns, fnCount);
+    plWalk(astOwnLeft(n), fns, fnCount);
     plWalk(n->right, fns, fnCount);
     plWalk(n->extra, fns, fnCount);
     for (int i = 0; i < n->child_count; i++) plWalk(n->children[i], fns, fnCount);
@@ -7832,10 +7856,10 @@ static bool mapKeyLit(const AST *k, const char **base, const char **idx) {
 }
 
 static bool mapReadsKey(const AST *n, const char *base, const char *idx) {
-    if (!n) return false;
+    if (!n || astNoRoomFor(n)) return false;
     const char *b, *i;
     if (mapKeyLit(n, &b, &i) && strcmp(b, base) == 0 && strcmp(i, idx) == 0) return true;
-    if (mapReadsKey(n->left, base, idx) || mapReadsKey(n->right, base, idx) || mapReadsKey(n->extra, base, idx))
+    if (mapReadsKey(astOwnLeft(n), base, idx) || mapReadsKey(n->right, base, idx) || mapReadsKey(n->extra, base, idx))
         return true;
     for (int c = 0; c < n->child_count; c++)
         if (mapReadsKey(n->children[c], base, idx)) return true;
@@ -7845,7 +7869,7 @@ static bool mapReadsKey(const AST *n, const char *base, const char *idx) {
 /* The first `map[base[j]] = v` under `n` with j != idx whose `v` does not read
  * `base[idx]`; NULL when none. */
 static const AST *mapOtherKeyWrite(const AST *n, const char *map, const char *base, const char *idx) {
-    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return NULL;
+    if (!n || astNoRoomFor(n) || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return NULL;
     if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value &&
         strcmp(n->token->value, "aether_map_set") == 0 && n->child_count == 3) {
         char m[160] = "";
@@ -7856,7 +7880,7 @@ static const AST *mapOtherKeyWrite(const AST *n, const char *map, const char *ba
             return n;
     }
     const AST *w;
-    if ((w = mapOtherKeyWrite(n->left, map, base, idx)) || (w = mapOtherKeyWrite(n->right, map, base, idx)) ||
+    if ((w = mapOtherKeyWrite(astOwnLeft(n), map, base, idx)) || (w = mapOtherKeyWrite(n->right, map, base, idx)) ||
         (w = mapOtherKeyWrite(n->extra, map, base, idx)))
         return w;
     for (int c = 0; c < n->child_count; c++)
@@ -7865,7 +7889,7 @@ static const AST *mapOtherKeyWrite(const AST *n, const char *map, const char *ba
 }
 
 static void aetherValidateMapHasGuards(const AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_IF && n->left) {
         const AST *c = n->left;
         if (c->type == AST_UNARY_OP && c->token && c->token->type == TOKEN_NOT && c->left) c = c->left;
@@ -7891,7 +7915,7 @@ static void aetherValidateMapHasGuards(const AST *n) {
             }
         }
     }
-    aetherValidateMapHasGuards(n->left);
+    aetherValidateMapHasGuards(astOwnLeft(n));
     aetherValidateMapHasGuards(n->right);
     aetherValidateMapHasGuards(n->extra);
     for (int i = 0; i < n->child_count; i++) aetherValidateMapHasGuards(n->children[i]);
@@ -7985,7 +8009,7 @@ static bool fnHeaderText(const char *src, int line, char *out, size_t n) {
 }
 
 static void dupFnCollect(const AST *n, FnDeclSeen **seen, int *count, int *cap) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && n->token &&
         n->token->value) {
         const AST *body = n->type == AST_FUNCTION_DECL ? n->extra : n->right;
@@ -8054,7 +8078,7 @@ static void dupFnCollect(const AST *n, FnDeclSeen **seen, int *count, int *cap) 
             (*count)++;
         }
     }
-    dupFnCollect(n->left, seen, count, cap);
+    dupFnCollect(astOwnLeft(n), seen, count, cap);
     dupFnCollect(n->right, seen, count, cap);
     dupFnCollect(n->extra, seen, count, cap);
     for (int i = 0; i < n->child_count; i++) dupFnCollect(n->children[i], seen, count, cap);
@@ -8068,7 +8092,7 @@ static void aetherValidateDuplicateFunctions(const AST *root) {
 }
 
 static void aetherWalkLoopExits(const AST *n, int loopDepth) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     switch (n->type) {
         case AST_FUNCTION_DECL:
         case AST_PROCEDURE_DECL:
@@ -8078,7 +8102,7 @@ static void aetherWalkLoopExits(const AST *n, int loopDepth) {
         case AST_REPEAT:
         case AST_FOR_TO:
         case AST_FOR_DOWNTO:
-            aetherWalkLoopExits(n->left, loopDepth);
+            aetherWalkLoopExits(astOwnLeft(n), loopDepth);
             aetherWalkLoopExits(n->right, loopDepth + 1);
             aetherWalkLoopExits(n->extra, loopDepth + 1);
             for (int i = 0; i < n->child_count; i++) aetherWalkLoopExits(n->children[i], loopDepth + 1);
@@ -8100,7 +8124,7 @@ static void aetherWalkLoopExits(const AST *n, int loopDepth) {
         default:
             break;
     }
-    aetherWalkLoopExits(n->left, loopDepth);
+    aetherWalkLoopExits(astOwnLeft(n), loopDepth);
     aetherWalkLoopExits(n->right, loopDepth);
     aetherWalkLoopExits(n->extra, loopDepth);
     for (int i = 0; i < n->child_count; i++) aetherWalkLoopExits(n->children[i], loopDepth);
@@ -8483,7 +8507,7 @@ static int aetherIsForeignScalarTypeWord(const char *name) {
 
 static void aetherCheckTypeSlot(const AST *node, const char *ctx) {
     int i;
-    if (!node) {
+    if (!node || astNoRoomFor(node)) {
         return;
     }
     if (node->type == AST_TYPE_REFERENCE) {
@@ -8501,7 +8525,7 @@ static void aetherCheckTypeSlot(const AST *node, const char *ctx) {
     if (node->type != AST_ARRAY_TYPE && node->type != AST_POINTER_TYPE) {
         return;
     }
-    aetherCheckTypeSlot(node->left, ctx);
+    aetherCheckTypeSlot(astOwnLeft(node), ctx);
     aetherCheckTypeSlot(node->right, ctx);
     aetherCheckTypeSlot(node->extra, ctx);
     for (i = 0; i < node->child_count; i++) {
@@ -8531,7 +8555,7 @@ static PSCAL_THREAD_LOCAL struct {
 static void aetherWalkUnknownTypes(const AST *node, const char *fnName) {
     char ctx[AETHER_TYPE002_CTX_MAX];
     int i;
-    if (!node) {
+    if (!node || astNoRoomFor(node)) {
         return;
     }
 
@@ -8571,7 +8595,7 @@ static void aetherWalkUnknownTypes(const AST *node, const char *fnName) {
         } else {
             aetherWalkUnknownTypes(node->right, name);
         }
-        aetherWalkUnknownTypes(node->left, name);
+        aetherWalkUnknownTypes(astOwnLeft(node), name);
         return;
     }
 
@@ -8618,7 +8642,7 @@ static void aetherWalkUnknownTypes(const AST *node, const char *fnName) {
          * aetherCheckTypeSlot reports. */
     }
 
-    aetherWalkUnknownTypes(node->left, fnName);
+    aetherWalkUnknownTypes(astOwnLeft(node), fnName);
     aetherWalkUnknownTypes(node->right, fnName);
     aetherWalkUnknownTypes(node->extra, fnName);
     for (i = 0; i < node->child_count; i++) {
@@ -8737,6 +8761,11 @@ void aetherPerformSemanticAnalysis(AST *root) {
     if (pascal_semantic_error_count > errorCountBefore) {
         return;
     }
+    if (astTooDeepLine(NULL)) { /* one of the walks above had no stack left for the whole of it */
+        aetherReportNestedTooDeeply(astTooDeepLine(NULL));
+        pascal_semantic_error_count++;
+        return;
+    }
     /* TYPE-002, stage 1: rea's scalar keywords used as Aether type names. Must
      * precede reaPerformSemanticAnalysis (see aetherValidateReaScalarTypeNames)
      * and gates it, so the coded diagnostic is the only one printed. */
@@ -8785,6 +8814,10 @@ void aetherPerformSemanticAnalysis(AST *root) {
     if (pascal_semantic_error_count == errorCountBefore) aetherWalkLoopExits(root, 0);
     if (pascal_semantic_error_count == errorCountBefore) aetherValidateParRaces(root);
     if (pascal_semantic_error_count == errorCountBefore) aetherTypedRules(root);
+    if (pascal_semantic_error_count == errorCountBefore && astTooDeepLine(NULL)) {
+        aetherReportNestedTooDeeply(astTooDeepLine(NULL));
+        pascal_semantic_error_count++;
+    }
     /* The type oracle's pass (types.c). It runs only when AETHER_DUMP_TYPES is
      * set and reports no diagnostics: W7-24a ships the oracle with no rules. */
     aetherTypedPass(root);
@@ -8843,7 +8876,6 @@ void aetherSemanticResetState(void) {
     g_aether_source_path = NULL;
     g_fxHintGiven = 0;
     aetherFmtFixesClear();
-    free(g_declaredValues.names);
-    memset(&g_declaredValues, 0, sizeof(g_declaredValues));
+    aetherForgetDeclaredValues();
     reaSemanticResetState();
 }

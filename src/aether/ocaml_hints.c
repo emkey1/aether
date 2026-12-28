@@ -541,6 +541,7 @@ static bool xlAtom(OBuf *o, const OTok *t, int depth) {
 
 /* An argument: a parenthesised one loses its parentheses unless it is a pair. */
 static bool xlArg(OBuf *o, const OTok *t, int depth) {
+    if (pscalStackLow()) return false;
     if (*t->a == '(') {
         const char *ia = t->a + 1, *ib = t->b - 1;
         trim(&ia, &ib);
@@ -562,6 +563,7 @@ static bool xlArgTight(OBuf *o, const OTok *t, int depth) {
 
 /* `f a b` as Aether writes it. */
 static bool xlApp(OBuf *o, const OTok *t, int n, int depth) {
+    if (pscalStackLow()) return false;
     if (n == 1) return xlAtom(o, t, depth);
     if (!isWordTok(&t[0])) return false;
     const char *na = t[0].a, *nb = t[0].b;
@@ -793,6 +795,7 @@ static bool xlIf(OBuf *o, const char *a, const char *b, int depth, bool value) {
  * `replace`, a print, an `if`, a one-line `List.iter`, or a call. With
  * `value`, an expression is the function's value: `ret e;`. */
 static bool xlStmt(OBuf *o, const char *a, const char *b, int depth, bool value) {
+    if (pscalStackLow()) return false;
     if (depth > 5) return false;
     stripTail(&a, &b);
     if (a >= b) return false;

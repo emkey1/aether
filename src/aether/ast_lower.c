@@ -131,7 +131,7 @@ bool aetherLValueEqual(const AST *a, const AST *b) {
 /* Two index expressions that are the same value: the same literal or variable,
  * and sums and the like of those. A call is not. */
 static bool aetherSameIndex(const AST *a, const AST *b) {
-    if (!a || !b) return a == b;
+    if (!a || astNoRoomFor(a) || !b) return a == b;
     if (a->type != b->type || a->child_count != b->child_count) return false;
     if (a->type != AST_NUMBER && a->type != AST_STRING && a->type != AST_VARIABLE &&
         a->type != AST_BINARY_OP && a->type != AST_UNARY_OP && a->type != AST_FIELD_ACCESS &&
@@ -141,7 +141,7 @@ static bool aetherSameIndex(const AST *a, const AST *b) {
     if (a->token && (a->token->type != b->token->type || !a->token->value || !b->token->value ||
                      strcmp(a->token->value, b->token->value) != 0))
         return false;
-    if (!aetherSameIndex(a->left, b->left) || !aetherSameIndex(a->right, b->right)) return false;
+    if (!aetherSameIndex(astOwnLeft(a), b->left) || !aetherSameIndex(a->right, b->right)) return false;
     for (int i = 0; i < a->child_count; i++)
         if (!aetherSameIndex(a->children[i], b->children[i])) return false;
     return true;
@@ -175,7 +175,7 @@ bool aetherLValueSame(const AST *a, const AST *b) {
  * Conservative on purpose: a false positive costs one redundant temp, a false
  * negative silently corrupts data. */
 bool aetherExprReadsLValue(const AST *expr, const AST *target) {
-    if (!expr || !target) return false;
+    if (!expr || astNoRoomFor(expr) || !target) return false;
     if (aetherLValueEqual(expr, target)) return true;
     /* A bare-name match anywhere is enough for the shapes that reach here;
      * comparing whole lvalue chains would miss `ys[i]` reading `ys`. */
@@ -184,7 +184,7 @@ bool aetherExprReadsLValue(const AST *expr, const AST *target) {
         strcmp(expr->token->value, target->token->value) == 0) {
         return true;
     }
-    if (aetherExprReadsLValue(expr->left, target)) return true;
+    if (aetherExprReadsLValue(astOwnLeft(expr), target)) return true;
     if (aetherExprReadsLValue(expr->right, target)) return true;
     if (aetherExprReadsLValue(expr->extra, target)) return true;
     for (int i = 0; i < expr->child_count; i++) {
@@ -293,7 +293,7 @@ static AST *buildIndexLoop(const char *name, AST *low, AST *high, AST *body, int
  * A rank of 1 or less (or unknown, -1) emits the single top-level step. */
 AST *buildArrayUnaliasStmtRank(const AST *target, int rank, int line) {
     AST *top = buildArrayUnaliasStmt(target, line);
-    if (rank < 2) return top;
+    if (rank < 2 || astNoRoomFor(target)) return top;
     static PSCAL_THREAD_LOCAL int unaliasSerial = 0;
     char idxName[64];
     snprintf(idxName, sizeof(idxName), "__aether_unalias_i_%d_%d", line, ++unaliasSerial);
@@ -340,7 +340,7 @@ static bool aetherStoresIntoRow(const AST *lv, const char *name) {
  * level copy leaves shared with the caller's. Arguments of user functions are
  * values, so `f(t[i][j])` is a read. */
 bool aetherBodyWritesNested(const AST *n, const char *name) {
-    if (!n || !name) return false;
+    if (!n || astNoRoomFor(n) || !name) return false;
     if (n->type == AST_ASSIGN && aetherStoresIntoRow(n->left, name)) return true;
     if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value) {
         static const char *const writers[] = {"setlength", "val", "readln", "read", "inc",
@@ -351,7 +351,7 @@ bool aetherBodyWritesNested(const AST *n, const char *name) {
                 if (aetherStoresIntoRow(n->children[i], name)) return true;
         }
     }
-    if (aetherBodyWritesNested(n->left, name) || aetherBodyWritesNested(n->right, name) ||
+    if (aetherBodyWritesNested(astOwnLeft(n), name) || aetherBodyWritesNested(n->right, name) ||
         aetherBodyWritesNested(n->extra, name))
         return true;
     for (int i = 0; i < n->child_count; i++)
@@ -403,7 +403,7 @@ static bool aetherIsCompositeLiteral(const AST *v) {
  * rank when known (0 not an array, -1 unknown). */
 void aetherEmitLiteralUnalias(AetherParser *p, AST *outer, const AST *dest,
                               const AST *value, int destRank, int line) {
-    if (!outer || !dest || !aetherIsCompositeLiteral(value)) return;
+    if (!outer || astNoRoomFor(outer) || !dest || !aetherIsCompositeLiteral(value)) return;
     if (value->type == AST_NEW) {
         const char *cls = value->token ? value->token->value : NULL;
         const AST *inits = value->extra;
@@ -439,7 +439,7 @@ void aetherEmitLiteralUnalias(AetherParser *p, AST *outer, const AST *dest,
  * `value` is an array that may share storage, or recurse into a literal. */
 void aetherEmitStoreUnalias(AetherParser *p, AST *outer, const AST *dest,
                             const AST *value, int destRank, int line) {
-    if (!outer || !dest || !value) return;
+    if (!outer || astNoRoomFor(outer) || !dest || !value) return;
     if (aetherIsCompositeLiteral(value)) {
         aetherEmitLiteralUnalias(p, outer, dest, value, destRank, line);
         return;
@@ -459,7 +459,7 @@ void aetherEmitStoreUnalias(AetherParser *p, AST *outer, const AST *dest,
  * `new T { ... }` is a T; `[e, ...]` is the first element's type plus "[]".
  * NULL when the parser cannot name it. */
 static char *aetherCompositeLiteralTypeName(AetherParser *p, const AST *lit) {
-    if (!lit) return NULL;
+    if (!lit || astNoRoomFor(lit)) return NULL;
     if (lit->type == AST_NEW) return lit->token && lit->token->value ? strdup(lit->token->value) : NULL;
     if (lit->type != AST_ARRAY_LITERAL || lit->child_count == 0) return NULL;
     const AST *first = lit->children[0];
@@ -474,9 +474,9 @@ static char *aetherCompositeLiteralTypeName(AetherParser *p, const AST *lit) {
 }
 
 static bool aetherExprHasCall(const AST *e) {
-    if (!e) return false;
+    if (!e || astNoRoomFor(e)) return false;
     if (e->type == AST_PROCEDURE_CALL) return true;
-    if (aetherExprHasCall(e->left) || aetherExprHasCall(e->right) || aetherExprHasCall(e->extra))
+    if (aetherExprHasCall(astOwnLeft(e)) || aetherExprHasCall(e->right) || aetherExprHasCall(e->extra))
         return true;
     for (int i = 0; i < e->child_count; i++)
         if (aetherExprHasCall(e->children[i])) return true;
@@ -560,9 +560,9 @@ int aetherDeclLine(const AST *decl) {
 }
 
 static void aetherRaiseTreeLine(AST *node, int minLine) {
-    if (!node) return;
+    if (!node || astNoRoomFor(node)) return;
     if (node->token && node->token->line < minLine) node->token->line = minLine;
-    aetherRaiseTreeLine(node->left, minLine);
+    aetherRaiseTreeLine(astOwnLeft(node), minLine);
     aetherRaiseTreeLine(node->right, minLine);
     aetherRaiseTreeLine(node->extra, minLine);
     for (int i = 0; i < node->child_count; i++) aetherRaiseTreeLine(node->children[i], minLine);
@@ -3177,7 +3177,7 @@ AST *parseRet(AetherParser *p) {
  * used to bump `i` on every inner `continue`). Descend through everything else,
  * including if/match/case, which do not own `continue`. */
 static AST *aetherRewriteContinueWithPost(AST *node, AST *postStmt) {
-    if (!node) return NULL;
+    if (!node || astNoRoomFor(node)) return NULL;
     switch (node->type) {
         case AST_WHILE:
         case AST_REPEAT:
@@ -3201,8 +3201,10 @@ static AST *aetherRewriteContinueWithPost(AST *node, AST *postStmt) {
      * scope chain -- rea semantic's upward walk then can't see the loop
      * variable's decl and reports a bogus SCOPE-001 whenever the same name is
      * bound anywhere else in the program. */
-    node->left  = aetherRewriteContinueWithPost(node->left, postStmt);
-    if (node->left) node->left->parent = node;
+    if (astOwnLeft(node)) {
+        node->left = aetherRewriteContinueWithPost(node->left, postStmt);
+        if (node->left) node->left->parent = node;
+    }
     node->right = aetherRewriteContinueWithPost(node->right, postStmt);
     if (node->right) node->right->parent = node;
     node->extra = aetherRewriteContinueWithPost(node->extra, postStmt);
@@ -3241,7 +3243,7 @@ static AST *aetherRewriteContinueWithPost(AST *node, AST *postStmt) {
 /* Compile-time integer literal test: `3`, or `-3` as unary minus over a
  * literal. Used to pick the `step` comparison direction statically. */
 static bool aetherConstIntValue(const AST *node, long *out) {
-    if (!node) return false;
+    if (!node || astNoRoomFor(node)) return false;
     if (node->type == AST_NUMBER && node->token && node->token->value &&
         !isRealType(node->var_type)) {
         char *end = NULL;
@@ -4420,7 +4422,7 @@ static bool aetherParLoopIsIndexed(const AetherParLoopScan *s, const AST *n) {
 }
 
 static void aetherParLoopScan(AetherParLoopScan *s, AST *n) {
-    if (!n || s->failed) return;
+    if (!n || astNoRoomFor(n) || s->failed) return;
     if (aetherParLoopIsIndexed(s, n)) {
         const char *base = n->left->token->value;
         const char *ty = bindingTableGet(s->p->bindings, base, strlen(base));
@@ -4466,7 +4468,7 @@ static void aetherParLoopScan(AetherParLoopScan *s, AST *n) {
             aetherParLoopFail(s, detail, hint);
             return;
         }
-        aetherParLoopScan(s, n->left);
+        aetherParLoopScan(s, astOwnLeft(n));
         return;
     }
     if (n->type == AST_VARIABLE && n->token && n->token->value) {
@@ -4513,7 +4515,7 @@ static void aetherParLoopScan(AetherParLoopScan *s, AST *n) {
         aetherParLoopFail(s, detail, hint);
         return;
     }
-    aetherParLoopScan(s, n->left);
+    aetherParLoopScan(s, astOwnLeft(n));
     aetherParLoopScan(s, n->right);
     aetherParLoopScan(s, n->extra);
     for (int i = 0; i < n->child_count; i++) aetherParLoopScan(s, n->children[i]);
@@ -4521,7 +4523,7 @@ static void aetherParLoopScan(AetherParLoopScan *s, AST *n) {
 
 /* xs_k[NAME] -> part_k[j] in the worker's copy of a call. */
 static void aetherParLoopRetarget(const AetherParLoopScan *s, AST *n, int id) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (aetherParLoopIsIndexed(s, n)) {
         for (int k = 0; k < s->arrayCount; k++) {
             if (strcmp(n->left->token->value, s->arrays[k]) != 0) continue;
@@ -4539,7 +4541,7 @@ static void aetherParLoopRetarget(const AetherParLoopScan *s, AST *n, int id) {
             return;
         }
     }
-    aetherParLoopRetarget(s, n->left, id);
+    aetherParLoopRetarget(s, astOwnLeft(n), id);
     aetherParLoopRetarget(s, n->right, id);
     aetherParLoopRetarget(s, n->extra, id);
     for (int i = 0; i < n->child_count; i++) aetherParLoopRetarget(s, n->children[i], id);
@@ -5014,6 +5016,11 @@ AST *parseParBlock(AetherParser *p) {
         addChild(joins, joinNode);
 
         while (p->current.type == REA_TOKEN_SEMICOLON) aetherAdvance(p);
+    }
+    if (p->hadError) { /* reported where it was found */
+        freeAST(block);
+        freeAST(joins);
+        return NULL;
     }
     if (p->current.type == REA_TOKEN_RIGHT_BRACE) {
         aetherAdvance(p);

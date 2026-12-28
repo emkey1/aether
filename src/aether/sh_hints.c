@@ -149,6 +149,7 @@ static const char *dqEnd(const char *q, const char *b) {
 
 /* one past the `$(...)`, `$((...))` or `${...}` at c */
 static const char *dollarEnd(const char *c, const char *b) {
+    if (pscalStackLow()) return NULL;
     char open = c[1], close = open == '(' ? ')' : '}';
     int d = 0;
     for (const char *z = c + 1; z < b; z++) {
@@ -854,6 +855,7 @@ static bool expandIn(SCx *cx, const char *c, const char *b, Parts *P, const char
 static bool wordParts(SCx *cx, const char *a, const char *b, Parts *P) {
     P->n = 0;
     P->quoted = false;
+    if (pscalStackLow()) return false;
     const char *c = a;
     while (c < b) {
         if (*c == '\'') {
@@ -1131,6 +1133,7 @@ static bool aPrim(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk) {
 }
 
 static bool aUn(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk) {
+    if (pscalStackLow()) return false;
     ws(s);
     if (s->c < s->b && (*s->c == '!' || *s->c == '-') && !(s->c + 1 < s->b && (s->c[1] == '=' || s->c[1] == '-'))) {
         char op = *s->c++;
@@ -1164,6 +1167,7 @@ static bool atOp(Sc *s, const char *op) {
 }
 
 static bool aBin(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk, int level) {
+    if (pscalStackLow()) return false;
     static const char *const kOps[][7] = {
         { "||", NULL }, { "&&", NULL }, { "==", "!=", "<=", ">=", "<", ">", NULL }, { "+", "-", NULL },
         { "*", "/", "%", NULL },
@@ -1436,6 +1440,7 @@ static bool tOr(SCx *cx, Ts *s, SBuf *o, int *pr);
 static bool isNumWord(SCx *cx, const Tok *w, SBuf *o, EV *ev) { return wordVal(cx, w->a, w->b, o, ev); }
 
 static bool tPrim(SCx *cx, Ts *s, SBuf *o, int *pr) {
+    if (pscalStackLow()) return false;
     if (s->i >= s->n) return false;
     Tok *t = s->t;
     if (tokIs(&t[s->i], "!")) {
@@ -1681,6 +1686,7 @@ static bool predCall(SCx *cx, SFn *f, Tok *t, int i, int j, SBuf *o, int *pr) {
 
 /* a command as a condition: a test, `(( ))`, `! cmd`, `true` */
 static bool condOf(SCx *cx, Tok *t, int i, int j, SBuf *o, int *pr) {
+    if (pscalStackLow()) return false;
     if (j - i == 1 && t[i].k == SH_T_ARITH) {
         EV ev;
         char ab[EB];
@@ -1801,13 +1807,10 @@ static int sortPairs(Tok *t, int i, int j, bool *rev) {
                 z = t[k].a;
                 e = t[k].b;
             }
-            int f = 0;
-            while (z < e && isdigit((unsigned char)*z)) f = f * 10 + (*z++ - '0');
+            int f = hintNumber(&z, e);
             if (z < e && *z == ',') {
                 z++;
-                int f2 = 0;
-                while (z < e && isdigit((unsigned char)*z)) f2 = f2 * 10 + (*z++ - '0');
-                if (f2 != f) return -1;
+                if (hintNumber(&z, e) != f) return -1;
             }
             bool kn = false, kr = false;
             for (; z < e; z++) {
@@ -2630,7 +2633,7 @@ static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
         int a1, b1, n1 = 0;
         char tail;
         if (sscanf(w->a, "{%d..%d}%n", &a1, &b1, &n1) == 2 && w->a + n1 == w->b) {
-            bputf(&lo, "%d..%d", a1, b1 + 1);
+            bputf(&lo, "%d..%ld", a1, hintPlus(b1, 1));
             et.k = SH_K_INT;
             (void)tail;
         } else {
@@ -2777,6 +2780,7 @@ static bool xlCommand(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
 }
 
 static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
+    if (pscalStackLow()) return false;
     if (i >= j) return true;
     if (tokIs(&t[i], "if")) {
         int then = kwAtLevel(t, i + 1, j, "then");
@@ -3090,6 +3094,7 @@ static bool aethExprType(SCx *cx, const char *a, const char *b, ST *t, int *plac
     trimSp(&a, &b);
     *places = -1;
     *t = (ST){ SH_K_NONE, SH_S_SCALAR };
+    if (pscalStackLow()) return false;
     if (a >= b) return false;
     static const struct {
         const char *call;

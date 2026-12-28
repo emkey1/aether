@@ -8,6 +8,7 @@
  */
 
 #include "aether/ast_internal.h"
+#include "aether/hint_lines.h"
 #include "aether/scala_hints.h"
 #include "aether/vb_hints.h"
 #include "aether/ps_hints.h"
@@ -646,7 +647,8 @@ static void aetherWarnTemplateLiteral(AetherParser *p, AST *lit, int line) {
 }
 
 void aetherWarnTextTemplateValue(AetherParser *p, AST *value, int line) {
-    if (!p || !value || p->forwardScan || p->detachedText || !p->bindings || p->hadError) return;
+    if (!p || !value || p->forwardScan || p->detachedText || !p->bindings || p->hadError || astNoRoomFor(value))
+        return;
     if (value->type == AST_STRING && value->token && value->token->value) {
         aetherWarnTemplateLiteral(p, value, line);
         return;
@@ -1810,7 +1812,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
             }
             if (a >= 0 && b >= 0)
                 snprintf(cppBuf, sizeof(cppBuf), "take a slice, `%s[%ld..%ld]`: C++'s second argument is a length, "
-                         "and a slice ends before its second number", written, a, a + b);
+                         "and a slice ends before its second number", written, a, hintPlus(a, b));
             else if (callBuf[0] && twoArgs)
                 snprintf(cppBuf, sizeof(cppBuf), "take a slice, `%s`: C++'s second argument is a length, and a slice "
                          "ends before its second number", callBuf);
@@ -2329,7 +2331,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
             if (*s == '\n') l++;
         const char *ls = s;
         size_t rl = strlen(g_builtinMethodRecv);
-        for (; s && *s && *s != '\n'; s++) {
+        for (; s && *s && *s != '\n' && s - ls < 2000; s++) {
             if (strncmp(s, ".each", 5) != 0 || isalnum((unsigned char)s[5]) || s[5] == '_') continue;
             const char *c = s;
             while (c > ls && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) c--;
@@ -3293,10 +3295,10 @@ bool aetherCheckParSharedRecords(AetherParser *p, AST *call, int handle, int cal
  * declarations, whose returns belong to them. Mirrors the rewriter's
  * "sawValueReturn" used for the FLOW-001 fallthrough check. */
 bool astHasValueReturn(const AST *node) {
-    if (!node) return false;
+    if (!node || astNoRoomFor(node)) return false;
     if (node->type == AST_FUNCTION_DECL || node->type == AST_PROCEDURE_DECL) return false;
     if (node->type == AST_RETURN && node->left) return true;
-    if (astHasValueReturn(node->left)) return true;
+    if (astHasValueReturn(astOwnLeft(node))) return true;
     if (astHasValueReturn(node->right)) return true;
     if (astHasValueReturn(node->extra)) return true;
     for (int i = 0; i < node->child_count; i++) {
@@ -3308,13 +3310,13 @@ bool astHasValueReturn(const AST *node) {
 /* True if `n` holds a `break` that would leave the loop `n` sits in: nested
  * loops own their breaks, and nested function bodies are not this loop. */
 static bool astHasLoopExitBreak(const AST *n) {
-    if (!n) return false;
+    if (!n || astNoRoomFor(n)) return false;
     if (n->type == AST_BREAK) return true;
     if (n->type == AST_WHILE || n->type == AST_REPEAT || n->type == AST_FOR_TO ||
         n->type == AST_FOR_DOWNTO || n->type == AST_FUNCTION_DECL ||
         n->type == AST_PROCEDURE_DECL)
         return false;
-    if (astHasLoopExitBreak(n->left) || astHasLoopExitBreak(n->right) ||
+    if (astHasLoopExitBreak(astOwnLeft(n)) || astHasLoopExitBreak(n->right) ||
         astHasLoopExitBreak(n->extra))
         return true;
     for (int i = 0; i < n->child_count; i++) {
@@ -3332,7 +3334,7 @@ static bool astIsTrueLiteral(const AST *n) {
  * `if` whose branches all end that way, a block holding such a statement, or a
  * `loop { }` / `while true` that nothing breaks out of. */
 bool astStmtNeverFallsThrough(const AST *s) {
-    if (!s) return false;
+    if (!s || astNoRoomFor(s)) return false;
     switch (s->type) {
         case AST_RETURN:
             return true;
@@ -3348,7 +3350,7 @@ bool astStmtNeverFallsThrough(const AST *s) {
         case AST_WHILE:
             return astIsTrueLiteral(s->left) && !astHasLoopExitBreak(s->right);
         case AST_EXPR_STMT:
-            return astStmtNeverFallsThrough(s->left);
+            return astStmtNeverFallsThrough(astOwnLeft(s));
         case AST_PROCEDURE_CALL:
             return s->token && s->token->value &&
                    (strcasecmp(s->token->value, "halt") == 0 ||
@@ -3389,14 +3391,14 @@ bool astBlockHasFallthroughStmt(const AST *block) {
  * lowercases). Used to decide whether a `Type.method` call resolves to a real
  * method. */
 static bool aetherProcDefined(AST *node, const char *mangled) {
-    if (!node || !mangled) return false;
+    if (!node || astNoRoomFor(node) || !mangled) return false;
     if ((node->type == AST_FUNCTION_DECL || node->type == AST_PROCEDURE_DECL) &&
         node->token && node->token->value &&
         strcasecmp(node->token->value, mangled) == 0) {
         return true;
     }
     AST *c0 = node->child_count > 0 ? node->children[0] : NULL;
-    if (node->left && node->left != c0 && aetherProcDefined(node->left, mangled)) return true;
+    if (node->left && node->left != c0 && aetherProcDefined(astOwnLeft(node), mangled)) return true;
     if (node->right && aetherProcDefined(node->right, mangled)) return true;
     if (node->extra && aetherProcDefined(node->extra, mangled)) return true;
     for (int i = 0; i < node->child_count; i++) {
@@ -3409,13 +3411,13 @@ static bool aetherProcDefined(AST *node, const char *mangled) {
  * parsed only uses comes from a module parsed before it, and that module's
  * methods are not in this file's tree. */
 static bool aetherTypeDeclaredHere(const AST *node, const char *name) {
-    if (!node || !name) return false;
+    if (!node || astNoRoomFor(node) || !name) return false;
     if (node->type == AST_TYPE_DECL && node->token && node->token->value &&
         strcasecmp(node->token->value, name) == 0) {
         return true;
     }
     const AST *c0 = node->child_count > 0 ? node->children[0] : NULL;
-    if (node->left && node->left != c0 && aetherTypeDeclaredHere(node->left, name)) return true;
+    if (node->left && node->left != c0 && aetherTypeDeclaredHere(astOwnLeft(node), name)) return true;
     if (node->right && aetherTypeDeclaredHere(node->right, name)) return true;
     if (node->extra && aetherTypeDeclaredHere(node->extra, name)) return true;
     for (int i = 0; i < node->child_count; i++) {
@@ -3476,7 +3478,7 @@ bool aetherAccessorField(AST *rec, const char *member, char *field, size_t n, bo
  *   - a matching field is left alone (not our concern here);
  *   - only single-dot names (the `Type.method` mangling) are considered. */
 int aetherCheckMemberCalls(AST *node, AST *decls) {
-    if (!node) return 0;
+    if (!node || astNoRoomFor(node)) return 0;
     int errs = 0;
     if (node->type == AST_PROCEDURE_CALL && node->token && node->token->value) {
         const char *name = node->token->value;
@@ -3552,7 +3554,7 @@ int aetherCheckMemberCalls(AST *node, AST *decls) {
         }
     }
     AST *c0 = node->child_count > 0 ? node->children[0] : NULL;
-    if (node->left && node->left != c0) errs += aetherCheckMemberCalls(node->left, decls);
+    if (node->left && node->left != c0) errs += aetherCheckMemberCalls(astOwnLeft(node), decls);
     if (node->right) errs += aetherCheckMemberCalls(node->right, decls);
     if (node->extra) errs += aetherCheckMemberCalls(node->extra, decls);
     for (int i = 0; i < node->child_count; i++) {

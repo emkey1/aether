@@ -37,6 +37,7 @@
 #include "aether/parser.h"
 
 #include "aether/types.h"         /* aetherHintTypeName (W6-06) */
+#include "aether/hint_lines.h"
 #include "aether/lua_hints.h"
 #include "aether/matlab_hints.h"
 #include "aether/fortran_hints.h"
@@ -346,7 +347,13 @@ void aetherAsWrittenInPlace(char *buf) {
  * real parse pass said anything. Muting (aetherMuteStderr) still discards the text
  * of the forward-declaration pre-pass; the count from that pass is discarded by the
  * reset in parseAetherAst. */
+/* The line where the program nests more deeply than there is stack for; 0 as long as it does not.
+ * parseAetherAstFile reports it when the parse has ended. Until then every other message would only
+ * follow from it, so none is given. */
+static PSCAL_THREAD_LOCAL int g_aetherTooDeepLine = 0;
+
 int aetherDiagf(const char *fmt, ...) {
+    if (g_aetherTooDeepLine) return 0;
     char buf[2048];
     va_list ap;
     va_start(ap, fmt);
@@ -918,6 +925,7 @@ static PSCAL_THREAD_LOCAL int g_aetherAstErrorSerial = 0;
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint) {
     g_aetherAstErrorSerial++;
+    if (g_aetherTooDeepLine) return;
     /* a Pascal, Perl, Dart, Lua, Scala, Julia or Elixir program's line in
      * Aether's words (pascal_hints.c, perl_hints.c, dart_hints.c,
      * lua_hints.c, scala_hints.c, julia_hints.c, elixir_hints.c); Pascal's
@@ -1359,8 +1367,8 @@ static char *appendContractExprText(char *existing, const char *expr) {
 /* `sum + value`, with the terms of an array `+` chain in `value` joined to
  * `sum` one by one: `head + (ys + [9])` becomes `head + ys + [9]`. */
 static AST *aetherAppendArrayPlusChain(AST *sum, AST *value, int line, VarType vt) {
-    if (value && value->type == AST_BINARY_OP && value->token && value->token->type == TOKEN_PLUS &&
-        value->left && value->right) {
+    if (value && !astNoRoomFor(value) && value->type == AST_BINARY_OP && value->token &&
+        value->token->type == TOKEN_PLUS && value->left && value->right) {
         AST *l = value->left, *r = value->right;
         value->left = NULL;
         value->right = NULL;
@@ -1729,8 +1737,8 @@ void aetherNoteOperator(AetherParser *p, const ReaToken *op) {
 /* C#'s `$"{w}: {c:F2}"` at `at`, in Aether's words: the values passed one by
  * one, `{x:F2}` as `format_float(x, 2)`. On a `Console.WriteLine(` line the
  * whole call: `fx { println(w, ": ", format_float(c, 2)); }`. */
-static bool aetherCsInterpHint(const char *at, char *hint, size_t n) {
-    if (!at || at[0] != '$' || at[1] != '"') return false;
+static bool aetherCsInterpHint(const char *src, const char *at, char *hint, size_t n) {
+    if (!src || !at || at[0] != '$' || at[1] != '"') return false;
     const char *s = at + 2, *end = s;
     while (*end && *end != '"' && *end != '\n') {
         if (*end == '\\' && end[1]) end++;
@@ -1810,15 +1818,13 @@ static bool aetherCsInterpHint(const char *at, char *hint, size_t n) {
     if (!k) return false;
     /* `Console.WriteLine(` or `Console.Write(` just before, on this line. */
     const char *b = at;
-    while (b > at - 40 && (b[-1] == ' ' || b[-1] == '\t')) b--;
+    while (b > src && at - b < 40 && (b[-1] == ' ' || b[-1] == '\t')) b--;
     const char *call = NULL;
-    if (b[-1] == '(') {
-        if (b - 18 >= at - 60 && strncmp(b - 18, "Console.WriteLine(", 18) == 0) call = "println";
-        else if (b - 14 >= at - 60 && strncmp(b - 14, "Console.Write(", 14) == 0) call = "print";
-    }
+    if (b - src >= 18 && strncmp(b - 18, "Console.WriteLine(", 18) == 0) call = "println";
+    else if (b - src >= 14 && strncmp(b - 14, "Console.Write(", 14) == 0) call = "print";
     if (call) {
         bool inFx = false;
-        for (const char *c = b; !inFx && c > at - 200 && c[-1] && c[-1] != '\n'; c--)
+        for (const char *c = b; !inFx && c > src && at - c < 200 && c[-1] != '\n'; c--)
             if (c[-1] == 'f' && c[0] == 'x' && (c[1] == ' ' || c[1] == '{')) inFx = true;
         snprintf(hint, n, "Aether has no `Console` and puts no values inside a text: pass them one by one, %s%s(%s);%s",
                  inFx ? "`" : "`fx { ", call, args, inFx ? "`." : " }`.");
@@ -2220,7 +2226,7 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
     }
     else if (p->current.start && p->current.start[0] == '$' && p->current.start[1] == '"') {
         static PSCAL_THREAD_LOCAL char csHint[400];
-        hint = aetherCsInterpHint(p->current.start, csHint, sizeof(csHint))
+        hint = aetherCsInterpHint(p->lexer.source, p->current.start, csHint, sizeof(csHint))
                    ? csHint
                    : "Aether puts no values inside a text: pass them one by one, `println(\"n = \", n)`.";
     }
@@ -2486,6 +2492,23 @@ static bool aetherIsAetherTextKeyword(const ReaToken *t) {
         if (tokTextIs(t, kws[i])) return true;
     }
     return false;
+}
+
+/* Asked by the functions that a program's nesting goes through, and by the loop that puts one call
+ * around another. The rest of the file then reads as its end. */
+static bool aetherNestedTooDeeply(AetherParser *p) {
+    int line = astTooDeepLine(NULL);
+    if (!line && !pscalStackLow()) return false;
+    if (!g_aetherTooDeepLine) {
+        if (!line) line = p->detachedText ? p->detachedLine : p->current.line;
+        g_aetherTooDeepLine = line > 0 ? line : 1;
+    }
+    p->hadError = true;
+    p->current.type = REA_TOKEN_EOF;
+    p->current.length = 0;
+    p->queueHead = p->queueCount = 0;
+    p->lexer.pos += strlen(p->lexer.source + p->lexer.pos);
+    return true;
 }
 
 /* The tokens as the parser gets them, for --explore. */
@@ -3155,6 +3178,10 @@ AST *buildTypeNode(const char *name, size_t len, int line, VarType *outType) {
  * inferred type), so the explicit path's incremental token-stream wrapping
  * doesn't apply -- this reconstructs the same AST shape from the name alone. */
 AST *buildTypeNodeFromName(const char *name, size_t len, int line, VarType *outType) {
+    if (pscalStackLow()) {
+        astNoteTooDeep(line);
+        return NULL;
+    }
     if (len >= 2 && name[len - 2] == '[' && name[len - 1] == ']') {
         AST *baseNode = buildTypeNodeFromName(name, len - 2, line, outType);
         if (!baseNode) return NULL;
@@ -3553,7 +3580,7 @@ static bool aetherReportBracketType(AetherParser *p) {
 
 static AST *parseTypeWithArraySuffix(AetherParser *p, VarType *outType,
                                      char **outAetherName) {
-    if (aetherReportBracketType(p)) {
+    if (aetherNestedTooDeeply(p) || aetherReportBracketType(p)) {
         if (outAetherName) *outAetherName = NULL;
         return NULL;
     }
@@ -4362,7 +4389,7 @@ static bool aetherSwiftLabeledCallHint(const char *colonAt, const char *src, cha
                      "`%.*s + random() * (%.*s - %.*s)`.", lol, av[0], hil, hi0, lol, av[0]);
         else if (loNum && hiNum)
             snprintf(buf, n, "Aether's `random(n)` gives 0 to n - 1, inside `fx { ... }`: a number in `%.*s` is "
-                     "`%ld + random(%ld)`.", al[0], av[0], lo, hi - lo + (closed ? 1 : 0));
+                     "`%ld + random(%ld)`.", al[0], av[0], lo, hintMinus(hintPlus(hi, closed ? 1 : 0), lo));
         else
             snprintf(buf, n, "Aether's `random(n)` gives 0 to n - 1, inside `fx { ... }`: a number in `%.*s` is "
                      "`%.*s + random(%.*s - %.*s%s)`.", al[0], av[0], lol, av[0], hil, hi0, lol, av[0],
@@ -4587,7 +4614,7 @@ static bool aetherStrideHint(AetherParser *p, char *buf, size_t n) {
              aetherIntText(v[2], vl[2], &by) && by != 0)
         /* `through:` counts its bound too: the end goes one step past it. */
         snprintf(buf, n, "Aether has no `stride`: a range with a step is `loop i in %.*s..%ld step %ld { ... }`, "
-                 "the end one past the last value.", vl[0], v[0], to + (by < 0 ? -1 : 1), by);
+                 "the end one past the last value.", vl[0], v[0], hintPlus(to, by < 0 ? -1 : 1), by);
     else
         snprintf(buf, n, "Aether has no `stride`: a range with a step is `loop i in a..b step s { ... }`, "
                  "the upper bound left out.");
@@ -5683,6 +5710,7 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
     AST *node = base;
     while (p->current.type == REA_TOKEN_DOT || p->current.type == REA_TOKEN_LEFT_BRACKET ||
            aetherIsTupleIndexToken(&p->current)) {
+        if (aetherNestedTooDeeply(p)) return node;
         if (aetherIsTupleIndexToken(&p->current)) {
             /* Tuple field index: `t.0`, `t.1`, ... on a tuple-typed variable.
              * The rea lexer folds the dot and digits into one NUMBER token
@@ -7242,6 +7270,7 @@ static bool aetherIfExprStmtHint(AetherParser *p, int line, char *out, size_t n)
  * rewriter's rewriteInlineIfExpression emits). token = TOKEN_IF "?",
  * left=cond, right=then, extra=else; type via resolveConditionalType. */
 static AST *parseIfExpr(AetherParser *p) {
+    if (aetherNestedTooDeeply(p)) return NULL;
     int line = p->current.line;
     aetherAdvance(p); /* consume 'if' */
     AST *cond = parseExpr(p);
@@ -7901,6 +7930,7 @@ static bool aetherSemicolonListHint(const char *buf, const char *openAt, int ope
 }
 
 static AST *parsePrimary(AetherParser *p) {
+    if (aetherNestedTooDeeply(p)) return NULL;
     /* `all x in xs: cond` / `any i in a..b: cond` (D58). */
     if (aetherAtQuantifier(p)) {
         return aetherParseQuantifier(p);
@@ -9505,11 +9535,11 @@ static AST *parseConditional(AetherParser *p) {
 /* A target that can be read twice: names, fields, places and map keys with no
  * call in them. */
 static bool aetherPureTarget(AST *n) {
-    if (!n) return true;
+    if (!n || astNoRoomFor(n)) return true;
     if (n->type != AST_VARIABLE && n->type != AST_FIELD_ACCESS && n->type != AST_ARRAY_ACCESS &&
         n->type != AST_NUMBER && n->type != AST_STRING && n->type != AST_BINARY_OP && !aetherIsMapGet(n))
         return false;
-    if (!aetherPureTarget(n->left) || !aetherPureTarget(n->right) || !aetherPureTarget(n->extra))
+    if (!aetherPureTarget(astOwnLeft(n)) || !aetherPureTarget(n->right) || !aetherPureTarget(n->extra))
         return false;
     for (int i = 0; i < n->child_count; i++)
         if (!aetherPureTarget(n->children[i])) return false;
@@ -9517,6 +9547,7 @@ static bool aetherPureTarget(AST *n) {
 }
 
 AST *parseExpr(AetherParser *p) {
+    if (aetherNestedTooDeeply(p)) return NULL;
     AST *left = parseConditional(p);
     if (!left) return NULL;
     if ((left->type == AST_VARIABLE || left->type == AST_FIELD_ACCESS ||
@@ -9671,9 +9702,9 @@ AST *parseExpr(AetherParser *p) {
  * referencing the per-ret temp record: only "result" was ever exercised here
  * before, and it is immune because it is registered without a decl_node). */
 static void aetherStampTreeLine(AST *node, int line) {
-    if (!node) return;
+    if (!node || astNoRoomFor(node)) return;
     if (node->token) node->token->line = line;
-    aetherStampTreeLine(node->left, line);
+    aetherStampTreeLine(astOwnLeft(node), line);
     aetherStampTreeLine(node->right, line);
     aetherStampTreeLine(node->extra, line);
     for (int i = 0; i < node->child_count; i++) {
@@ -9930,7 +9961,7 @@ static char *contractOperandTypeName(AetherParser *p, AST *node, bool isPost) {
  * mismatch was reported. */
 static bool checkContractComparisons(AetherParser *p, AST *node,
                                      const char *kind, int line) {
-    if (!node || p->forwardScan) return false;
+    if (!node || astNoRoomFor(node) || p->forwardScan) return false;
     /* `@post length(result) >= 0` on an `-> Int` fn compiled and stopped at run
      * time with AETH-RUNTIME-LEN (a model tester, 2026-12-02): length counts
      * an array, a Text or a map. */
@@ -10007,7 +10038,7 @@ static bool checkContractComparisons(AetherParser *p, AST *node,
         free(rt);
     }
     /* Recurse through combined predicates (`&&`/`||`) and any nested operands. */
-    if (checkContractComparisons(p, node->left, kind, line)) return true;
+    if (checkContractComparisons(p, astOwnLeft(node), kind, line)) return true;
     if (checkContractComparisons(p, node->right, kind, line)) return true;
     if (checkContractComparisons(p, node->extra, kind, line)) return true;
     for (int i = 0; i < node->child_count; i++) {
@@ -10020,7 +10051,7 @@ static bool checkContractComparisons(AetherParser *p, AST *node,
  * global, no function, not `result`), for the hint of their SCOPE-001. */
 static void aetherNoteContractNames(AetherParser *p, const AST *n, const char *kind,
                                     const char *fnName, const char *params) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_VARIABLE && n->token && n->token->value) {
         const char *v = n->token->value;
         if (strcmp(v, "result") != 0 && strncmp(v, "__", 2) != 0 &&
@@ -10029,7 +10060,7 @@ static void aetherNoteContractNames(AetherParser *p, const AST *n, const char *k
             !aetherAstIsTopLevelUserFunction(v) && getVmBuiltinID(v) < 0)
             aetherDiagNoteContractName(v, fnName, kind, params);
     }
-    aetherNoteContractNames(p, n->left, kind, fnName, params);
+    aetherNoteContractNames(p, astOwnLeft(n), kind, fnName, params);
     aetherNoteContractNames(p, n->right, kind, fnName, params);
     aetherNoteContractNames(p, n->extra, kind, fnName, params);
     for (int i = 0; i < n->child_count; i++)
@@ -10210,7 +10241,7 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
  * sink), or + - * and unary minus over such an operand. Conservative the other
  * way: `div`, `mod`, comparisons and anything not inferable say no. */
 static bool aetherLetInitMayBeReal(AetherParser *p, AST *e, int depth) {
-    if (!e || depth > 8) return false;
+    if (!e || astNoRoomFor(e) || depth > 8) return false;
     if (e->type == AST_BINARY_OP && e->token && e->token->value) {
         const char *op = e->token->value;
         if (strcmp(op, "/") == 0) return true;
@@ -11536,6 +11567,7 @@ static const char *aetherIfBodyHint(AetherParser *p) {
 }
 
 static AST *parseIfStmt(AetherParser *p) {
+    if (aetherNestedTooDeeply(p)) return NULL;
     const char *ifTok = p->current.start;
     int ifLine = p->current.line;
     aetherAdvance(p); /* consume 'if' */
@@ -13154,7 +13186,7 @@ void aetherCppAlgoCalls(char *buf, size_t n) {
                     char *e1, *e2;
                     long av = strtol(a0, &e1, 10), nv = strtol(n0, &e2, 10);
                     if (e1 == a0 + al && e2 == q && al > 0 && nl2 > 0)
-                        snprintf(rep, sizeof(rep), "%.*s[%ld..%ld]", ol, os, av, av + nv);
+                        snprintf(rep, sizeof(rep), "%.*s[%ld..%ld]", ol, os, av, hintPlus(av, nv));
                     else if (al == 1 && a0[0] == '0')
                         snprintf(rep, sizeof(rep), "%.*s[0..%.*s]", ol, os, nl2, n0);
                     /* `text.substr(start, i - start)`: the length is the end
@@ -13482,7 +13514,7 @@ static void aetherSwiftParenRangeHint(const char *open, const char *src, char *o
     bool num = true;
     for (int k = 0; k < bl; k++)
         if (!isdigit((unsigned char)b0[k])) num = false;
-    if (closed && num) snprintf(up, sizeof(up), "%ld", strtol(b0, NULL, 10) + 1);
+    if (closed && num) snprintf(up, sizeof(up), "%ld", hintPlus(strtol(b0, NULL, 10), 1));
     else if (closed) snprintf(up, sizeof(up), "%.*s + 1", bl, b0);
     else snprintf(up, sizeof(up), "%.*s", bl, b0);
     /* the `let` the line names */
@@ -16234,6 +16266,7 @@ static bool aetherWordParenBlock(AetherParser *p) {
 void reportAetherAstErrorWithCode(int line, const char *code, const char *detail,
                                   const char *hint) {
     g_aetherAstErrorSerial++;
+    if (g_aetherTooDeepLine) return;
     /* a Visual Basic program's line first: its `End If` and `Dim` pass for no other's (vb_hints.c) */
     const char *lua = aetherVbLineHint(line);
     /* then PowerShell's: its `$` names, `-eq` and `@(...)` (ps_hints.c) */
@@ -16267,6 +16300,15 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
                 line > 0 ? line : 1, code, detail);
     if (hint && *hint) aetherDiagf("hint: %s\n", hint);
     aetherReportGuideHelp(code);
+}
+
+/* No hint module is asked: the message is about the program as a whole. */
+void aetherReportNestedTooDeeply(int line) {
+    const char *path = aetherSemanticGetSourcePath();
+    aetherDiagf("%s:%d: [SYN-001] Aether parser error: " PSCAL_NESTED_TOO_DEEPLY ".\n"
+                "hint: move inner blocks into functions of their own, and give the parts of a long "
+                "expression names with `let`.\n", path ? path : "<aether>", line > 0 ? line : 1);
+    aetherReportGuideHelp("SYN-001");
 }
 
 /* A keyword that opens a statement or declaration: after an expression on
@@ -17498,7 +17540,7 @@ static bool aetherEchoCall(const char *arg, char *hint, size_t n) {
 }
 
 /* `puts ARG` at `arg`, as Aether's call: `"#{w}: #{c}"` -> `println(w, ": ", c);`. */
-static bool aetherPutsCall(const char *arg, char *hint, size_t n) {
+static bool aetherPutsCall(const char *src, const char *arg, char *hint, size_t n) {
     if (!arg) return false;
     const char *e = arg;
     while (*e && *e != '\n' && *e != ';' && *e != '}') {
@@ -17549,7 +17591,7 @@ static bool aetherPutsCall(const char *arg, char *hint, size_t n) {
     }
     /* Already inside `fx { ... }` on this line: the call alone. */
     bool inFx = false;
-    for (const char *c = arg; !inFx && c > arg - 200 && c[-1] && c[-1] != '\n'; c--)
+    for (const char *c = arg; !inFx && c > src && arg - c < 200 && c[-1] != '\n'; c--)
         if (c[-1] == 'f' && c[0] == 'x' && (c[1] == ' ' || c[1] == '{')) inFx = true;
     if (inFx)
         snprintf(hint, n, "print a line with `println(...)`: `println(%s);`.", args);
@@ -18750,8 +18792,8 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_')) {
         const char *c = p->prevStart;
         int blanks = 0;
-        while (blanks < 40 && (c[-1] == ' ' || c[-1] == '\t')) c--, blanks++;
-        if (blanks > 0 && strncmp(c - 3, "let", 3) == 0) {
+        while (blanks < 40 && c > p->lexer.source && (c[-1] == ' ' || c[-1] == '\t')) c--, blanks++;
+        if (blanks > 0 && c - p->lexer.source >= 3 && strncmp(c - 3, "let", 3) == 0) {
             char hint[480];
             snprintf(hint, sizeof(hint), "%s", "to take a tuple apart, write `let (a, b) = f();`.");
             /* The line's own names and value: `let m, err = strconv.Atoi(parts[1])`,
@@ -18877,7 +18919,7 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         /* Ruby's `puts "#{name}: #{total}"`: the line's own call, each value
          * its own argument (a walk-ahead of a model tester's habits, Ruby's). */
         char putsHint[400];
-        if (strcmp(word, "puts") == 0 && aetherPutsCall(p->current.start, putsHint, sizeof(putsHint))) {
+        if (strcmp(word, "puts") == 0 && aetherPutsCall(p->lexer.source, p->current.start, putsHint, sizeof(putsHint))) {
             reportAetherAstErrorWithCode(p->current.line, "SYN-001", "'puts' is not Aether syntax.", putsHint);
             p->hadError = true;
             return true;
@@ -20085,7 +20127,7 @@ static int aetherTailRetBlock(AetherParser *p, AST *block) {
 }
 
 static int aetherTailRetIn(AetherParser *p, AST *stmt, AST **slot) {
-    if (!stmt) return 0;
+    if (!stmt || astNoRoomFor(stmt)) return 0;
     if (stmt->type == AST_COMPOUND) return aetherTailRetBlock(p, stmt);
     if (stmt->type == AST_IF) {
         if (!stmt->extra) return 0; /* without else, not a value */
@@ -21890,6 +21932,7 @@ static AST *parseStatementInner(AetherParser *p) {
  * i_val==1 compound's children in as siblings (used for the let-position
  * object-literal expansion), so this composes with zero changes there. */
 AST *parseStatement(AetherParser *p) {
+    if (aetherNestedTooDeeply(p)) return NULL;
     int mark = p->pendingObjLitCount;
     int callBase = p->stmtCallBase, callCount = p->stmtCallCount;
     p->stmtCallBase = p->stmtCallCount;
@@ -23064,7 +23107,7 @@ static AST *aetherCostWrapReturn(AetherParser *p, AST *ret, const char *fnName, 
 static bool aetherCostWalk(AetherParser *p, AST **slot, const char *fnName, long long budgetMs,
                            const char *retTypeName) {
     AST *n = *slot;
-    if (!n) return true;
+    if (!n || astNoRoomFor(n)) return true;
     if (n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return true;
     if (n->type == AST_RETURN) {
         AST *parent = n->parent;
@@ -23074,8 +23117,10 @@ static bool aetherCostWalk(AetherParser *p, AST **slot, const char *fnName, long
         wrapped->parent = parent;
         return true;
     }
-    if (!aetherCostWalk(p, &n->left, fnName, budgetMs, retTypeName)) return false;
-    if (n->left) n->left->parent = n;
+    if (astOwnLeft(n)) {
+        if (!aetherCostWalk(p, &n->left, fnName, budgetMs, retTypeName)) return false;
+        if (n->left) n->left->parent = n;
+    }
     if (!aetherCostWalk(p, &n->right, fnName, budgetMs, retTypeName)) return false;
     if (n->right) n->right->parent = n;
     if (!aetherCostWalk(p, &n->extra, fnName, budgetMs, retTypeName)) return false;
@@ -25963,7 +26008,7 @@ static void nestedNoteParArgs(AetherNestedWalk *w, const AST *call, AetherNested
  * declaration point of each nested fn (its marker), and every host call to
  * one, with what is visible there. */
 static void nestedWalkHost(AetherNestedWalk *w, AST *n) {
-    if (!n || w->failed) return;
+    if (!n || astNoRoomFor(n) || w->failed) return;
     AetherParser *p = w->p;
     int id = nestedMarkerId(n);
     if (id >= 0) {
@@ -25985,12 +26030,12 @@ static void nestedWalkHost(AetherNestedWalk *w, AST *n) {
                 w->parBlock = n->parent;
                 w->parBranch = nestedParBranch(n);
                 nestedNoteParArgs(w, n->left->left, w->stack.items, w->stack.count, NULL);
-                nestedWalkHost(w, n->left);
+                nestedWalkHost(w, astOwnLeft(n));
                 w->parBlock = prevBlock;
                 w->parBranch = prevBranch;
                 return;
             }
-            nestedWalkHost(w, n->left);
+            nestedWalkHost(w, astOwnLeft(n));
             for (int i = 0; i < n->child_count; i++) {
                 AST *v = n->children[i];
                 if (!v || v->type != AST_VARIABLE || !v->token || !v->token->value) continue;
@@ -25999,7 +26044,7 @@ static void nestedWalkHost(AetherNestedWalk *w, AST *n) {
             }
             return;
         case AST_CONST_DECL:
-            nestedWalkHost(w, n->left);
+            nestedWalkHost(w, astOwnLeft(n));
             if (n->token && n->token->value) {
                 AetherNestedVis e = { n->token->value, n, n->right, n->var_type, n->left };
                 nestedVisPush(&w->stack, e);
@@ -26016,7 +26061,7 @@ static void nestedWalkHost(AetherNestedWalk *w, AST *n) {
             }
             w->scopes[w->scopeCount++] = n;
             for (int i = 0; i < n->child_count; i++) nestedWalkHost(w, n->children[i]);
-            nestedWalkHost(w, n->left);
+            nestedWalkHost(w, astOwnLeft(n));
             nestedWalkHost(w, n->right);
             nestedWalkHost(w, n->extra);
             w->scopeCount--;
@@ -26030,7 +26075,7 @@ static void nestedWalkHost(AetherNestedWalk *w, AST *n) {
             }
             return;
         case AST_FIELD_ACCESS:
-            nestedWalkHost(w, n->left);
+            nestedWalkHost(w, astOwnLeft(n));
             return;
         default:
             if (nestedIsFieldInit(n)) {
@@ -26043,7 +26088,7 @@ static void nestedWalkHost(AetherNestedWalk *w, AST *n) {
         int fi = nestedFnIndex(p, n->token->value);
         if (fi >= 0) nestedAddCall(w, n, fi, -1);
     }
-    nestedWalkHost(w, n->left);
+    nestedWalkHost(w, astOwnLeft(n));
     nestedWalkHost(w, n->right);
     nestedWalkHost(w, n->extra);
     for (int i = 0; i < n->child_count; i++) nestedWalkHost(w, n->children[i]);
@@ -26064,7 +26109,7 @@ static void nameSetAdd(AetherNameSet *s, const char *name) {
 /* Every name the nested fn declares (parameters, locals, loop variables,
  * consts, compiler temps): none of them is a capture. */
 static void nestedCollectDecls(const AST *n, AetherNameSet *out) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_VAR_DECL) {
         for (int i = 0; i < n->child_count; i++) {
             const AST *v = n->children[i];
@@ -26073,18 +26118,18 @@ static void nestedCollectDecls(const AST *n, AetherNameSet *out) {
     } else if (n->type == AST_CONST_DECL && n->token) {
         nameSetAdd(out, n->token->value);
     }
-    nestedCollectDecls(n->left, out);
+    nestedCollectDecls(astOwnLeft(n), out);
     nestedCollectDecls(n->right, out);
     nestedCollectDecls(n->extra, out);
     for (int i = 0; i < n->child_count; i++) nestedCollectDecls(n->children[i], out);
 }
 
 static void nestedCollectReads(const AST *n, AetherNameSet *out) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_VARIABLE && n->token) nameSetAdd(out, n->token->value);
-    if (n->type == AST_FIELD_ACCESS) { nestedCollectReads(n->left, out); return; }
+    if (n->type == AST_FIELD_ACCESS) { nestedCollectReads(astOwnLeft(n), out); return; }
     if (nestedIsFieldInit(n)) { nestedCollectReads(n->right, out); return; }
-    nestedCollectReads(n->left, out);
+    nestedCollectReads(astOwnLeft(n), out);
     nestedCollectReads(n->right, out);
     nestedCollectReads(n->extra, out);
     for (int i = 0; i < n->child_count; i++) nestedCollectReads(n->children[i], out);
@@ -26106,22 +26151,22 @@ static void nestedPushDecl(const AST *n, AetherNestedVisStack *scopes) {
 /* The names a nested fn uses where none of its own declarations is in scope: `scopes`
  * holds the declarations in scope, innermost last. */
 static void nestedCollectFree(const AST *n, AetherNestedVisStack *scopes, AetherNameSet *out) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_VARIABLE) {
         if (n->token && n->token->value &&
             !nestedVisFind(scopes->items, scopes->count, n->token->value))
             nameSetAdd(out, n->token->value);
         return;
     }
-    if (n->type == AST_FIELD_ACCESS) { nestedCollectFree(n->left, scopes, out); return; }
+    if (n->type == AST_FIELD_ACCESS) { nestedCollectFree(astOwnLeft(n), scopes, out); return; }
     if (nestedIsFieldInit(n)) { nestedCollectFree(n->right, scopes, out); return; }
     if (n->type == AST_VAR_DECL || n->type == AST_CONST_DECL) {
         nestedPushDecl(n, scopes);
-        nestedCollectFree(n->left, scopes, out);
+        nestedCollectFree(astOwnLeft(n), scopes, out);
         return;
     }
     int mark = scopes->count;
-    nestedCollectFree(n->left, scopes, out);
+    nestedCollectFree(astOwnLeft(n), scopes, out);
     nestedCollectFree(n->right, scopes, out);
     nestedCollectFree(n->extra, scopes, out);
     for (int i = 0; i < n->child_count; i++) nestedCollectFree(n->children[i], scopes, out);
@@ -26131,7 +26176,7 @@ static void nestedCollectFree(const AST *n, AetherNestedVisStack *scopes, Aether
 /* Is `name` one of the nested fn's own declarations where it makes `call`? */
 static bool nestedCallIsShadowed(const AST *n, const AST *call, const char *name,
                                  AetherNestedVisStack *scopes, bool *found) {
-    if (!n || *found) return false;
+    if (!n || astNoRoomFor(n) || *found) return false;
     if (n == call) {
         *found = true;
         return nestedVisFind(scopes->items, scopes->count, name) != NULL;
@@ -26139,7 +26184,7 @@ static bool nestedCallIsShadowed(const AST *n, const AST *call, const char *name
     int mark = scopes->count;
     /* A declaration's own initializer already sees the new name. */
     nestedPushDecl(n, scopes);
-    bool hit = nestedCallIsShadowed(n->left, call, name, scopes, found) ||
+    bool hit = nestedCallIsShadowed(astOwnLeft(n), call, name, scopes, found) ||
                nestedCallIsShadowed(n->right, call, name, scopes, found) ||
                nestedCallIsShadowed(n->extra, call, name, scopes, found);
     for (int i = 0; i < n->child_count && !*found; i++)
@@ -26198,9 +26243,9 @@ static const char *nestedWriteRoot(const AST *lv) {
 }
 
 static int nestedNodeLine(const AST *n) {
-    if (!n) return 0;
+    if (!n || astNoRoomFor(n)) return 0;
     if (n->token && n->token->line > 0) return n->token->line;
-    int l = nestedNodeLine(n->left);
+    int l = nestedNodeLine(astOwnLeft(n));
     if (!l) l = nestedNodeLine(n->right);
     for (int i = 0; !l && i < n->child_count; i++) l = nestedNodeLine(n->children[i]);
     return l;
@@ -26239,7 +26284,7 @@ static bool nestedWritesAdd(AetherNestedFn *f, AetherNestedVis *v, int line) {
  * host's variable. */
 static void nestedCollectWrites(AetherNestedWalk *w, AetherNestedFn *f, const AST *n,
                                 const AetherNameSet *own) {
-    if (!n || w->failed) return;
+    if (!n || astNoRoomFor(n) || w->failed) return;
     const char *root = NULL;
     if (nestedIsFieldInit(n)) {
         nestedCollectWrites(w, f, n->right, own);
@@ -26276,7 +26321,7 @@ static void nestedCollectWrites(AetherNestedWalk *w, AetherNestedFn *f, const AS
         return;
     }
     if (v) nestedWritesAdd(f, v, nestedNodeLine(n));
-    nestedCollectWrites(w, f, n->left, own);
+    nestedCollectWrites(w, f, astOwnLeft(n), own);
     nestedCollectWrites(w, f, n->right, own);
     nestedCollectWrites(w, f, n->extra, own);
     for (int i = 0; i < n->child_count; i++) nestedCollectWrites(w, f, n->children[i], own);
@@ -26285,7 +26330,7 @@ static void nestedCollectWrites(AetherNestedWalk *w, AetherNestedFn *f, const AS
 /* Calls from one nested fn to itself or a sibling, and sibling names used as
  * values. */
 static void nestedWalkInner(AetherNestedWalk *w, AST *n, int from, const AetherNameSet *own) {
-    if (!n || w->failed) return;
+    if (!n || astNoRoomFor(n) || w->failed) return;
     if (nestedParBranch(n) > 0) {
         const AST *prevBlock = w->parBlock;
         int prevBranch = w->parBranch;
@@ -26293,12 +26338,12 @@ static void nestedWalkInner(AetherNestedWalk *w, AST *n, int from, const AetherN
         w->parBranch = nestedParBranch(n);
         AetherNestedFn *f = &w->p->nestedFns[from];
         nestedNoteParArgs(w, n->left->left, f->vis, f->visCount, own);
-        nestedWalkInner(w, n->left, from, own);
+        nestedWalkInner(w, astOwnLeft(n), from, own);
         w->parBlock = prevBlock;
         w->parBranch = prevBranch;
         return;
     }
-    if (n->type == AST_FIELD_ACCESS) { nestedWalkInner(w, n->left, from, own); return; }
+    if (n->type == AST_FIELD_ACCESS) { nestedWalkInner(w, astOwnLeft(n), from, own); return; }
     if (nestedIsFieldInit(n)) { nestedWalkInner(w, n->right, from, own); return; }
     if (n->type == AST_VARIABLE && n->token && n->token->value &&
         nestedFnIndex(w->p, n->token->value) >= 0 && !nameSetHas(own, n->token->value)) {
@@ -26309,7 +26354,7 @@ static void nestedWalkInner(AetherNestedWalk *w, AST *n, int from, const AetherN
         int fi = nestedFnIndex(w->p, n->token->value);
         if (fi >= 0) nestedAddCall(w, n, fi, from);
     }
-    nestedWalkInner(w, n->left, from, own);
+    nestedWalkInner(w, astOwnLeft(n), from, own);
     nestedWalkInner(w, n->right, from, own);
     nestedWalkInner(w, n->extra, from, own);
     for (int i = 0; i < n->child_count; i++) nestedWalkInner(w, n->children[i], from, own);
@@ -26796,7 +26841,7 @@ static AST *aetherParseNestedFn(AetherParser *p) {
  * same node. The binding is recorded for inferred-let type resolution. */
 /* The line of a `/` between two Int values in a const's value, or 0. */
 static int aetherConstIntSlashLine(AST *e) {
-    if (!e) return 0;
+    if (!e || astNoRoomFor(e)) return 0;
     if (e->type == AST_BINARY_OP && e->token && e->token->type == TOKEN_SLASH && e->left && e->right) {
         Value l = evaluateCompileTimeValue(e->left);
         Value r = evaluateCompileTimeValue(e->right);
@@ -26806,7 +26851,7 @@ static int aetherConstIntSlashLine(AST *e) {
         freeValue(&r);
         if (ints) return e->token->line > 0 ? e->token->line : 1;
     }
-    int at = aetherConstIntSlashLine(e->left);
+    int at = aetherConstIntSlashLine(astOwnLeft(e));
     if (!at) at = aetherConstIntSlashLine(e->right);
     for (int i = 0; !at && i < e->child_count; i++) at = aetherConstIntSlashLine(e->children[i]);
     return at;
@@ -26817,7 +26862,7 @@ static int aetherConstIntSlashLine(AST *e) {
  * twice around a SYN-001 that said the const read a variable (the campaign,
  * 2026-12-16). */
 static int aetherConstDivZeroLine(AST *e) {
-    if (!e) return 0;
+    if (!e || astNoRoomFor(e)) return 0;
     if (e->type == AST_BINARY_OP && e->token && e->right &&
         (e->token->type == TOKEN_SLASH || e->token->type == TOKEN_INT_DIV || e->token->type == TOKEN_MOD)) {
         Value r = evaluateCompileTimeValue(e->right);
@@ -26826,38 +26871,34 @@ static int aetherConstDivZeroLine(AST *e) {
         freeValue(&r);
         if (zero) return e->token->line > 0 ? e->token->line : 1;
     }
-    int at = aetherConstDivZeroLine(e->left);
+    int at = aetherConstDivZeroLine(astOwnLeft(e));
     if (!at) at = aetherConstDivZeroLine(e->right);
     for (int i = 0; !at && i < e->child_count; i++) at = aetherConstDivZeroLine(e->children[i]);
     return at;
 }
 
-/* The first `+`, `-`, `*` or negation in a const's value whose Int result
- * falls outside the Int range: the fold wraps (`-LO` with LO the minimum is
- * the minimum again), where the same expression in a `let` stops with
- * AETH-RUNTIME-INT-OVERFLOW (the campaign, 2026-12-16). */
+/* The first `+`, `-`, `*`, `div` or negation in a const's value whose Int
+ * result falls outside the Int range, where the same expression in a `let`
+ * stops with AETH-RUNTIME-INT-OVERFLOW (the campaign, 2026-12-16). */
 static bool aetherConstIsInt(Value v) {
     return IS_INTLIKE(v) && VALUE_TYPE(v) != TYPE_BOOLEAN && VALUE_TYPE(v) != TYPE_CHAR && !isRealType(VALUE_TYPE(v));
 }
 
 static int aetherConstIntOverflowLine(AST *e) {
-    if (!e) return 0;
-    int at = aetherConstIntOverflowLine(e->left);
+    if (!e || astNoRoomFor(e)) return 0;
+    int at = aetherConstIntOverflowLine(astOwnLeft(e));
     if (!at) at = aetherConstIntOverflowLine(e->right);
     for (int i = 0; !at && i < e->child_count; i++) at = aetherConstIntOverflowLine(e->children[i]);
     if (at) return at;
     int line = e->token && e->token->line > 0 ? e->token->line : 1;
     if (e->type == AST_BINARY_OP && e->token && e->left && e->right &&
-        (e->token->type == TOKEN_PLUS || e->token->type == TOKEN_MINUS || e->token->type == TOKEN_MUL)) {
+        (e->token->type == TOKEN_PLUS || e->token->type == TOKEN_MINUS || e->token->type == TOKEN_MUL ||
+         e->token->type == TOKEN_INT_DIV)) {
         Value l = evaluateCompileTimeValue(e->left);
         Value r = evaluateCompileTimeValue(e->right);
+        Value result;
         bool over = false;
-        if (aetherConstIsInt(l) && aetherConstIsInt(r)) {
-            long long a = VAL_INT(l), b = VAL_INT(r), out;
-            over = e->token->type == TOKEN_PLUS    ? __builtin_add_overflow(a, b, &out)
-                   : e->token->type == TOKEN_MINUS ? __builtin_sub_overflow(a, b, &out)
-                                                   : __builtin_mul_overflow(a, b, &out);
-        }
+        if (aetherConstIsInt(l) && aetherConstIsInt(r)) pscalFoldIntegers(e->token->type, l, r, &result, &over);
         freeValue(&l);
         freeValue(&r);
         if (over) return line;
@@ -26873,7 +26914,7 @@ static int aetherConstIntOverflowLine(AST *e) {
 /* Every name the expression reads is an imported const (or a module's name,
  * `SideBox.Side`), and it calls nothing. */
 static bool aetherReadsOnlyImportedConstsRec(AetherParser *p, const AST *n, int *names) {
-    if (!n) return true;
+    if (!n || astNoRoomFor(n)) return true;
     switch (n->type) {
         case AST_PROCEDURE_CALL: case AST_ARRAY_ACCESS: case AST_ARRAY_LITERAL: return false;
         case AST_VARIABLE: {
@@ -26889,10 +26930,10 @@ static bool aetherReadsOnlyImportedConstsRec(AetherParser *p, const AST *n, int 
         case AST_FIELD_ACCESS:
             /* `SideBox.Side`: the module's name, then the const's */
             return n->left && n->left->type == AST_VARIABLE && n->token && n->token->value &&
-                   aetherReadsOnlyImportedConstsRec(p, n->left, names);
+                   aetherReadsOnlyImportedConstsRec(p, astOwnLeft(n), names);
         default: break;
     }
-    if (!aetherReadsOnlyImportedConstsRec(p, n->left, names) || !aetherReadsOnlyImportedConstsRec(p, n->right, names) ||
+    if (!aetherReadsOnlyImportedConstsRec(p, astOwnLeft(n), names) || !aetherReadsOnlyImportedConstsRec(p, n->right, names) ||
         !aetherReadsOnlyImportedConstsRec(p, n->extra, names))
         return false;
     for (int i = 0; i < n->child_count; i++)
@@ -27048,6 +27089,8 @@ static AST *parseConstDecl(AetherParser *p) {
              * variable"; the campaign, 2026-12-16). The back end folds it. */
             if (notConstant && g_aetherEntryHasUse && aetherReadsOnlyImportedConsts(p, value))
                 notConstant = false;
+            /* Nor has one that goes past the Int range a value. That is told below. */
+            if (notConstant && aetherConstIntOverflowLine(value) > 0) notConstant = false;
         }
         int divZeroLine = notConstant ? aetherConstDivZeroLine(value) : 0;
         if (divZeroLine > 0) {
@@ -27225,7 +27268,7 @@ static AST *parseConstDeclTop(AetherParser *p) {
  * evaluation-order/purity concerns, are FIELD-003, and belong at construction
  * time (`new T { field: value }`). */
 static bool aetherFieldDefaultIsConstant(const AST *e) {
-    if (!e) return false;
+    if (!e || astNoRoomFor(e)) return false;
     switch (e->type) {
         case AST_NUMBER:
         case AST_STRING:
@@ -27233,9 +27276,9 @@ static bool aetherFieldDefaultIsConstant(const AST *e) {
         case AST_NIL:
             return true;
         case AST_UNARY_OP:
-            return aetherFieldDefaultIsConstant(e->left);
+            return aetherFieldDefaultIsConstant(astOwnLeft(e));
         case AST_BINARY_OP:
-            return aetherFieldDefaultIsConstant(e->left) &&
+            return aetherFieldDefaultIsConstant(astOwnLeft(e)) &&
                    aetherFieldDefaultIsConstant(e->right);
         case AST_ARRAY_LITERAL:
             for (int i = 0; i < e->child_count; i++) {
@@ -28014,9 +28057,9 @@ static AST *parseUse(AetherParser *p) {
 /* Recursively flag exportable declarations as exported, mirroring rea
  * markExported (used for `export <decl>` inside a module body). */
 static void aetherMarkExported(AST *node) {
-    if (!node) return;
+    if (!node || astNoRoomFor(node)) return;
     if (node->type == AST_COMPOUND || node->type == AST_BLOCK) {
-        if (node->left) aetherMarkExported(node->left);
+        if (node->left) aetherMarkExported(astOwnLeft(node));
         if (node->right) aetherMarkExported(node->right);
         if (node->extra) aetherMarkExported(node->extra);
         for (int i = 0; i < node->child_count; i++) aetherMarkExported(node->children[i]);
@@ -28902,8 +28945,8 @@ static void aetherWrapToonBoolSlot(AST *parent, AST **slot) {
 }
 
 static void aetherWrapToonBoolCalls(AST *n) {
-    if (!n) return;
-    aetherWrapToonBoolSlot(n, &n->left);
+    if (!n || astNoRoomFor(n)) return;
+    if (astOwnLeft(n)) aetherWrapToonBoolSlot(n, &n->left);
     aetherWrapToonBoolSlot(n, &n->right);
     aetherWrapToonBoolSlot(n, &n->extra);
     for (int i = 0; i < n->child_count; i++) {
@@ -28914,12 +28957,12 @@ static void aetherWrapToonBoolCalls(AST *n) {
 /* Does this top-level subtree call the routine named `main` (bare, at any
  * depth: inside fx, if, loop or an argument)? Used by the entry-point rule. */
 static bool aetherSubtreeCallsMain(const AST *n) {
-    if (!n) return false;
+    if (!n || astNoRoomFor(n)) return false;
     if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value &&
         strcasecmp(n->token->value, "main") == 0) {
         return true;
     }
-    if (aetherSubtreeCallsMain(n->left) || aetherSubtreeCallsMain(n->right) ||
+    if (aetherSubtreeCallsMain(astOwnLeft(n)) || aetherSubtreeCallsMain(n->right) ||
         aetherSubtreeCallsMain(n->extra)) {
         return true;
     }
@@ -29123,12 +29166,12 @@ static bool aetherReportNonAsciiOutsideText(const char *s) {
  * with "'__aether_app_3_1' is a name with no value of its own" (a program by
  * Google's Carbon model, 2026-12-03). */
 static void aetherSetDeclLines(AST *n) {
-    if (!n) return;
+    if (!n || astNoRoomFor(n)) return;
     if (n->type == AST_VAR_DECL && !n->token && n->child_count > 0 && n->children[0] &&
         n->children[0]->token && n->children[0]->token->line > 0 && n->left && n->left->token &&
         n->left->token->line > n->children[0]->token->line)
         n->token = copyToken(n->children[0]->token);
-    aetherSetDeclLines(n->left);
+    aetherSetDeclLines(astOwnLeft(n));
     aetherSetDeclLines(n->right);
     aetherSetDeclLines(n->extra);
     for (int i = 0; i < n->child_count; i++) aetherSetDeclLines(n->children[i]);
@@ -29337,6 +29380,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
                              &nextTupleTypeId, decls);
     }
     aetherUnmuteStderr(savedStderr);
+    g_aetherTooDeepLine = 0; /* the parse itself has the say */
     if (prelude && !modulePrelude) {
         aetherParsePreludeDecls(prelude, &bindings, &funcReturns, &fieldTypes, &tuples,
                                 &nextTupleTypeId, decls, stmts);
@@ -29487,6 +29531,12 @@ static AST *parseAetherAstFile(const char *rawSource) {
      * this closes the same gap for method calls. Runs only on an otherwise-clean
      * parse, before the silent backstop so a precise message wins. */
     if (!p.hadError && aetherCheckMemberCalls(program, decls) > 0) {
+        p.hadError = true;
+    }
+    int deepLine = g_aetherTooDeepLine ? g_aetherTooDeepLine : p.hadError ? 0 : astTooDeepLine(program);
+    if (deepLine) {
+        g_aetherTooDeepLine = 0;
+        aetherReportNestedTooDeeply(deepLine);
         p.hadError = true;
     }
 
@@ -29821,6 +29871,8 @@ static AST *parseAetherAstFile(const char *rawSource) {
 
 AST *parseAetherAst(const char *rawSource) {
     /* A module is parsed while the file that uses it waits. */
+    int waitingDeepLine = astTooDeepLine(NULL);
+    astForgetTooDeep();
     AetherNameList waiting = g_aetherFileFns;
     AetherNameList waitingImports = g_aetherFileImports;
     memset(&g_aetherFileFns, 0, sizeof(g_aetherFileFns));
@@ -29828,6 +29880,8 @@ AST *parseAetherAst(const char *rawSource) {
     g_aetherParsingFile++;
     AST *program = parseAetherAstFile(rawSource);
     g_aetherParsingFile--;
+    astForgetTooDeep(); /* parseAetherAstFile has reported it */
+    if (waitingDeepLine) astNoteTooDeep(waitingDeepLine);
     nameListFree(&g_aetherFileFns);
     nameListFree(&g_aetherFileImports);
     g_aetherFileFns = waiting;

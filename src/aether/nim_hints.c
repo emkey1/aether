@@ -457,6 +457,7 @@ static NProc *findProc(NCx *cx, const char *name) {
 
 /* a Nim type in Aether's words */
 static bool nimType(NCx *cx, const char *a, const char *b, char *o, size_t n) {
+    if (pscalStackLow()) return false;
     trim(&a, &b);
     if (startsWord(a, b, "var")) a += 3;
     trim(&a, &b);
@@ -1038,6 +1039,7 @@ static bool xPost(NCx *cx, XV *v) {
 }
 
 static bool xUn(NCx *cx, XV *v) {
+    if (pscalStackLow()) return false;
     if (at("-")) {
         g_p++;
         XV x;
@@ -2035,6 +2037,7 @@ static int xStmtTok(NCx *cx, int from, int to, NBuf *o, char *why, size_t wn) {
 
 /* a statement in source text a..b */
 static int xStmtText(NCx *cx, const char *a, const char *b, NBuf *o, char *why, size_t wn) {
+    if (pscalStackLow()) return NIM_R_FAIL;
     int snt = g_nt, sp = g_p, sl = g_lim, se = g_end;
     int r = NIM_R_FAIL;
     char savedPre[sizeof(cx->pre)];
@@ -2436,7 +2439,7 @@ static int xFor(NCx *cx, int l, NBuf *o) {
         XV lo, hi;
         if (!xSub(cx, in + 1, r, &lo) || !xSub(cx, r + 1, g_nt, &hi)) return NIM_R_FAIL;
         if (rg > 0) {
-            if (isIntLit(hi.s)) snprintf(hi.s, sizeof(hi.s), "%lld", atoll(hi.s) + 1);
+            if (isIntLit(hi.s)) snprintf(hi.s, sizeof(hi.s), "%ld", hintPlus(strtol(hi.s, NULL, 10), 1));
             else {
                 paren(&hi, NIM_P_ADD);
                 char tmp[1300];

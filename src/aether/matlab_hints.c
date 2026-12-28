@@ -540,6 +540,7 @@ static MT callType(MCtx *cx, const char *n0, const char *n1, const char *ia, con
 }
 
 static MT exprType(MCtx *cx, const char *a, const char *b, int depth) {
+    if (pscalStackLow()) return mk(ML_K_UNK);
     trimSp(&a, &b);
     if (a >= b || depth > 10) return mk(ML_K_UNK);
     if (*a == '(' && matchClose(a, a, b) == b - 1) return exprType(cx, a + 1, b - 1, depth + 1);
@@ -1312,6 +1313,7 @@ static bool xlCall(MCtx *cx, MBuf *o, const char *n0, const char *n1, char br, c
 }
 
 static bool xlExpr(MCtx *cx, MBuf *o, const char *a, const char *b) {
+    if (pscalStackLow()) return false;
     trimSp(&a, &b);
     if (a >= b) return false;
     for (const char *c = a; c < b;) {
@@ -1565,8 +1567,7 @@ static bool xlPrint(MCtx *cx, MBuf *o, const char *a, const char *b) {
             if (d < fb && (isdigit((unsigned char)*d) || *d == '-')) return false; /* a width */
             if (d < fb && *d == '.') {
                 d++;
-                prec = 0;
-                while (d < fb && isdigit((unsigned char)*d)) prec = prec * 10 + (*d++ - '0');
+                prec = hintNumber(&d, fb);
             }
             if (d >= fb - 1 || !strchr("sdifc", *d) || arg >= na) return false;
             if (lu) {
@@ -1802,7 +1803,7 @@ static bool xlStmt(MCtx *cx, MBuf *o, const char *a, const char *b, int line, in
             if (!xlExpr(cx, o, pa[0], pb[0])) return false;
             mput(o, "..");
             if (isIntLit(pa[1], pb[1]) && *pa[1] != '-') {
-                mputf(o, "%ld", strtol(pa[1], NULL, 10) + 1);
+                mputf(o, "%ld", hintPlus(strtol(pa[1], NULL, 10), 1));
             } else {
                 if (!xlOperand(cx, o, pa[1], pb[1])) return false;
                 mput(o, " + 1");

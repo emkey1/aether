@@ -568,7 +568,7 @@ static bool binaryText(const char *s) {
 /* `i` counted from 1 as Aether counts from 0 */
 static void minusOne(RBuf *o, const char *in) {
     if (intLit(in)) {
-        bfmt(o, "%ld", strtol(in, NULL, 10) - 1);
+        bfmt(o, "%ld", hintMinus(strtol(in, NULL, 10), 1));
         return;
     }
     size_t l = strlen(in);
@@ -697,8 +697,7 @@ static bool fmtPieces(RPieces *ps, const char *fa, const char *fb, const char **
         if (s < e && *s == '.') {
             s++;
             if (s >= e || !isdigit((unsigned char)*s)) return false;
-            prec = 0;
-            while (s < e && isdigit((unsigned char)*s)) prec = prec * 10 + (*s++ - '0');
+            prec = hintNumber(&s, e);
         }
         if (s >= e || !strchr("sdif", *s) || ai >= na) return false;
         pLit(ps, run, ru);
@@ -725,6 +724,7 @@ static bool argPieces(RPieces *ps, const char *a, const char *b);
 
 /* `paste0(...)` and `paste(..., sep = " ")` as pieces */
 static bool pastePieces(RPieces *ps, const char *open, const char *b, bool zero, const char **after) {
+    if (pscalStackLow()) return false;
     const char *pa[24], *pb[24];
     int n = callArgs(open, b, pa, pb, 24, after);
     if (n < 0) return false;
@@ -1193,6 +1193,7 @@ static bool xlOperand(RBuf *o, const char *c, const char *b, const char **end, c
 }
 
 static bool xlOperandIn(RBuf *o, const char *c, const char *b, const char **end, char *ty, size_t tn) {
+    if (pscalStackLow()) return false;
     c = skipSp(c, b);
     if (c >= b) return false;
     char t[80] = "";
@@ -1709,6 +1710,7 @@ static bool xlStmt(RBuf *o, const char *a, const char *b) {
 }
 
 static bool xlStmts(RBuf *o, const char *a, const char *b) {
+    if (pscalStackLow()) return false;
     const char *pa[16], *pb[16];
     int n = splitAt(a, b, ';', pa, pb, 16);
     if (n < 1) return false;
@@ -1744,7 +1746,7 @@ static bool xlRange(RBuf *o, const char *a, const char *b, char *et, size_t en) 
     if (n == 2) {
         if (!xlArg(pa[0], pb[0], x, sizeof(x), xt, sizeof(xt)) || !xlArg(pa[1], pb[1], y, sizeof(y), yt, sizeof(yt)))
             return false;
-        if (intLit(y)) bfmt(o, "%s..%ld", x, strtol(y, NULL, 10) + 1);
+        if (intLit(y)) bfmt(o, "%s..%ld", x, hintPlus(strtol(y, NULL, 10), 1));
         else bfmt(o, "%s..%s + 1", x, y);
         setTy(et, en, "Int");
         return o->ok;
@@ -1809,6 +1811,7 @@ static void noteType(RName *nm, const char *t) {
 }
 
 static void noteDecls(int line, const char *a, const char *b) {
+    if (pscalStackLow()) return;
     if (a >= b) return;
     g_line = line;
     char x[2000], xt[80];
