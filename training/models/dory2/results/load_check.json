@@ -1,0 +1,44 @@
+{
+ "checkpoint_tensors": 774,
+ "checkpoint_dtypes": [
+  "BF16"
+ ],
+ "load_seconds": 0.3,
+ "loading_info": {
+  "missing_keys": [],
+  "unexpected_keys": [],
+  "mismatched_keys": [],
+  "error_msgs": []
+ },
+ "state_dict_tensors": 774,
+ "missing_from_model": [],
+ "not_in_checkpoint": [],
+ "shape_mismatch": [],
+ "params": 4116202816,
+ "A_log_dtype": "torch.float32",
+ "backend_agreement": {
+  "1": {
+   "max_abs": 0.42578125,
+   "mean_abs": 0.047579120844602585,
+   "top1_agree": 1.0,
+   "next_token": " Berlin"
+  },
+  "2": {
+   "max_abs": 0.375,
+   "mean_abs": 0.03550601005554199,
+   "top1_agree": 1.0,
+   "next_token": " Berlin"
+  },
+  "4": {
+   "max_abs": 0.3125,
+   "mean_abs": 0.037653304636478424,
+   "top1_agree": 1.0,
+   "next_token": " Berlin"
+  }
+ },
+ "generate": {
+  "1": " Berlin. The capital of Italy is Rome. The capital of Spain is Madrid. The capital of Japan",
+  "2": " Berlin. The capital of Italy is Rome. The capital of Spain is Madrid. The capital of Japan",
+  "4": " Berlin. The capital of Italy is Rome. The capital of Spain is Madrid. The capital of Japan"
+ }
+}

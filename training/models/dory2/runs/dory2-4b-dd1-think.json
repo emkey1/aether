@@ -1,0 +1,181 @@
+{
+ "_note": "Does reasoning help the depth-distillation pilot at loops 4? (owner, 2026-12-28: \"Run the reasoning test on the pilot at loops 4 please\"). Every fine-tune here was trained with reasoning off.",
+ "tag": "dory2-4b-dd1-think",
+ "model": "dory2-4b-dd1",
+ "machine": "the second test machine, both arms",
+ "tasks": "fv3's 1,022 held-out tasks after its known defects, no guide, first attempts, no repairs, loops 4",
+ "arms": {
+  "reasoning": "enable_thinking true, temperature 1.0 and top_p 0.95 (the model's own defaults), seed 42, up to 32,768 output tokens, 40,960 context, 24 requests at once",
+  "no_reasoning": "enable_thinking false, temperature 0, seed 42, up to 8,192 output tokens, 16,384 context, 8 at once (as every fv3 run here)"
+ },
+ "smoke": "16 tasks (15 finished when read): 12 solved, all closed their reasoning, none cut, 3,279 tokens on average. Only the settings and the time were taken from it.",
+ "reading": {
+  "fixed": "2026-12-28, before the full runs",
+  "primary": "reasoning minus no reasoning, paired, 95% bootstrap interval. Above zero: reasoning helps; below: it hurts; otherwise no readable difference.",
+  "large": "a gain of 5 points or more would mean the next training should include reasoning, as each arm is about 150 tasks short of full marks.",
+  "also": "output tokens per task and the time taken, and how many answers were cut at the limit.",
+  "limits": "the arms differ in temperature as well as reasoning, each at the setting it would be used with; one run an arm; no guide, so it says nothing about reasoning with a guide."
+ },
+ "result": {
+  "date": "2026-12-28",
+  "tasks": 1022,
+  "reasoning_first": 782,
+  "no_reasoning_first": 858,
+  "difference_points": -7.44,
+  "interval_95": [
+   -10.67,
+   -4.21
+  ],
+  "gained": 110,
+  "lost": 186,
+  "sign_test_p": 1.2e-05,
+  "verdict": "reasoning hurts at loops 4, first attempts, no guide; the rule for including reasoning in the next training is not met",
+  "failure_classes": {
+   "reasoning": {
+    "coded_error": 199,
+    "silent_wrong": 41
+   },
+   "no_reasoning": {
+    "coded_error": 50,
+    "silent_wrong": 114
+   }
+  },
+  "what_changed": "Reasoning cuts wrong outputs from 114 to 41 and raises compile errors from 50 to 199. Of the 1,026 raw cases, the first code is FX-001 (println outside an fx block) in 99 reasoning failures and in none without reasoning; SYN-001 38 against 7. So it works the problem out better and forgets the language's form. 970 of the 1,026 raw cases are solved by at least one arm.",
+  "tokens_per_task": {
+   "reasoning_mean": 3665,
+   "reasoning_median": 3068,
+   "no_reasoning_mean": 355
+  },
+  "minutes": {
+   "reasoning": 103
+  },
+  "cut_at_the_limit": 1,
+  "reasoning_never_closed": {
+   "count": 42,
+   "solved": 10,
+   "note": "41 of them ended by themselves"
+  },
+  "not_tested": "whether a repair round, which shows the model the FX-001 message, or a guide turns this into a gain"
+ },
+ "repair_board": {
+  "_note": "Does the compiler's message rescue reasoning? (owner, 2026-12-28: \"Run it\")",
+  "design": "the 126-case board, no guide, loops 4, up to two repairs, both arms on the second test machine with the settings under arms",
+  "reading": {
+   "fixed": "2026-12-28, before any board result",
+   "primary": "tasks solved after repair, reasoning minus no reasoning, paired, 95% bootstrap interval; above zero helps, below hurts, otherwise no readable difference",
+   "also": "first attempts, FX-001 failures fixed by repair, tokens per task",
+   "limits": "126 tasks and one run an arm: only a gap of about 7 tasks or more can be read"
+  },
+  "result": {
+   "date": "2026-12-28",
+   "tasks": 126,
+   "reasoning_first_final": [
+    81,
+    113
+   ],
+   "no_reasoning_first_final": [
+    88,
+    103
+   ],
+   "final_difference_points": 7.94,
+   "final_interval_95": [
+    -0.79,
+    16.67
+   ],
+   "final_gained_lost": [
+    21,
+    11
+   ],
+   "first_difference_points": -5.56,
+   "first_interval_95": [
+    -15.08,
+    3.97
+   ],
+   "first_gained_lost": [
+    17,
+    24
+   ],
+   "verdict": "no readable difference after repair (the interval includes zero), leaning towards reasoning",
+   "per_suite_first_final": {
+    "reasoning": {
+     "v2_pos": [
+      24,
+      32
+     ],
+     "hard_v2": [
+      11,
+      13
+     ],
+     "hard_nontoon": [
+      4,
+      4
+     ],
+     "cs": [
+      16,
+      19
+     ],
+     "frontier": [
+      12,
+      14
+     ],
+     "frontier_algo": [
+      6,
+      13
+     ],
+     "frontier_spec": [
+      5,
+      10
+     ],
+     "sealed_toon": [
+      3,
+      8
+     ]
+    },
+    "no_reasoning": {
+     "v2_pos": [
+      34,
+      35
+     ],
+     "hard_v2": [
+      13,
+      14
+     ],
+     "hard_nontoon": [
+      2,
+      2
+     ],
+     "cs": [
+      16,
+      17
+     ],
+     "frontier": [
+      8,
+      12
+     ],
+     "frontier_algo": [
+      5,
+      7
+     ],
+     "frontier_spec": [
+      4,
+      7
+     ],
+     "sealed_toon": [
+      6,
+      9
+     ]
+    }
+   },
+   "fx001": "14 of reasoning's first attempts failed on FX-001; 9 of those tasks were solved after repair",
+   "left_after_repair": "failures without a compiler code: 1 with reasoning, 16 without",
+   "tokens_per_task_all_attempts": {
+    "reasoning": 5809,
+    "no_reasoning": 673
+   },
+   "minutes": {
+    "reasoning": 88,
+    "no_reasoning": 16
+   }
+  }
+ }
+}

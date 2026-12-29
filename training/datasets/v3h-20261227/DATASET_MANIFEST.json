@@ -1,0 +1,44 @@
+{
+  "dataset_id": "v3h-20261227",
+  "built_at": "2026-12-27T16:25:24+00:00",
+  "umbrella_commit": "f66c72dec7b7a159f222319f15f5ec1665d6d3d0",
+  "umbrella_dirty": false,
+  "aether_version": "2026-12-08-11",
+  "aether_sha256": "f109948a0e562fccc04a94ffdc0f9e850c9d9f93287d9a414268177ecdfe6f91",
+  "repair_manifest": "training/seed_repair_pairs.json",
+  "max_python_pairs": 220,
+  "system_message": false,
+  "instruction_manifests": [
+    "training/seed_instruction_pairs.json",
+    "training/distilled/cv1-20261212.json",
+    "training/distilled/cv1b-20261212.json",
+    "training/distilled/d1-20261016.json",
+    "training/distilled/d1-20261016_python.json",
+    "training/distilled/d2-20261018.json",
+    "training/distilled/d2-20261018_python.json",
+    "training/distilled/d2m-20261018.json",
+    "training/distilled/d2m-20261018_python.json",
+    "training/distilled/d3-20261018.json",
+    "training/distilled/d3-20261018_python.json",
+    "training/distilled/d4-20261021.json",
+    "training/distilled/d4-20261021_python.json",
+    "training/distilled/d5-20261031.json",
+    "training/distilled/d5-20261031_python.json",
+    "training/distilled/f1-20261103.json",
+    "training/distilled/f2-20261103.json",
+    "training/distilled/f3-20261103.json",
+    "training/distilled/fl12-20261212.json",
+    "training/distilled/fl12b-20261212.json",
+    "training/distill/sd2-20261227/pairs.json"
+  ],
+  "records": {
+    "instruction": 3386,
+    "repair": 82
+  },
+  "files": {
+    "aether_instruction_sft.jsonl": "94a5063b7f01b3fec8d2b3cd996af22a02628afccaa07aad256965f4ef144792",
+    "aether_repair_sft.jsonl": "9079b19bcc89e9a50bf724324abbd3303751d5d0283bf7fda06c2cc0b2f32227",
+    "aether_training_mix.json": "b1ca5d846c752387b4a451273004a206a7d4aa42ac3d4586aab097ee7a9b4e26",
+    "aether_build_report.json": "193106167fc0ca1dc00d8691a37dd4d997f2e9b8e6a4f07eeade206303aeae8f"
+  }
+}

@@ -1,0 +1,752 @@
+{
+ "_note": "Pilot of depth distillation on Aether (owner, 2026-12-28: \"Build the pilot\"), after NVIDIA's post-training stage: loops 2 teach loops 1, loops 3 teach loops 2, loops 4 (frozen at the starting weights) teach loops 3, token by token, on answers the model itself samples at each loop count. It starts from dory2-4b-v1. No reference answer, grader or guide is used in training. tools/depth_distill.py says what follows NVIDIA's description and what differs: the loss is the exact per-token KL whose sampled form is their policy-gradient step, and a LoRA trains instead of all weights.",
+ "tag": "dory2-4b-dd1",
+ "start_model": "dory2-4b-v1 merged (bf16)",
+ "host": "the training host",
+ "image": "aether-unsloth-qwen4exp:u202612-tf524",
+ "precision": "bf16 weights, LoRA r=32 alpha=64 on the mixer projections and the loop-conditioning heads (341 modules, 63.8M parameters)",
+ "prompts": {
+  "count": 1744,
+  "held": 48,
+  "sha256": "d2b9986e93672092720c1ca0479c6a5b89d182fc704a747992aad72329cd29b2",
+  "from": "tasks_passed.json and tasks_failed.json of training/distill/sd1-20261226 and sd1b-20261227, prompts only, as the board asks them with no guide (tools/depth_prompts.py). None is in v3f, fv3 or the board; every prompt matches the hash its filter report recorded.",
+  "command": "depth_prompts.py --tasks (those four files) --exclude-tasks fv3-20261105/tasks_frozen.json and the 8 board suites --check-report (the two filter reports) --held 48 --seed 42"
+ },
+ "command": "ROUNDS=6 COUNT=480 LR=1e-4 tools/depth_distill.sh dory2-4b-dd1 MODEL PROMPTS",
+ "schedule": "6 rounds; each samples 480 fresh answers from the current weights (160 at each of loops 1, 2, 3; temperature 1, at most 2,048 tokens) and trains one pass, 8 answers a step: 360 steps",
+ "smoke": "2026-12-28, 2 rounds of 24 answers: KL per token to the next loop count at the start, on 12 held-out answers: loops 1 0.066, loops 2 0.005, loops 3 0.0016. So loops 1 has the most to learn and loops 2 is already close to loops 3.",
+ "reading": {
+  "fixed": "2026-12-28, before training",
+  "primary": "fv3-20261105's held-out tasks (1,022 after its known defects), no guide, no repair, temperature 0, seed 42, loops 2: dory2-4b-dd1 minus dory2-4b-v1 on first attempts, paired (tools/aether_paired.py, 95% bootstrap interval). v1's side is its 2026-12-27 run (799 of 1,022). Interval above zero: better; below zero: worse; otherwise no readable difference, and v1 stays the loops-2 model.",
+  "secondary": [
+   "the same comparison at loops 1, against a new v1 run at loops 1: whether the method works where the gap to the teacher is widest. It does not decide the loops-2 model.",
+   "v1 at loops 4 on fv3: how much a deeper loop is worth on these tasks, the most this ladder could hand down.",
+   "the 126-case board at loops 2 and loops 4 against v1's 75/89 and 93/102, beside its noise of about 7 tasks: loops 4 has no teacher, so this checks what the shared weights cost it.",
+   "KL per token on held-out answers after each round, to v1 at loops k+1 and at loops 4; at loops 4 it is the drift from v1."
+  ],
+  "limits": "one run an arm; a pilot of 2,880 answers, so no readable difference would not show that a longer run fails."
+ },
+ "result": {
+  "date": "2026-12-28",
+  "training": "6 rounds, 360 steps, 2,880 answers, about 3 hours, no failures",
+  "primary": {
+   "tasks": 1022,
+   "loops": 2,
+   "dd1_first": 823,
+   "v1_first": 799,
+   "difference_points": 2.35,
+   "interval_95": [
+    0.1,
+    4.6
+   ],
+   "gained": 79,
+   "lost": 55,
+   "sign_test_p": 0.0465,
+   "failure_classes": {
+    "dd1": {
+     "coded_error": 58,
+     "silent_wrong": 141
+    },
+    "v1": {
+     "coded_error": 64,
+     "crash_hang": 1,
+     "silent_wrong": 158
+    }
+   }
+  },
+  "secondary": {
+   "loops1": {
+    "dd1_first": 590,
+    "v1_first": 498,
+    "difference_points": 9.0,
+    "interval_95": [
+     6.16,
+     11.94
+    ],
+    "gained": 160,
+    "lost": 68,
+    "sign_test_p": 1e-09,
+    "failure_classes": {
+     "dd1": {
+      "coded_error": 137,
+      "silent_wrong": 295
+     },
+     "v1": {
+      "coded_error": 173,
+      "crash_hang": 3,
+      "silent_wrong": 348
+     }
+    }
+   },
+   "ceiling_v1_loops4_minus_v1_loops2": {
+    "v1_loops4_first": 870,
+    "v1_loops2_first": 799,
+    "difference_points": 6.95,
+    "interval_95": [
+     4.6,
+     9.2
+    ],
+    "gained": 111,
+    "lost": 40,
+    "sign_test_p": 6.5e-09
+   },
+   "v1_loops4_minus_dd1_loops2": {
+    "v1_loops4_first": 870,
+    "dd1_loops2_first": 823,
+    "difference_points": 4.6,
+    "interval_95": [
+     2.35,
+     6.85
+    ],
+    "gained": 94,
+    "lost": 47,
+    "sign_test_p": 9.3e-05
+   },
+   "board_of_126": {
+    "loops2": {
+     "dd1": {
+      "first": 78,
+      "final": 90,
+      "per_suite_first_final": {
+       "v2_pos": [
+        32,
+        34
+       ],
+       "hard_v2": [
+        12,
+        14
+       ],
+       "hard_nontoon": [
+        1,
+        2
+       ],
+       "cs": [
+        16,
+        16
+       ],
+       "frontier": [
+        8,
+        11
+       ],
+       "frontier_algo": [
+        2,
+        2
+       ],
+       "frontier_spec": [
+        3,
+        6
+       ],
+       "sealed_toon": [
+        4,
+        5
+       ]
+      }
+     },
+     "v1": {
+      "first": 75,
+      "final": 89
+     }
+    },
+    "loops4": {
+     "dd1": {
+      "first": 88,
+      "final": 99,
+      "per_suite_first_final": {
+       "v2_pos": [
+        34,
+        35
+       ],
+       "hard_v2": [
+        13,
+        13
+       ],
+       "hard_nontoon": [
+        3,
+        3
+       ],
+       "cs": [
+        16,
+        17
+       ],
+       "frontier": [
+        8,
+        11
+       ],
+       "frontier_algo": [
+        4,
+        6
+       ],
+       "frontier_spec": [
+        4,
+        6
+       ],
+       "sealed_toon": [
+        6,
+        8
+       ]
+      }
+     },
+     "v1": {
+      "first": 93,
+      "final": 102
+     }
+    },
+    "loops1": {
+     "dd1": {
+      "first": 62,
+      "final": 65,
+      "per_suite_first_final": {
+       "v2_pos": [
+        33,
+        33
+       ],
+       "hard_v2": [
+        7,
+        9
+       ],
+       "hard_nontoon": [
+        0,
+        0
+       ],
+       "cs": [
+        11,
+        11
+       ],
+       "frontier": [
+        6,
+        7
+       ],
+       "frontier_algo": [
+        3,
+        3
+       ],
+       "frontier_spec": [
+        1,
+        1
+       ],
+       "sealed_toon": [
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "loops3": {
+     "dd1": {
+      "first": 94,
+      "final": 99,
+      "per_suite_first_final": {
+       "v2_pos": [
+        33,
+        35
+       ],
+       "hard_v2": [
+        12,
+        13
+       ],
+       "hard_nontoon": [
+        4,
+        4
+       ],
+       "cs": [
+        17,
+        17
+       ],
+       "frontier": [
+        13,
+        13
+       ],
+       "frontier_algo": [
+        5,
+        6
+       ],
+       "frontier_spec": [
+        4,
+        5
+       ],
+       "sealed_toon": [
+        6,
+        6
+       ]
+      }
+     }
+    }
+   },
+   "held_out_kl_per_token": [
+    {
+     "step": 0,
+     "loops1": {
+      "to4": 0.06307,
+      "to_next": 0.05036
+     },
+     "loops2": {
+      "to4": 0.01111,
+      "to_next": 0.00757
+     },
+     "loops3": {
+      "to4": 0.00273,
+      "to_next": 0.00273
+     },
+     "loops4": {
+      "to4": 0.0,
+      "to_next": 0.0
+     }
+    },
+    {
+     "step": 60,
+     "loops1": {
+      "to4": 0.05964,
+      "to_next": 0.04811
+     },
+     "loops2": {
+      "to4": 0.01227,
+      "to_next": 0.00984
+     },
+     "loops3": {
+      "to4": 0.00495,
+      "to_next": 0.00495
+     },
+     "loops4": {
+      "to4": 0.00322,
+      "to_next": 0.00322
+     }
+    },
+    {
+     "step": 120,
+     "loops1": {
+      "to4": 0.05459,
+      "to_next": 0.04394
+     },
+     "loops2": {
+      "to4": 0.0111,
+      "to_next": 0.0091
+     },
+     "loops3": {
+      "to4": 0.00492,
+      "to_next": 0.00492
+     },
+     "loops4": {
+      "to4": 0.00342,
+      "to_next": 0.00342
+     }
+    },
+    {
+     "step": 180,
+     "loops1": {
+      "to4": 0.05288,
+      "to_next": 0.04335
+     },
+     "loops2": {
+      "to4": 0.01175,
+      "to_next": 0.00977
+     },
+     "loops3": {
+      "to4": 0.0054,
+      "to_next": 0.0054
+     },
+     "loops4": {
+      "to4": 0.00427,
+      "to_next": 0.00427
+     }
+    },
+    {
+     "step": 240,
+     "loops1": {
+      "to4": 0.05041,
+      "to_next": 0.04124
+     },
+     "loops2": {
+      "to4": 0.01115,
+      "to_next": 0.00939
+     },
+     "loops3": {
+      "to4": 0.0048,
+      "to_next": 0.0048
+     },
+     "loops4": {
+      "to4": 0.00375,
+      "to_next": 0.00375
+     }
+    },
+    {
+     "step": 300,
+     "loops1": {
+      "to4": 0.04993,
+      "to_next": 0.04016
+     },
+     "loops2": {
+      "to4": 0.01084,
+      "to_next": 0.00916
+     },
+     "loops3": {
+      "to4": 0.0047,
+      "to_next": 0.0047
+     },
+     "loops4": {
+      "to4": 0.00347,
+      "to_next": 0.00347
+     }
+    },
+    {
+     "step": 360,
+     "loops1": {
+      "to4": 0.04865,
+      "to_next": 0.03925
+     },
+     "loops2": {
+      "to4": 0.01071,
+      "to_next": 0.00907
+     },
+     "loops3": {
+      "to4": 0.0044,
+      "to_next": 0.0044
+     },
+     "loops4": {
+      "to4": 0.00318,
+      "to_next": 0.00318
+     }
+    }
+   ]
+  },
+  "verdict": "better than dory2-4b-v1 at loops 2 by the fixed rule, narrowly: the interval starts at 0.10. Clearly better at loops 1. The held-out KL did not predict the loops-2 gain: at loops 2 it ended further from v1's loops 3 than it started (0.0091 against 0.0076). One training run and one test run an arm, and the third candidate read against the same v1 run (after v2 and v3), so a second training seed should confirm the loops-2 gain before it is relied on. dd1 at loops 4 was not run on fv3; there only the board, with its noise of about 7 tasks, checks what the shared weights cost.",
+  "second_machine_check": {
+   "date": "2026-12-28",
+   "what": "fv3 first attempts at loops 2 on a second machine (other GPU and CPU architecture, same engine commit, same grader source), added after the primary result; it does not change the fixed reading",
+   "solved": {
+    "dd1": 826,
+    "v1": 782,
+    "v1_repeat": 784
+   },
+   "dd1_minus_v1": {
+    "difference_points": 4.31,
+    "interval_95": [
+     2.05,
+     6.56
+    ],
+    "gained": 91,
+    "lost": 47,
+    "sign_test_p": 0.000225
+   },
+   "dd1_minus_v1_repeat": {
+    "difference_points": 4.11,
+    "interval_95": [
+     1.86,
+     6.36
+    ],
+    "gained": 88,
+    "lost": 46,
+    "sign_test_p": 0.000359
+   },
+   "v1_repeat_minus_v1": {
+    "difference_points": 0.2,
+    "interval_95": [
+     -0.78,
+     1.17
+    ]
+   },
+   "dd1_second_minus_first_machine": {
+    "difference_points": 0.29,
+    "interval_95": [
+     -0.78,
+     1.37
+    ]
+   },
+   "v1_second_minus_first_machine": {
+    "difference_points": -1.66,
+    "interval_95": [
+     -2.84,
+     -0.59
+    ]
+   },
+   "note": "dd1 repeats across the machines and v1 does not: v1's first-machine run (799) is 15 to 17 tasks above both second-machine runs. A repeat of v1 on the first machine is to show whether that run was high. Same trained weights throughout, so this checks the measurement, not the training seed."
+  },
+  "deeper_loops": {
+   "loops4": {
+    "date": "2026-12-28",
+    "dd1_first": 866,
+    "v1_first": 870,
+    "difference_points": -0.39,
+    "interval_95": [
+     -2.25,
+     1.37
+    ],
+    "gained": 43,
+    "lost": 47,
+    "sign_test_p": 0.752,
+    "verdict": "no readable difference; a cost of up to 2.25 points is still possible"
+   },
+   "loops3": {
+    "date": "2026-12-28",
+    "dd1_first": 852,
+    "v1_first": 837,
+    "difference_points": 1.47,
+    "interval_95": [
+     -0.49,
+     3.42
+    ],
+    "gained": 60,
+    "lost": 45,
+    "sign_test_p": 0.172,
+    "verdict": "no readable difference, leaning towards dd1; a cost of more than half a point is unlikely"
+   }
+  },
+  "v1_repeat_first_machine": {
+   "date": "2026-12-28",
+   "v1_repeat": 791,
+   "v1_first_run": 799,
+   "difference_points": -0.78,
+   "interval_95": [
+    -1.76,
+    0.2
+   ],
+   "dd1_minus_repeat": {
+    "difference_points": 3.13,
+    "interval_95": [
+     0.78,
+     5.48
+    ],
+    "gained": 87,
+    "lost": 55,
+    "sign_test_p": 0.00904
+   },
+   "note": "v1 at loops 2 has now scored 799 and 791 on the first machine and 782 and 784 on the second, so the 799 behind the primary reading was its highest of four runs; dd1 scored 823 and 826."
+  },
+  "loops4_second_machine": {
+   "date": "2026-12-28",
+   "tasks": 1022,
+   "dd1_first": 858,
+   "v1_first": 861,
+   "difference_points": -0.29,
+   "interval_95": [
+    -2.15,
+    1.57
+   ],
+   "reading": "no readable difference, as on the first machine"
+  },
+  "release_boards": {
+   "date": "2026-12-28",
+   "what": "the board on a different machine under llama.cpp (NVIDIA's fork), for the release; compare only with each other",
+   "q4_k_m_loops4": {
+    "first": 88,
+    "final": 104,
+    "per_suite_first_final": {
+     "v2_pos": [
+      34,
+      35
+     ],
+     "hard_v2": [
+      11,
+      13
+     ],
+     "hard_nontoon": [
+      3,
+      3
+     ],
+     "cs": [
+      16,
+      18
+     ],
+     "frontier": [
+      8,
+      11
+     ],
+     "frontier_algo": [
+      5,
+      7
+     ],
+     "frontier_spec": [
+      5,
+      9
+     ],
+     "sealed_toon": [
+      6,
+      8
+     ]
+    }
+   },
+   "q4_k_m_loops2": {
+    "first": 73,
+    "final": 83,
+    "per_suite_first_final": {
+     "v2_pos": [
+      32,
+      35
+     ],
+     "hard_v2": [
+      9,
+      11
+     ],
+     "hard_nontoon": [
+      2,
+      2
+     ],
+     "cs": [
+      13,
+      14
+     ],
+     "frontier": [
+      8,
+      10
+     ],
+     "frontier_algo": [
+      5,
+      5
+     ],
+     "frontier_spec": [
+      1,
+      3
+     ],
+     "sealed_toon": [
+      3,
+      3
+     ]
+    }
+   },
+   "bf16_gguf_loops4": {
+    "first": 88,
+    "final": 100,
+    "per_suite_first_final": {
+     "v2_pos": [
+      34,
+      35
+     ],
+     "hard_v2": [
+      13,
+      13
+     ],
+     "hard_nontoon": [
+      3,
+      3
+     ],
+     "cs": [
+      16,
+      17
+     ],
+     "frontier": [
+      8,
+      11
+     ],
+     "frontier_algo": [
+      4,
+      6
+     ],
+     "frontier_spec": [
+      4,
+      6
+     ],
+     "sealed_toon": [
+      6,
+      9
+     ]
+    }
+   },
+   "reading": "4-bit and 16-bit are level at loops 4 (88 first each; 104 and 100 after repair), inside the board's noise of about 7 tasks"
+  },
+  "python_check": {
+   "date": "2026-12-29",
+   "what": "the 126 tasks asked for in Python 3 (the harness's Python baseline prompt, laid out like the Aether one), up to two repairs, bf16 GGUF, loops 4, llama.cpp, one machine",
+   "base": {
+    "first": 67,
+    "final": 84,
+    "per_suite_first_final": {
+     "v2_pos": [
+      21,
+      26
+     ],
+     "hard_v2": [
+      0,
+      0
+     ],
+     "hard_nontoon": [
+      2,
+      3
+     ],
+     "cs": [
+      14,
+      17
+     ],
+     "frontier": [
+      12,
+      13
+     ],
+     "frontier_algo": [
+      7,
+      12
+     ],
+     "frontier_spec": [
+      4,
+      5
+     ],
+     "sealed_toon": [
+      7,
+      8
+     ]
+    }
+   },
+   "dd1": {
+    "first": 10,
+    "final": 27,
+    "per_suite_first_final": {
+     "v2_pos": [
+      4,
+      7
+     ],
+     "hard_v2": [
+      0,
+      0
+     ],
+     "hard_nontoon": [
+      0,
+      1
+     ],
+     "cs": [
+      6,
+      14
+     ],
+     "frontier": [
+      0,
+      1
+     ],
+     "frontier_algo": [
+      0,
+      3
+     ],
+     "frontier_spec": [
+      0,
+      1
+     ],
+     "sealed_toon": [
+      0,
+      0
+     ]
+    }
+   },
+   "dd1_first_answers_in_aether": 116,
+   "cause": "already in dory2-4b-v1: 78 of its first 89 answers (six suites, the sixth partly run; vLLM, loops 4) were Aether too, so depth distillation did not bring it",
+   "plain_requests": "six requests in ordinary words (three Python, one JavaScript, two general) were answered normally by dd1 and v1; a spot check, not a score",
+   "reading": "the fine-tune has largely lost Python in the benchmark's prompt format; the 220 Python training records did not prevent it. Disclosed on both cards."
+  },
+  "release": {
+   "date": "2026-12-29",
+   "visibility": "public since 2026-12-29 (uploaded and verified private first)",
+   "merged": {
+    "repo": "emkey1/Dory2.0-4B-Aether",
+    "commit": "fd0eb6d4",
+    "files": 10,
+    "model.safetensors_sha256": "31f3b601db47b33bd005c8a574ac2dddf57221ae6a3cb38c030c16dcb5a55091"
+   },
+   "gguf": {
+    "repo": "emkey1/Dory2.0-4B-Aether-GGUF",
+    "commit": "9f6e7ec9",
+    "files": 4,
+    "q4_k_m_sha256": "de33fe3e7fcac3273a4c26d15f6d535b5434323ca1c7344ab408588f42ad7c4c"
+   },
+   "checks": "hf_release.py verify passed for both; a fresh download of each matched every hash, was served with its card's settings at loops 4, solved 3 of 3 smoke tasks and answered one plain Aether request correctly",
+   "cards": "training/config/hf_release/README.dory2.merged.md, README.dory2.gguf.md"
+  }
+ },
+ "reading_deeper_loops": {
+  "fixed": "2026-12-28, after the first results and before these runs (owner: \"Run them\")",
+  "reading": "fv3 as in the primary reading, dory2-4b-dd1 minus dory2-4b-v1 at loops 4 (v1: 870 of 1,022, already run) and at loops 3 (both new). For each: interval below zero means depth distillation cost that loop count; above zero, it gained; otherwise no readable difference, with the interval saying how large a cost is still possible. It does not change the loops-2 verdict."
+ }
+}

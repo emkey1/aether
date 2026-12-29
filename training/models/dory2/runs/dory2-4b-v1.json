@@ -1,0 +1,360 @@
+{
+  "_note": "First Aether LoRA run of NVIDIA's Dory2.0-4B (owner, 2026-12-26: \"start a LoRA training run of Dory on Aether at loops=2\"). Trained with this directory's tools/train_dory2.py, since the Unsloth trainer that tools/aether_train_run.py drives cannot load the custom architecture; the recipe follows the recent runs (r 32, alpha 64, lr 1e-4, batch 1 x 8, 3 epochs, seed 3407, 60 held-out cases, divergence stop 3x). LoRA on the mixers' attention, GDP and MLP projections; loop-conditioning adapters, seam and state update frozen (README.md). Loss on the answer only, chat template with thinking off. Adapters of steps 411 and 822 (ends of epochs 1 and 2) are kept. Scored on the board (owner, 2026-12-26: \"score it on the board when it finishes\") with tools/score_board.sh: the merged model and the base, each served by NVIDIA's vLLM fork at loops 2.",
+  "tag": "dory2-4b-v1",
+  "hf_repo": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+  "host": "the training host",
+  "image": "aether-unsloth-qwen4exp:u202612-tf524",
+  "loops": 2,
+  "precision": "bf16 weights, bf16 LoRA",
+  "dataset": {
+    "id": "v3f-20261213",
+    "aether_version": "2026-12-08-11",
+    "records": 3292,
+    "train_records": 3232,
+    "eval_records": 60
+  },
+  "command": "python3 training/models/dory2/tools/train_dory2.py MODEL --instruction-jsonl DATA/aether_instruction_sft.jsonl --repair-jsonl DATA/aether_repair_sft.jsonl --output-dir RUN --loops 2 --epochs 3 --learning-rate 1e-4 --grad-accum 8 --lora-r 32 --lora-alpha 64 --eval-cases 60 --eval-steps 25 --save-steps 25 --keep-steps 411,822 --seed 3407 --divergence-stop-ratio 3.0 --min-available-gb 6",
+  "smoke": "2026-12-26: 3 steps then a resume to step 4 on the same data (4 held-out cases): eval loss 0.501 -> 0.401, about 14 s a step, peak 11.9 GiB allocated; checkpoint, keep and final adapter written; resume picked up step 3's adapter and optimizer.",
+  "launched": "2026-12-26",
+  "score": {
+    "tool": "training/models/dory2/tools/score_board.sh",
+    "variants": {
+      "base": "the published checkpoint as a BF16 GGUF (the llama.cpp fork's converter), served by the Dory2.0 llama.cpp fork c7a2009 with Metal on a build Mac",
+      "tuned": "RUN/merged, served by the vLLM fork on the training host"
+    },
+    "loops": 2,
+    "server": "tuned: vLLM fork dory2-rebase-20261103 (ff70447), eager, per_loop KV cache, max-model-len 16384; base: llama.cpp fork c7a2009, BF16, f16 KV cache, ctx 16384. The two engines agree to within bf16 noise (README.md, Reference parity), so the pair is compared across engines.",
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "seed_base": 42,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json",
+      "frontier": "bench/tasks_frontier.json",
+      "frontier_algo": "bench/tasks_frontier_algo.json",
+      "frontier_spec": "bench/tasks_frontier_spec.json",
+      "sealed_toon": "bench/tasks_sealed_toon.json"
+    },
+    "smoke": "2026-12-26: base smoke on the vLLM fork 0 of 3 (plausible non-Aether code without a guide), no empty output or reasoning trace; that partial base run was stopped to leave the training host's GPU to training.",
+    "results": {
+      "base": {
+        "v2_pos": {
+          "cases": 35,
+          "first_attempt": 0,
+          "final": 5
+        },
+        "hard_v2": {
+          "cases": 14,
+          "first_attempt": 0,
+          "final": 0
+        },
+        "hard_nontoon": {
+          "cases": 5,
+          "first_attempt": 0,
+          "final": 1
+        },
+        "cs": {
+          "cases": 19,
+          "first_attempt": 0,
+          "final": 5
+        },
+        "frontier": {
+          "cases": 15,
+          "first_attempt": 0,
+          "final": 0
+        },
+        "frontier_algo": {
+          "cases": 14,
+          "first_attempt": 0,
+          "final": 6
+        },
+        "frontier_spec": {
+          "cases": 12,
+          "first_attempt": 0,
+          "final": 5
+        },
+        "sealed_toon": {
+          "cases": 12,
+          "first_attempt": 0,
+          "final": 0
+        },
+        "total": {
+          "cases": 126,
+          "first_attempt": 0,
+          "final": 22
+        }
+      },
+      "tuned": {
+        "v2_pos": {
+          "cases": 35,
+          "first_attempt": 32,
+          "final": 34
+        },
+        "hard_v2": {
+          "cases": 14,
+          "first_attempt": 11,
+          "final": 13
+        },
+        "hard_nontoon": {
+          "cases": 5,
+          "first_attempt": 2,
+          "final": 3
+        },
+        "cs": {
+          "cases": 19,
+          "first_attempt": 14,
+          "final": 18
+        },
+        "frontier": {
+          "cases": 15,
+          "first_attempt": 10,
+          "final": 12
+        },
+        "frontier_algo": {
+          "cases": 14,
+          "first_attempt": 1,
+          "final": 3
+        },
+        "frontier_spec": {
+          "cases": 12,
+          "first_attempt": 2,
+          "final": 2
+        },
+        "sealed_toon": {
+          "cases": 12,
+          "first_attempt": 3,
+          "final": 4
+        },
+        "total": {
+          "cases": 126,
+          "first_attempt": 75,
+          "final": 89
+        }
+      }
+    },
+    "scored": "2026-12-26",
+    "triage": "Every base first attempt is a coded compile error (126 of 126): without a guide the base writes another language, and its 22 finals come from the repair loop reading the diagnostics. Tuned first attempts fail mostly on coded errors (SCOPE-001, ARR-003) and some silent wrong output; no empty output, reasoning leak or infrastructure failure in either run. Base repairs beat tuned finals on frontier_algo (6 vs 3) and frontier_spec (5 vs 2).",
+    "guide_boards": {
+      "note": "Same board, harness and grader as score.results, with a guide in the prompt. Tuned on the training host (vLLM fork, bf16, loops 2, 8 requests at a time); base on a Mac (llama.cpp fork, BF16 GGUF, loops 2, as for score.results). Medium guide 2026-12-08-1 at 32k context; full guide at 64k.",
+      "date": "2026-12-27",
+      "medium": {
+        "tuned": {
+          "per_suite": {
+            "v2_pos": {
+              "first_attempt": 31,
+              "final": 34
+            },
+            "hard_v2": {
+              "first_attempt": 8,
+              "final": 11
+            },
+            "hard_nontoon": {
+              "first_attempt": 0,
+              "final": 1
+            },
+            "cs": {
+              "first_attempt": 14,
+              "final": 15
+            },
+            "frontier": {
+              "first_attempt": 10,
+              "final": 12
+            },
+            "frontier_algo": {
+              "first_attempt": 3,
+              "final": 4
+            },
+            "frontier_spec": {
+              "first_attempt": 1,
+              "final": 2
+            },
+            "sealed_toon": {
+              "first_attempt": 3,
+              "final": 4
+            }
+          },
+          "total": {
+            "cases": 126,
+            "first_attempt": 70,
+            "final": 83
+          }
+        },
+        "base": {
+          "per_suite": {
+            "v2_pos": {
+              "first_attempt": 27,
+              "final": 31
+            },
+            "hard_v2": {
+              "first_attempt": 7,
+              "final": 8
+            },
+            "hard_nontoon": {
+              "first_attempt": 0,
+              "final": 0
+            },
+            "cs": {
+              "first_attempt": 8,
+              "final": 8
+            },
+            "frontier": {
+              "first_attempt": 4,
+              "final": 7
+            },
+            "frontier_algo": {
+              "first_attempt": 1,
+              "final": 1
+            },
+            "frontier_spec": {
+              "first_attempt": 2,
+              "final": 2
+            },
+            "sealed_toon": {
+              "first_attempt": 0,
+              "final": 0
+            }
+          },
+          "total": {
+            "cases": 126,
+            "first_attempt": 49,
+            "final": 57
+          }
+        }
+      },
+      "full": {
+        "tuned": {
+          "per_suite": {
+            "v2_pos": {
+              "first_attempt": 34,
+              "final": 35
+            },
+            "hard_v2": {
+              "first_attempt": 5,
+              "final": 11
+            },
+            "hard_nontoon": {
+              "first_attempt": 1,
+              "final": 1
+            },
+            "cs": {
+              "first_attempt": 14,
+              "final": 14
+            },
+            "frontier": {
+              "first_attempt": 9,
+              "final": 11
+            },
+            "frontier_algo": {
+              "first_attempt": 5,
+              "final": 5
+            },
+            "frontier_spec": {
+              "first_attempt": 2,
+              "final": 2
+            },
+            "sealed_toon": {
+              "first_attempt": 3,
+              "final": 5
+            }
+          },
+          "total": {
+            "cases": 126,
+            "first_attempt": 73,
+            "final": 84
+          }
+        },
+        "base": {
+          "per_suite": {
+            "v2_pos": {
+              "first_attempt": 27,
+              "final": 31
+            },
+            "hard_v2": {
+              "first_attempt": 6,
+              "final": 8
+            },
+            "hard_nontoon": {
+              "first_attempt": 0,
+              "final": 1
+            },
+            "cs": {
+              "first_attempt": 9,
+              "final": 10
+            },
+            "frontier": {
+              "first_attempt": 2,
+              "final": 5
+            },
+            "frontier_algo": {
+              "first_attempt": 0,
+              "final": 2
+            },
+            "frontier_spec": {
+              "first_attempt": 2,
+              "final": 2
+            },
+            "sealed_toon": {
+              "first_attempt": 0,
+              "final": 1
+            }
+          },
+          "total": {
+            "cases": 126,
+            "first_attempt": 46,
+            "final": 60
+          }
+        }
+      }
+    },
+    "loop_boards": {
+      "_note": "2026-12-27, the same 126-case board and vLLM fork at other loop counts, one pass each; dory2-4b-v1 was trained at loops 2 only. The board's noise is about 7 tasks.",
+      "no_guide_first_final": {
+        "loops1": [
+          58,
+          64
+        ],
+        "loops2": [
+          75,
+          89
+        ],
+        "loops3": [
+          87,
+          99
+        ],
+        "loops4": [
+          93,
+          102
+        ]
+      },
+      "base_medium_guide_first_final": {
+        "loops1": [
+          17,
+          20
+        ],
+        "loops2": [
+          49,
+          57
+        ],
+        "loops4": [
+          51,
+          70
+        ]
+      },
+      "base_note": "the base model's loops-2 board ran on llama.cpp (BF16 GGUF) and its loops-1 and loops-4 boards on the vLLM fork, so loops 2 against the other two is a rough comparison"
+    }
+  },
+  "training": {
+    "finished": "2026-12-26",
+    "steps": 1212,
+    "epochs": 3,
+    "best_eval_loss": 0.0822,
+    "final_train_loss": 0.0319,
+    "peak_gib": 16.71
+  }
+}

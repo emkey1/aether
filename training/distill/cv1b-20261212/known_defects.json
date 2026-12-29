@@ -1,0 +1,12 @@
+{
+ "batch": "cv1b-20261212",
+ "found": "2026-12-27",
+ "what": "Tasks whose expected output is wrong for its own statement, whose statement leaves out its data, or whose statement contradicts its expected output. Found by reading every task where the Dory2 self-distillation runs (sd1b-20261227) printed the same wrong output unguided and guided; harvest makes no pair of them.",
+ "scope": "Only the 34 sd1b-20261227 tasks with that repeated non-empty wrong output were read, so others of this kind may remain. Each one is repaired, with its fix stated, in ../sd1r-20261227/tasks_frozen.json.",
+ "defects": [
+  {
+   "id": "dst_cv1b_20261212_0060",
+   "why": "expected output: efficiency divided by hours, not hours + 0.1 as stated; repaired as dst_cv1b_20261212_0060_fix in sd1r-20261227."
+  }
+ ]
+}

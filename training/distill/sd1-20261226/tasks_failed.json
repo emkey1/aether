@@ -1,0 +1,1842 @@
+{
+ "version": 1,
+ "description": "frozen tasks tuned failed unguided",
+ "tasks": [
+  {
+   "id": "dst_f3_20261103_0918",
+   "title": "Board Game Expansion Type Checker",
+   "prompt": "A board game collection stores its expansion packs in a JSON document. Each entry is an object with a \"name\" field (Text) and a \"players\" field. The \"players\" field is either a single Int (for packs that fix the player count) or an array of two Ints (for packs that give a range). The document is:\n\n[{\"name\":\"Deep Sea\",\"players\":4},{\"name\":\"Frontier\",\"players\":[2,6]},{\"name\":\"Skyline\",\"players\":3},{\"name\":\"Ruins\",\"players\":[1,4]},{\"name\":\"Orbit\",\"players\":5}]\n\nWrite a program that prints one line per entry, in order, showing whether the player field is a single number or a range. Print exactly 5 lines, no header.\n\nIf \"players\" is a single Int, print: <name> : single <value>\nIf \"players\" is an array of two Ints, print: <name> : range <min>-<max>\n\nExample lines:\nDeep Sea : single 4\nFrontier : range 2-6\n\nDo not print trailing spaces on any line.",
+   "expected_stdout": "Deep Sea : single 4\nFrontier : range 2-6\nSkyline : single 3\nRuins : range 1-4\nOrbit : single 5\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "converting between a JSON document and formatted text output (tables, key paths, type checks of mixed values)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0033",
+   "title": "Music Playlist",
+   "prompt": "Create a program that outputs a specific music playlist as a single line of JSON.\n\nDefine a record type 'Song' with fields 'title' (Text), 'artist' (Text), and 'duration' (Int).\nDefine a record type 'Playlist' with fields 'name' (Text), 'owner' (Text), and 'songs' (Array of Song).\n\nDefine a function 'to_json' that takes a 'Playlist' and returns a Text string.\nThe JSON object must contain exactly three keys in this order: \"name\", \"owner\", \"songs\".\nThe value for \"name\" is a string.\nThe value for \"owner\" is a string.\nThe value for \"songs\" is a JSON array of objects. Each object in the array must contain exactly three keys in this order: \"title\", \"artist\", \"duration\".\nRules for formatting:\n- No spaces after commas or colons.\n- Strings are enclosed in double quotes.\n- Integers are printed as integers.\n- If the songs array is empty, it prints as [].\n\nIn the main program:\n1. Create a Playlist with name \"Workout\", owner \"Jane\".\n2. Add two songs to the playlist's songs array in this order:\n   - Song with title \"Run\", artist \"Foo\", duration 200\n   - Song with title \"Jump\", artist \"Bar\", duration 180\n3. Print the result of to_json(playlist).",
+   "expected_stdout": "{\"name\":\"Workout\",\"owner\":\"Jane\",\"songs\":[{\"title\":\"Run\",\"artist\":\"Foo\",\"duration\":200},{\"title\":\"Jump\",\"artist\":\"Bar\",\"duration\":180}]}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1325",
+   "title": "Classroom Desk Neighbour Pairs",
+   "prompt": "A classroom has 5 rows of desks, each row holding 4 seats. Each seat is marked as occupied (1) or empty (0).\n\nRows:\n1 1 0 1\n0 1 1 1\n1 1 1 0\n1 0 1 1\n0 1 0 1\n\nTwo desks are neighbours if they are horizontally adjacent in the same row or vertically adjacent (same column, consecutive rows). Count the number of neighbour pairs where both seats are occupied. Also count for each row the number of occupied seats, and report the row with the most occupied seats (lowest row number breaks ties).\n\nPrint exactly seven lines in this format:\nRow 1: occupied=3\nRow 2: occupied=3\nRow 3: occupied=3\nRow 4: occupied=3\nRow 5: occupied=2\nOccupied neighbour pairs: n\nBusiest row: n\n\nwhere all values are integers. No trailing spaces.",
+   "expected_stdout": "Row 1: occupied=3\nRow 2: occupied=3\nRow 3: occupied=3\nRow 4: occupied=3\nRow 5: occupied=2\nOccupied neighbour pairs: 13\nBusiest row: 1\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "grid simulations on a small fixed 2-D grid (cellular rules, paths, regions, scoring)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0379",
+   "title": "Library Book Loan Utility Score",
+   "prompt": "A librarian wants to identify which books are providing the most value relative to their size. You have 6 book records. Each record contains `title` (Text), `pages` (Int), `loans` (Int), and `shelfSpace` (Real, in meters).\n\nCompute the 'Utility Score' as `loans / (pages * shelfSpace)`. This measures loan frequency per unit of physical and content bulk. Rank the books by Utility Score in descending order. If scores are tied, sort by `pages` in ascending order.\n\nThe input data is:\n1. { title: \"Novel1\", pages: 300, loans: 15, shelfSpace: 0.02 }\n2. { title: \"Manual1\", pages: 500, loans: 10, shelfSpace: 0.03 }\n3. { title: \"Atlas\", pages: 100, loans: 5, shelfSpace: 0.01 }\n4. { title: \"Novel2\", pages: 300, loans: 15, shelfSpace: 0.02 }\n5. { title: \"Guide\", pages: 200, loans: 8, shelfSpace: 0.015 }\n6. { title: \"Textbook\", pages: 600, loans: 12, shelfSpace: 0.04 }\n\nPrint exactly 6 lines. Each line should show the book title and the Utility Score. Format the score with exactly 4 decimal places.\n\nFormat: `<Title>: <Score>`",
+   "expected_stdout": "Atlas: 5.0000\nGuide: 2.6667\nNovel1: 2.5000\nNovel2: 2.5000\nManual1: 0.6667\nTextbook: 0.5000\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0485",
+   "title": "Ferry Service Announcement Word Index",
+   "prompt": "You are maintaining the announcement log for a small island ferry service. Three announcements have been recorded this morning:\n\nAnnouncement 1: \"Sail to North Isle delayed\"\nAnnouncement 2: \"Calm seas to South Isle\"\nAnnouncement 3: \"High winds delay sail to North Isle\"\n\nWords are separated by single spaces. Case does not matter; treat every word as lower case for matching. Build an inverted index that lists, for each query word below, which announcement numbers (1, 2, or 3) contain that word, in ascending order.\n\nQuery words, in this exact order: \"sail\", \"to\", \"isle\", \"delayed\", \"delay\", \"winds\".\n\nPrint one line per query word in the exact format:\nword: n1,n2,...\nwhere \"word\" is the query word, followed by a colon, a space, then the announcement numbers separated by commas with no spaces. If a word appears in no announcement, print the word, colon, space, then \"none\".\n\nExample of the line format (for illustration only, do not print this):  sail: 1,3",
+   "expected_stdout": "sail: 1,3\nto: 1,2,3\nisle: 1,2,3\ndelayed: 1\ndelay: 3\nwinds: 3\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reverse lookups and simple inverted indexes over a few short fixed texts (which lines contain each word), in a stated order",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0255",
+   "title": "Chess Club Piece Reordering",
+   "prompt": "A chess coach arranges 6 pawns in a line to teach movement. The positions are marked with integers: [1, 2, 3, 4, 5, 6]. The coach performs 2 'mirror' operations on sub-segments.\n\n1. Mirror indices 1 to 3 (inclusive). Mirror means reversing the order of elements in that segment.\n2. Mirror indices 4 to 5 (inclusive).\n\nAfter each operation, print the full array. Format each line as: Move <n>: <v1> <v2> <v3> <v4> <v5> <v6>\nEnsure single spaces between values and no trailing spaces.",
+   "expected_stdout": "Move 1: 3 2 1 4 5 6\nMove 2: 3 2 1 5 4 6\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1170",
+   "title": "Corner Bakery Daily Sales Tally",
+   "prompt": "A corner bakery records each item sale at the end of the day. The file `sales.txt` contains one record per line. Each line has four fields separated by single spaces: item name (text, no spaces), quantity sold (Int), unit price in cents (Int), and a shelf code (text, one uppercase letter A-Z).\n\nRules:\n- A record is **valid** if quantity is positive, unit price is positive, and shelf code is a single uppercase letter.\n- A valid record is **bulk** if quantity is 10 or more.\n- A valid record is **premium** if unit price is 400 cents or more.\n- The **line total** in cents for a valid record is quantity multiplied by unit price.\n- The **top seller** is the valid record with the greatest line total; ties broken by earliest appearance in the file.\n- The **busiest shelf** is the shelf code with the highest count of valid records; ties broken by alphabetically smallest shelf code. Count only shelf codes with at least one valid record.\n\nWrite a program that reads the file and prints a report.\n\nOutput format (exactly these lines, no extra spaces; Real values shown with exactly 2 decimal places):\nLine 1: `Records: ` followed by the total number of lines read.\nLine 2: `Valid: ` followed by the number of valid records.\nLine 3: `Invalid: ` followed by the number of invalid records.\nLine 4: `Bulk: ` followed by the number of valid records with quantity 10 or more.\nLine 5: `Premium: ` followed by the number of valid records with unit price 400 cents or more.\nLine 6: `Revenue cents: ` followed by the sum of line totals across all valid records.\nLine 7: `Revenue dollars: ` followed by that sum divided by 100.0, formatted to exactly 2 decimal places.\nLine 8: `Top item: ` followed by the item name of the top seller, or `none` if there are no valid records.\nLine 9: `Top shelf: ` followed by the busiest shelf code, or `none` if there are no valid records.",
+   "expected_stdout": "Records: 15\nValid: 14\nInvalid: 1\nBulk: 4\nPremium: 6\nRevenue cents: 33440\nRevenue dollars: 334.40\nTop item: Croissant\nTop shelf: A\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading a small text data file provided with the exercise, one record per line (parse fields, validate, summarise)",
+   "achievability": "python-agreed-candidate",
+   "files": {
+    "sales.txt": "Croissant 12 250 A\nSourdough 5 600 B\nMuffin 8 300 A\nBaguette 15 200 B\nCookie 4 150 C\nTart 3 550 D\nRoll 20 100 A\nCake 2 1200 D\nBrownie 7 350 C\nPretzel 0 180 B\nDanish 6 450 A\nFocaccia 4 700 B\nEclair 5 500 D\nScone 9 280 C\nBun 11 220 A\n"
+   },
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1580",
+   "title": "Bike Share Station Route Reachability",
+   "prompt": "A bike-share map has 5 stations numbered 1 to 5. You start at station 1 and must reach station 5 in exactly 4 hops. Allowed direct hops are: 1→2, 1→3, 2→4, 3→4, 3→5, 4→5, 2→5. You may revisit a station.\n\nCount how many distinct sequences of 4 hops take you from station 1 to station 5. Print exactly one line:\nRoutes: <count>\n\nDo not print any trailing spaces.",
+   "expected_stdout": "Routes: 0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "table-based dynamic programming (counting ways, best totals, reachability) with small fixed inputs",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1501",
+   "title": "Post Office Package Weight Report",
+   "prompt": "A post office handles packages. Each package has a destination zone (Text) and a weight in kilograms (Real). The packages are:\n\nZone: Local, Kg: 1.2\nZone: Local, Kg: 0.8\nZone: Local, Kg: 2.5\nZone: Regional, Kg: 4.1\nZone: Regional, Kg: 3.6\nZone: Regional, Kg: 5.2\nZone: International, Kg: 7.8\nZone: International, Kg: 6.4\nZone: International, Kg: 9.1\nZone: International, Kg: 8.3\n\nFor each zone, print the zone name, the package count, and the total weight rounded to 1 decimal place. Print zones in alphabetical order.\n\nOutput format, one line per zone:\nZoneName: packages=NN, totalKg=NN.N\n\nThere must be no trailing spaces on any line.",
+   "expected_stdout": "International: packages=04, totalKg=31.6\nLocal: packages=03, totalKg=4.5\nRegional: packages=03, totalKg=12.9\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "grouping fixed records by a text key and reporting per-group totals, minimums, maximums or averages; the task states the output order of the groups",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1005",
+   "title": "Marathon Runner Split Averages",
+   "prompt": "You are timing a small marathon. Each runner has a name, a team, and three split times in minutes.\n\nRunners:\n- Ana, Team Red, splits 12.5, 13.0, 13.5\n- Ben, Team Blue, splits 11.0, 12.5, 14.0\n- Cleo, Team Red, splits 13.5, 14.5, 15.5\n- Dev, Team Blue, splits 10.5, 11.5, 13.5\n- Eli, Team Red, splits 12.0, 13.5, 15.0\n\nFor each team, compute the average of all split times across that team's runners (sum all splits from all runners on the team, divide by the total number of splits). Print one line per team, ordered alphabetically by team name.\n\nOutput format (one line per team, no trailing spaces):\nTeam <name> average split <value>\n\nwhere <value> is printed with exactly 2 decimal places.",
+   "expected_stdout": "Team Blue average split 12.17\nTeam Red average split 13.67\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "grouping fixed records by a text key and reporting per-group totals, minimums, maximums or averages; the task states the output order of the groups",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0949",
+   "title": "Music Playlist Song Play Count",
+   "prompt": "A music playlist records each song played during a road trip. Tally how many times each song was played.\n\nData:\nPlaylist = [\"Sunrise Drive\", \"Ocean Breeze\", \"City Lights\", \"Sunrise Drive\", \"Mountain Call\", \"Ocean Breeze\", \"City Lights\", \"Sunrise Drive\", \"Ocean Breeze\", \"Mountain Call\", \"City Lights\", \"Sunrise Drive\"]\n\nWrite a program that prints one line per distinct song in order of MOST PLAYS first. If two songs have the same number of plays, the song that appeared FIRST in the playlist comes first. Each line shows the song title, a colon and space, and the play count.\n\nOutput format: exactly one line per song, formatted as `Title: count` (e.g. `Sunrise Drive: 4`). No trailing spaces on any line.",
+   "expected_stdout": "Sunrise Drive: 4\nOcean Breeze: 3\nCity Lights: 3\nMountain Call: 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting and tallying by a text key over a fixed list (word frequencies, votes, item counts); the task states the output order: first appearance or sorted by key or by count with a tie rule",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "rc"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1251",
+   "title": "Bike Share Dock Feature Index",
+   "prompt": "A bike-share system has 6 docking stations. Each station is described by a short feature string with words separated by single spaces.\n\nStation features, in order:\nstation 1: \"covered light\"\nstation 2: \"light ramp\"\nstation 3: \"covered ramp\"\nstation 4: \"light\"\nstation 5: \"ramp covered\"\nstation 6: \"covered light ramp\"\n\nBuild an inverted index: for each distinct feature word in the order it first appears across all stations (covered, light, ramp), list which station numbers have that feature.\n\nOutput format — exactly 3 lines, one per feature, in the order covered, light, ramp:\ncovered: stations 1, 3, 5, 6\nlight: stations 1, 2, 4, 6\nramp: stations 2, 3, 5, 6\n\nSeparate station numbers with \", \" (comma and space). No trailing spaces.",
+   "expected_stdout": "covered: stations 1, 3, 5, 6\nlight: stations 1, 2, 4, 6\nramp: stations 2, 3, 5, 6\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reverse lookups and simple inverted indexes over a few short fixed texts (which lines contain each word), in a stated order",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "rc"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0331",
+   "title": "Farm Equipment Check-in",
+   "prompt": "Write a program that tracks farm equipment check-ins. You have two arrays of records defined in the code.\n\nTable 'Equipment' (indexed by eq_id: Int):\n- eq_id: Int\n- model: Text\n- hours_used: Int\n\nTable 'Maintenance' (indexed by eq_id: Int):\n- eq_id: Int\n- service_type: Text\n- next_due_hours: Int\n\nData:\nEquipment:\n1: { id: 301, model: \"Tractor T1\", hours: 1200 }\n2: { id: 302, model: \"Combine C1\", hours: 800 }\n3: { id: 303, model: \"Plow P1\", hours: 200 }\n\nMaintenance:\n1: { id: 301, type: \"Oil Change\", due: 1250 }\n2: { id: 304, type: \"Blade Sharpen\", due: 300 }\n3: { id: 302, type: \"Filter Clean\", due: 850 }\n\nThe program must output one line for each eq_id found in either table, sorted in ascending order by id. For each id:\n- If the id exists in both tables, print: 'Eq <id>: <model> (<hours_used> hrs) | Maint: <service_type> (Due at <next_due_hours>)'\n- If the id exists only in Equipment, print: 'Eq <id>: <model> (<hours_used> hrs) | NO MAINT LOG'\n- If the id exists only in Maintenance, print: 'Eq <id>: UNKNOWN MODEL | NO USAGE DATA | Maint: <service_type> (Due at <next_due_hours>)'\n\nEnsure no trailing spaces on any line.",
+   "expected_stdout": "Eq 301: Tractor T1 (1200 hrs) | Maint: Oil Change (Due at 1250)\nEq 302: Combine C1 (800 hrs) | Maint: Filter Clean (Due at 850)\nEq 303: Plow P1 (200 hrs) | NO MAINT LOG\nEq 304: UNKNOWN MODEL | NO USAGE DATA | Maint: Blade Sharpen (Due at 300)\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small tables of records, written out in the statement, joined on an integer id (orders by customer number, readings by sensor number): each output line combines one id's fields from both tables, and ids missing from either table are reported explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0308",
+   "title": "Cafe Order Ticket System",
+   "prompt": "A cafe manager reviews order tickets stored in a JSON object. Keys are ticket IDs, and values are either integers (table number) or booleans (is_delivery status). Missing keys imply table 0 or dine-in (false).\n\nInput JSON:\n{\n  \"tkt_101\": 5,\n  \"tkt_102\": true,\n  \"tkt_103\": 12,\n  \"tkt_104\": false,\n  \"tkt_105\": 8,\n  \"tkt_106\": true,\n  \"tkt_107\": 3\n}\n\nTask:\n1. List every key present in the input JSON in the exact order they appear.\n2. For each key, determine its type: 'Int' for numbers, 'Bool' for booleans.\n3. Sum all integer values to get the total table capacity used.\n4. Count how many orders are for delivery (true booleans).\n\nOutput Format:\nPrint one line per ticket in input order: <key>: <Type>\nThen print two summary lines:\nTotal Table Usage: <int>\nDelivery Orders: <int>",
+   "expected_stdout": "tkt_101: Int\ntkt_102: Bool\ntkt_103: Int\ntkt_104: Bool\ntkt_105: Int\ntkt_106: Bool\ntkt_107: Int\nTotal Table Usage: 28\nDelivery Orders: 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0058",
+   "title": "Fitness Club Challenge",
+   "prompt": "A fitness club is ranking members for a monthly challenge. The challenge score is the total number of steps walked multiplied by the number of days active. Rank the members by challenge score in descending order. If scores are tied, rank by days active in ascending order (fewer days first, as it implies higher daily intensity).\n\nData:\n- Member A: 10000 steps/day, 10 days\n- Member B: 15000 steps/day, 6 days\n- Member C: 12000 steps/day, 8 days\n- Member D: 10000 steps/day, 10 days\n- Member E: 20000 steps/day, 4 days\n- Member F: 12000 steps/day, 8 days\n\nOutput exactly 6 lines. Each line should be formatted as: Member: Score\nWhere Score is the total steps (steps/day * days) printed as an integer.",
+   "expected_stdout": "Member A: 100000\nMember D: 100000\nMember C: 96000\nMember F: 96000\nMember B: 90000\nMember E: 80000\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0115",
+   "title": "Vending Stock Check",
+   "prompt": "A vending machine logs inventory items. The data is an array of records with fields: code (Text), count (Int), and price (Real).\nInput:\n[\n  {code: \"A1\", count: 5, price: 1.25},\n  {code: \"B2\", count: 0, price: 2.0},\n  {code: \"C3\", count: 3, price: 1.5}\n]\n\nTask:\nCreate a JSON array of strings. Each string is a compact JSON object representing the item, but only include items where count > 0. The keys in each object must be \"code\", \"qty\", \"cost\" (mapped from count and price). Price should be printed as written. No spaces. One line for the whole array.",
+   "expected_stdout": "[\"{\\\"code\\\":\\\"A1\\\",\\\"qty\\\":5,\\\"cost\\\":1.25}\",\"{\\\"code\\\":\\\"C3\\\",\\\"qty\\\":3,\\\"cost\\\":1.5}\"]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0301",
+   "title": "Coffee Shop Order Status",
+   "prompt": "A coffee shop receives orders as records: {\"order_id\": Int, \"drink\": Text, \"size\": Text (\"S\", \"M\", \"L\"), \"completed\": Bool}. The data is:\n1. {order_id: 101, drink: \"Latte\", size: \"M\", completed: false}\n2. {order_id: 102, drink: \"Espresso\", size: \"S\", completed: true}\n3. {order_id: 103, drink: \"Latte\", size: \"L\", completed: false}\n4. {order_id: 104, drink: \"Tea\", size: \"M\", completed: false}\n\nFor each pending order (completed is false), output a JSON object with keys: \"order_id\", \"drink\", \"size\", \"priority\". The \"priority\" is \"HIGH\" if size is \"L\", \"MED\" if size is \"M\", \"LOW\" if size is \"S\".\n\nOutput one JSON line per pending order, sorted by order_id ascending. No spaces after colons or commas. Example: {\"order_id\":101,\"drink\":\"Latte\",\"size\":\"M\",\"priority\":\"MED\"}",
+   "expected_stdout": "{\"order_id\":101,\"drink\":\"Latte\",\"size\":\"M\",\"priority\":\"MED\"}\n{\"order_id\":103,\"drink\":\"Latte\",\"size\":\"L\",\"priority\":\"HIGH\"}\n{\"order_id\":104,\"drink\":\"Tea\",\"size\":\"M\",\"priority\":\"MED\"}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0080",
+   "title": "Robot Grid Battery Swap Ranking",
+   "prompt": "A small warehouse robot reports the remaining battery percentage (an Int between 0 and 100) of 10 charging docks after a shift. The readings, in dock order D1..D10, are:\n\n[74, 91, 63, 88, 74, 55, 91, 80, 63, 97]\n\nThe robot must produce a ranking report. Write a program that prints, for each dock in the original order, its rank among all docks. Rank 1 is the highest reading. Docks with equal readings share the same rank (so two docks reading 91 both get rank 1, and the next distinct reading gets rank 3). Print the result as 10 lines, each of the form:\n\nD1 -> rank 4\n\n(the arrow is a hyphen, a greater-than sign, then a space; then the rank number). Print the lines for D1 through D10 in that order. There are no trailing spaces on any line.",
+   "expected_stdout": "D1 -> rank 5\nD2 -> rank 2\nD3 -> rank 6\nD4 -> rank 3\nD5 -> rank 5\nD6 -> rank 7\nD7 -> rank 2\nD8 -> rank 4\nD9 -> rank 6\nD10 -> rank 1\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "sorting and selection written by hand (insertion, selection, counting sort; ranking with ties)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0501",
+   "title": "Bike-Share Station Route Count",
+   "prompt": "A bike-share company plans short rides between four stations named A, B, C, and D. A ride consists of a sequence of legs, where each leg moves from one station to a different station in a single hop. The allowed direct hops are given below:\n\nA to B, A to C, B to C, C to A, C to D, D to B\n\nA route starts at station A and ends at station D, uses exactly 3 legs, and may pass through any station more than once. Two routes are different if the sequence of stations visited differs at any position.\n\nCount how many such routes exist. Also record, among all valid routes, the number of times station B is visited in total across all valid routes (count each occurrence of B in each route).\n\nWrite a program that prints exactly three lines in this format (no trailing spaces):\nRoutes=<integer>\nBVisits=<integer>\nAvgLegs=<real printed with exactly 2 decimal places>\n\nWhere AvgLegs is the average number of legs per route (which is always 3.00 for this problem, but print it anyway as a Real with 2 decimals).",
+   "expected_stdout": "Routes=1\nBVisits=1\nAvgLegs=3.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "table-based dynamic programming (counting ways, best totals, reachability) with small fixed inputs",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0130",
+   "title": "Fitness Log Personal Best Check",
+   "prompt": "You track your workouts in a JSON file named `workouts.json`. The file contains an array of workout sessions. Each session is a JSON object with these fields:\n\n- `day` (Text): like \"Mon\", \"Tue\", etc.\n- `activity` (Text): one of \"run\", \"cycle\", \"swim\".\n- `minutes` (Int): duration in minutes (>= 1).\n- `distanceKm` (Real): distance covered in kilometers.\n- `heartRate` (Int or absent): optional average heart rate.\n\nWrite a program that reads `workouts.json` and prints a report in exactly this format:\n\n```\nFitness Log Summary\n-------------------\nTOTAL MINUTES: <n>\nDISTANCE BY ACTIVITY\n<activity> <count> <totalKm>\n...\nLONGEST SESSION: <day> (<activity>, <minutes> min)\nAVG HEART RATE: <hr>\n```\n\n- `DISTANCE BY ACTIVITY` is followed by one line per distinct activity that appears in the file, sorted alphabetically by activity name.\n- `<count>` is the number of sessions of that activity, right-padded to 3 characters.\n- `<totalKm>` is the sum of `distanceKm` for that activity, printed with exactly 2 decimal places, right-padded to 8 characters.\n- `LONGEST SESSION`: the session with the greatest `minutes`. If there is a tie, pick the one that appears first in the file.\n- `AVG HEART RATE`: the mean of `heartRate` over sessions where it is present, rounded to the nearest integer (no decimal point). If no session has `heartRate`, print `n/a`.\n- No trailing spaces on any line.",
+   "expected_stdout": "Fitness Log Summary\n-------------------\nTOTAL MINUTES: 310\nDISTANCE BY ACTIVITY\ncycle   2    39.60\nrun   3    26.10\nswim   1     1.80\nLONGEST SESSION: Sat (run, 75 min)\nAVG HEART RATE: 145\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading a small JSON data file provided with the exercise and reporting from it (records with optional fields, grouping, ranking)",
+   "achievability": "python-agreed-candidate",
+   "files": {
+    "workouts.json": "[\n  {\"day\": \"Mon\", \"activity\": \"run\", \"minutes\": 35, \"distanceKm\": 5.6, \"heartRate\": 148},\n  {\"day\": \"Tue\", \"activity\": \"cycle\", \"minutes\": 60, \"distanceKm\": 22.4, \"heartRate\": 132},\n  {\"day\": \"Wed\", \"activity\": \"swim\", \"minutes\": 45, \"distanceKm\": 1.8, \"heartRate\": 140},\n  {\"day\": \"Thu\", \"activity\": \"run\", \"minutes\": 50, \"distanceKm\": 8.1, \"heartRate\": 155},\n  {\"day\": \"Fri\", \"activity\": \"cycle\", \"minutes\": 45, \"distanceKm\": 17.2},\n  {\"day\": \"Sat\", \"activity\": \"run\", \"minutes\": 75, \"distanceKm\": 12.4, \"heartRate\": 151}\n]\n"
+   },
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0298",
+   "title": "Playlist Skip List",
+   "prompt": "A music player has a playlist of 5 tracks. Each track is a record: {\"title\": Text, \"artist\": Text, \"duration\": Int (seconds), \"skipped\": Bool}. The data is:\n1. {title: \"Song A\", artist: \"Band X\", duration: 180, skipped: true}\n2. {title: \"Song B\", artist: \"Band Y\", duration: 200, skipped: false}\n3. {title: \"Song C\", artist: \"Band X\", duration: 150, skipped: true}\n4. {title: \"Song D\", artist: \"Band Z\", duration: 210, skipped: false}\n5. {title: \"Song E\", artist: \"Band Y\", duration: 195, skipped: true}\n\nCreate a summary for each artist who had at least one skipped track. For each such artist, output a JSON object with keys: \"artist\" (Text), \"skip_count\" (Int), \"total_skipped_seconds\" (Int). Only include artists with skip_count > 0.\n\nOutput one JSON line per qualifying artist, sorted alphabetically by artist name. No spaces after colons or commas. Example: {\"artist\":\"Band X\",\"skip_count\":2,\"total_skipped_seconds\":330}",
+   "expected_stdout": "{\"artist\":\"Band X\",\"skip_count\":2,\"total_skipped_seconds\":330}\n{\"artist\":\"Band Y\",\"skip_count\":1,\"total_skipped_seconds\":195}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0114",
+   "title": "Hut Bed Availability",
+   "prompt": "A mountain hut manager tracks bed availability. The data is an array of records with fields: bed_num (Int), occupied (Bool), and type (Text).\nInput:\n[\n  {bed_num: 1, occupied: true, type: \"single\"},\n  {bed_num: 2, occupied: false, type: \"double\"},\n  {bed_num: 3, occupied: true, type: \"single\"}\n]\n\nTask:\nOutput a JSON array of objects. Each object should have keys \"id\", \"avail\", and \"kind\" corresponding to \"bed_num\", \"occupied\" (inverted: true if not occupied), and \"type\" respectively. Keys must be in the order \"id\", \"avail\", \"kind\". No spaces. One line for the whole array.",
+   "expected_stdout": "[{\"id\":1,\"avail\":false,\"kind\":\"single\"},{\"id\":2,\"avail\":true,\"kind\":\"double\"},{\"id\":3,\"avail\":false,\"kind\":\"single\"}]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12_20261212_0059",
+   "title": "Garden Moisture Byte Dump",
+   "prompt": "A garden sensor records soil moisture levels in 6-byte chunks. The latest chunk contains the values: [10, 20, 30, 40, 50, 60]. The system requires a 'hex dump' string for logging. Generate a string where each byte is represented as a two-digit hexadecimal number (uppercase, no prefix), separated by spaces. Also, calculate the average moisture level as a real number. Output format:\nLine 1: Hex Dump: <string>\nLine 2: Average: <real number with 2 decimal places>\nNote: Use standard integer-to-hex conversion (e.g., 10 becomes 0A).",
+   "expected_stdout": "Hex Dump: 0A 14 1E 28 32 3C\nAverage: 35.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of bytes, counting byte values, decimal or hex byte dumps)",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "mstream_bytes"
+   ],
+   "source_batch": "fl12-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0085",
+   "title": "School Timetable Swap",
+   "prompt": "A school administrator manages a list of 5 class codes stored as Text: `[\"MATH\", \"ENG\", \"SCI\", \"HIST\", \"ART\"]`. These need to be rearranged due to room changes.\n\nPerform these steps in order:\n\n1. **Rotate Left by 1**: The first element moves to the end.\n2. **Reverse Segment**: Reverse the sub-array from index 1 to index 3 (inclusive).\n3. **Swap Neighbors**: Swap elements at indices 0 and 1, then swap elements at indices 2 and 3. Index 4 remains unchanged.\n\nOutput format:\nLine 1: `Original: [\"MATH\", \"ENG\", \"SCI\", \"HIST\", \"ART\"]`\nLine 2: `Rotated: [state]`\nLine 3: `Reversed: [state]`\nLine 4: `Swapped: [state]`\n\nFormat text arrays with double quotes around each element, separated by `, `.",
+   "expected_stdout": "Original: [\"MATH\", \"ENG\", \"SCI\", \"HIST\", \"ART\"]\nRotated: [\"ENG\", \"SCI\", \"HIST\", \"ART\", \"MATH\"]\nReversed: [\"ENG\", \"ART\", \"HIST\", \"SCI\", \"MATH\"]\nSwapped: [\"ART\", \"ENG\", \"SCI\", \"HIST\", \"MATH\"]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0718",
+   "title": "School Cafeteria Meal Count Report",
+   "prompt": "A school cafeteria tracks meal counts for two meal types (Hot Lunch, Cold Lunch) across three grade groups (K-2, 3-5, 6-8) over a week.\n\nThe data is:\n  Hot Lunch: K-2 = 185 meals, 3-5 = 210 meals, 6-8 = 168 meals\n  Cold Lunch: K-2 = 142 meals, 3-5 = 175 meals, 6-8 = 196 meals\n\nPrint the total meals per grade group across both meal types, then the grand total.\n\nOutput format (exactly 4 lines, no trailing spaces):\n  K-2: 327\n  3-5: 385\n  6-8: 364\n  Total: 1076",
+   "expected_stdout": "K-2: 327\n3-5: 385\n6-8: 364\nTotal: 1076\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two-level grouping (totals per region per product, scores per student per subject), printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0208",
+   "title": "Beekeeper Hive Health",
+   "prompt": "A beekeeper inspects 6 hives. Each hive record contains: hive_id (Int), location (Text), bee_count (Int), and honey_kg (Int). The productivity index is calculated as (honey_kg / bee_count) * 1000.0, rounded to 1 decimal place. Rank the hives by productivity index in descending order. If two hives have the same productivity index, rank them by hive_id in ascending order. Print exactly 6 lines. Each line must follow the format: \"hive_id@location@index\". No trailing spaces.",
+   "expected_stdout": "1@North Meadow@0.5\n2@South Garden@0.5\n3@East Forest@0.5\n4@West Valley@0.5\n5@Central Park@0.5\n6@Hillside@0.5\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0258",
+   "title": "Vintage Wine Cellar Inventory Audit",
+   "prompt": "A wine cellar manager has a JSON object representing the current stock of rare vintages. The keys are the wine names (strings), and the values are either an integer (number of bottles in stock) or a real number (average rating). Some wines might have a list of tasting notes (array of strings), but if the key for notes is missing, treat it as an empty list.\n\nWrite a program that processes this inline JSON object and outputs an audit report. The output must list every key in the order they appear in the JSON object. For each key, print the key name, followed by a colon and a space, followed by a summary of the value:\n- If the value is an integer, print \"Bottles: [value]\".\n- If the value is a real number, print \"Rating: [value]\". Format reals to 2 decimal places.\n- If the value is a list (array), print \"Notes Count: [length]\".\n- If the value is a string, print \"Label: [value]\".\n- If the value is a boolean, print \"Status: [value]\" (print 'true' or 'false').\n\nDo not print anything for keys that are not in the JSON object. If a key's value is null, skip that key entirely.\n\nInput Data (JSON object):\n{\n  \"Merlot Reserve\": 12,\n  \"Cabernet 2015\": 4.75,\n  \"Sparkling Rose\": [\"Dry\", \"Crisp\", \"Citrus\"],\n  \"Pinot Noir\": true,\n  \"Chardonnay\": \"Barrel Aged\",\n  \"Syrah\": null\n}\n\nOutput Format:\nOne line per valid key, in document order.\nExample line format: KeyName: Summary\n\nEnsure exactly 2 decimal places for Reals. No trailing spaces.",
+   "expected_stdout": "Merlot Reserve: Bottles: 12\nCabernet 2015: Rating: 4.75\nSparkling Rose: Notes Count: 3\nPinot Noir: Status: true\nChardonnay: Label: Barrel Aged\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0381",
+   "title": "Warehouse Picker Efficiency",
+   "prompt": "A warehouse supervisor wants to rank pickers by their efficiency. You have 6 picker records. Each record includes `pickerName` (Text), `itemsPicked` (Int), `hoursWorked` (Real), and `errors` (Int).\n\nDefine the 'Efficiency Rating' as `itemsPicked / (hoursWorked + (errors * 0.5))`. The penalty for errors reduces the effective time. Rank pickers by this rating in descending order. If ratings are tied, sort by `pickerName` in ascending lexicographical order.\n\nThe input data is:\n1. { pickerName: \"Alice\", itemsPicked: 100, hoursWorked: 5.0, errors: 0 }\n2. { pickerName: \"Bob\", itemsPicked: 80, hoursWorked: 4.0, errors: 2 }\n3. { pickerName: \"Charlie\", itemsPicked: 120, hoursWorked: 6.0, errors: 1 }\n4. { pickerName: \"Dana\", itemsPicked: 100, hoursWorked: 5.0, errors: 0 }\n5. { pickerName: \"Eve\", itemsPicked: 90, hoursWorked: 4.5, errors: 0 }\n6. { pickerName: \"Frank\", itemsPicked: 110, hoursWorked: 5.5, errors: 2 }\n\nPrint exactly 6 lines. Each line shows the picker's name and their Efficiency Rating. The rating should be formatted with exactly 2 decimal places.\n\nFormat: `<PickerName>: <Rating>`",
+   "expected_stdout": "Alice: 20.00\nDana: 20.00\nEve: 20.00\nCharlie: 18.46\nFrank: 16.92\nBob: 16.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0254",
+   "title": "Orchard Tree Height Normalization",
+   "prompt": "An orchard manager measures the height of 5 apple trees in meters. The initial heights are: [2.5, 3.0, 2.8, 3.5, 2.2]. The manager wants to normalize the data by setting the minimum value to 0.0 and the maximum value to 1.0, scaling all other values linearly. This normalization is applied only once, but the manager wants to see the intermediate steps of a manual bubble-sort-like adjustment process before the final result.\n\nInstead, let's do this: Perform 3 iterations of 'adjacent average'. In each iteration, for every pair of adjacent elements (index i and i+1), replace both with their average. Start with the original array. Print the array after each of the 3 iterations.\n\nFormat each line as: Iter <n>: <v1> <v2> <v3> <v4> <v5>\nReal numbers must be printed with exactly two decimal places. Ensure single spaces between values and no trailing spaces.",
+   "expected_stdout": "Iter 1: 2.75 2.90 3.15 2.85 2.85\nIter 2: 2.83 3.02 3.00 2.85 2.85\nIter 3: 2.92 3.01 2.92 2.85 2.85\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1203",
+   "title": "Garden Plot Watering Schedule",
+   "prompt": "You manage a community garden. The plot data is stored as a JSON document in a variable named `garden_data` with the following literal content:\n\n```json\n{\n  \"plots\": [\n    {\"plot\": \"A1\", \"plant\": \"Tomato\", \"planted_on\": \"2024-04-01\", \"water_days\": 2, \"last_watered\": \"2024-06-10\"},\n    {\"plot\": \"A2\", \"plant\": \"Basil\", \"planted_on\": \"2024-04-15\", \"water_days\": 1, \"last_watered\": \"2024-06-11\"},\n    {\"plot\": \"B1\", \"plant\": \"Pepper\", \"planted_on\": \"2024-05-01\", \"water_days\": 3, \"last_watered\": \"2024-06-08\"},\n    {\"plot\": \"B2\", \"plant\": \"Cucumber\", \"planted_on\": \"2024-05-10\", \"water_days\": 2, \"last_watered\": \"2024-06-11\"}\n  ],\n  \"today\": \"2024-06-12\"\n}\n```\n\nWrite a program that prints a watering schedule. Today is the value of `today`. For each plot, compute the number of days since `last_watered` (the dates are in `YYYY-MM-DD` format and all in the same month/year range needed for this problem; you may compute day-of-month differences directly). A plot needs water if `days_since >= water_days`. The output must be exactly:\n\n```\nA1 Tomato days 2 need yes\nA2 Basil days 1 need no\nB1 Pepper days 4 need yes\nB2 Cucumber days 1 need no\nPlots needing water: 2\n```\n\nNotes:\n- `days` is the number of days between `last_watered` and `today`.\n- `need` is `yes` if days since watering is greater than or equal to `water_days`, otherwise `no`.\n- The final line prints the count of plots that need water.\n- There must be no trailing spaces on any line.",
+   "expected_stdout": "A1 Tomato days 2 need yes\nA2 Basil days 1 need yes\nB1 Pepper days 4 need yes\nB2 Cucumber days 1 need no\nPlots needing water: 3\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "converting between a JSON document and formatted text output (tables, key paths, type checks of mixed values)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0777",
+   "title": "Museum Exhibit Display Choices",
+   "prompt": "A museum curator is choosing which artifacts to display in 3 display cases (Case1, Case2, Case3). Each case can hold at most 2 artifacts.\nThere are 4 candidate artifacts with display values:\nArt1: 5, Art2: 8, Art3: 3, Art4: 6\nEach artifact can go in at most one case. Each case must contain 1 or 2 artifacts.\nFind the maximum total display value achievable by assigning artifacts to cases under these constraints. If a case receives 0 artifacts, its value contribution is 0, but the problem asks for the assignment that maximizes the sum across all cases.\n\nOutput exactly 1 line in the format:\nMax Value: <value>\nwhere <value> is the integer maximum total. No trailing spaces.",
+   "expected_stdout": "Max Value: 22\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "table-based dynamic programming (counting ways, best totals, reachability) with small fixed inputs",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1519",
+   "title": "Bookstore Shelf Genre Index",
+   "prompt": "A small bookstore has four shelves, each holding books tagged with genres. For each genre, list which shelves (1-4) hold at least one book of that genre.\n\nData:\nShelf 1: mystery, history, mystery\nShelf 2: history, cookbook, cookbook\nShelf 3: cookbook, travel, mystery\nShelf 4: travel, travel, cookbook\n\nOutput format (one line per genre, in this order):\nmystery: <comma-separated shelf numbers>\nhistory: <comma-separated shelf numbers>\ncookbook: <comma-separated shelf numbers>\ntravel: <comma-separated shelf numbers>\n\nIf no shelf holds a genre, print \"none\" in place of the numbers. No trailing spaces.",
+   "expected_stdout": "mystery: 1,3\nhistory: 1,2\ncookbook: 2,3,4\ntravel: 3,4\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reverse lookups and simple inverted indexes over a few short fixed texts (which lines contain each word), in a stated order",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0261",
+   "title": "Weather Station Sensor Calibration",
+   "prompt": "A weather station sends a JSON object containing readings from various sensors. The keys are sensor names (strings). The values can be:\n- Integer: The raw sensor count.\n- Real: The calibrated reading.\n- Text: The sensor's current mode.\n- Boolean: Whether the sensor needs calibration (true) or is good (false).\n- Array: A list of recent error flags (strings).\n\nWrite a program to process the following inline JSON object. For each key in the order they appear, print a line: \"[SensorName]: [Reading]\".\n\nReading Rules:\n- Integer: \"Raw: [value]\"\n- Real: \"Cal: [value]\" (format real to 1 decimal place)\n- Text: \"Mode: [value]\"\n- Boolean: \"Calib Needed: [Yes/No]\" (true -> Yes, false -> No)\n- Array: \"Errors: [count]\" (length of the array)\n\nSkip keys with null values.\n\nInput Data (JSON object):\n{\n  \"Temp-Sensor\": 24,\n  \"Humidity-Sensor\": 65.5,\n  \"Wind-Sensor\": \"Auto\",\n  \"Rain-Gauge\": true,\n  \"Pressure-Sensor\": [\"Warn\", \"Crit\"],\n  \"UV-Sensor\": null\n}\n\nOutput exactly 5 lines. No trailing spaces.",
+   "expected_stdout": "Temp-Sensor: Raw: 24\nHumidity-Sensor: Cal: 65.5\nWind-Sensor: Mode: Auto\nRain-Gauge: Calib Needed: Yes\nPressure-Sensor: Errors: 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "rc"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0042",
+   "title": "Drone Flight Log Summary",
+   "prompt": "A drone pilot records flight metrics in a JSON object. The keys vary per flight. Write a program to summarize this data.\n\nInput Data (inline JSON):\n{\n  \"altitude\": 120,\n  \"speed\": 15.5,\n  \"battery\": 85,\n  \"location\": \"park\",\n  \"wind\": 3.2\n}\n\nRequirements:\n1. Process the inline JSON object where keys are unknown in advance.\n2. For each key in document order, check the type of the value.\n3. If the value is a Number (Int or Real), sum all numeric values encountered so far. However, the output must list each key individually.\n4. Actually, just list each key and its value. If the value is a Real, format with 1 decimal place. If Int, format as integer. If Text, print the text.\n5. Treat a missing list as empty (not applicable here as values are scalars, but ensure robust handling if structure changes).\n6. Output format: \"Key -> Value\" for each entry in document order.\n7. Ensure no trailing spaces. Exactly one line per key present in the input.\n\nExample Output Line: altitude -> 120",
+   "expected_stdout": "altitude -> 120\nspeed -> 15.5\nbattery -> 85\nlocation -> park\nwind -> 3.2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0302",
+   "title": "Robot Battery Diagnostics",
+   "prompt": "A maintenance robot is checking the status of its sensors. The sensor data is provided as a JSON object where keys are sensor names and values are either integers (battery percentage) or booleans (online status). Missing keys are treated as offline (false) or 0 battery.\n\nInput JSON:\n{\n  \"lidar\": 85,\n  \"camera\": true,\n  \"sonar\": 42,\n  \"gyro\": false,\n  \"gps\": 91,\n  \"compass\": true,\n  \"temp\": 30\n}\n\nTask:\n1. List every key present in the input JSON in the exact order they appear in the source.\n2. For each key, determine its type: 'Int' if it's a number, 'Bool' if it's true/false.\n3. Calculate the total battery percentage (sum of all integer values).\n4. Count the total number of online sensors (number of true boolean values).\n\nOutput Format:\nPrint one line per sensor in input order: <key>: <Type>\nThen print two summary lines:\nTotal Battery: <int>\nOnline Count: <int>\n\nExample Output Structure (do not use these values, use the input above):\nsensor1: Int\nsensor2: Bool\n...\nTotal Battery: X\nOnline Count: Y",
+   "expected_stdout": "lidar: Int\ncamera: Bool\nsonar: Int\ngyro: Bool\ngps: Int\ncompass: Bool\ntemp: Int\nTotal Battery: 248\nOnline Count: 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0132",
+   "title": "Lighthouse Visitor Group Analysis",
+   "prompt": "A lighthouse museum groups its visitors in a JSON file named `groups.json`. The file contains an array of visitor groups. Each group is a JSON object with these fields:\n\n- `name` (Text): the group name (e.g. a school or tour company).\n- `size` (Int): how many people are in the group (>= 1).\n- `arrived` (Text): arrival time like \"09:30\".\n- `guided` (Bool): true if they took a guided tour.\n- `donation` (Real or absent): optional donation amount in dollars.\n\nWrite a program that reads `groups.json` and prints a report in exactly this format:\n\n```\nLighthouse Visitor Groups\n-------------------------\n<name> <size> <arrived> <guided> <donation>\n...\nTOTAL PEOPLE: <n>\nGUIDED: <count> groups, <people> people\nDONATIONS: <sum>\nLARGEST GROUP: <name> (<size>)\n```\n\n- One line per group, in the order they appear in the file.\n- `<name>` is right-padded to 14 characters.\n- `<size>` is right-padded to 5 characters.\n- `<arrived>` is right-padded to 7 characters.\n- `<guided>` is `Y` or `N`.\n- `<donation>` is the `donation` field (or 0.0 if absent), printed with exactly 2 decimal places, right-padded to 8 characters.\n- `GUIDED` line: count of groups with `guided` true, and total `size` of those groups.\n- `DONATIONS`: sum of all donations, printed with exactly 2 decimal places.\n- `LARGEST GROUP`: the group with the greatest `size`. If there is a tie, pick the one that appears first in the file.\n- No trailing spaces on any line.",
+   "expected_stdout": "Lighthouse Visitor Groups\n-------------------------\nMaple School   28    09:00   Y 50.00\nHarbor Tours   14    10:15   Y 0.00\nWalk-ins       6     11:00   N 0.00\nPine School    28    13:30   Y 75.50\nPhoto Club     9     15:45   N 20.00\nTOTAL PEOPLE: 85\nGUIDED: 3 groups, 70 people\nDONATIONS: 145.50\nLARGEST GROUP: Maple School (28)\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading a small JSON data file provided with the exercise and reporting from it (records with optional fields, grouping, ranking)",
+   "achievability": "python-agreed-candidate",
+   "files": {
+    "groups.json": "[\n  {\"name\": \"Maple School\", \"size\": 28, \"arrived\": \"09:00\", \"guided\": true, \"donation\": 50.0},\n  {\"name\": \"Harbor Tours\", \"size\": 14, \"arrived\": \"10:15\", \"guided\": true},\n  {\"name\": \"Walk-ins\", \"size\": 6, \"arrived\": \"11:00\", \"guided\": false},\n  {\"name\": \"Pine School\", \"size\": 28, \"arrived\": \"13:30\", \"guided\": true, \"donation\": 75.5},\n  {\"name\": \"Photo Club\", \"size\": 9, \"arrived\": \"15:45\", \"guided\": false, \"donation\": 20.0}\n]\n"
+   },
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0151",
+   "title": "Robot Grid Patrol",
+   "prompt": "A robot patrols a grid. You have two arrays of records: `Checkpoints` and `Sensors`. \n`Checkpoints` (4 records): fields `cp_id` (Int), `label` (Text), `x` (Int), `y` (Int).\n`Sensors` (5 records): fields `sensor_id` (Int), `cp_id` (Int), `type` (Text), `reading` (Real).\n\nJoin these tables on `cp_id`. Output one line for every unique `cp_id` found in either table, sorted by `cp_id`. \nFormat: `CP <cp_id> [<label>] (<x>,<y>) | Sensors: <type>:<reading>`.\nIf a `cp_id` is only in `Checkpoints` (no sensors), print `Sensors: None`.\nIf a `cp_id` is only in `Sensors` (no checkpoint data), print `CP <cp_id> [Unknown] (0,0) | Sensors: <type>:<reading>`. If multiple sensors share the same `cp_id`, only the first one encountered in the `Sensors` array should be used for the output line (simulate a simple join where duplicates in the right table are ignored or we take the first match). Actually, to keep it simple: Assume `cp_id` is unique in both tables. If a `cp_id` exists in `Sensors` but not `Checkpoints`, use `Unknown` for label and `0` for x,y. If a `cp_id` exists in `Checkpoints` but not `Sensors`, use `None` for the sensor part. \nPrint `reading` to 1 decimal place.\n\nData:\nCheckpoints:\n{ cp_id: 10, label: 'Start', x: 0, y: 0 }\n{ cp_id: 20, label: 'Mid', x: 5, y: 5 }\n{ cp_id: 30, label: 'End', x: 10, y: 10 }\n{ cp_id: 40, label: 'Depot', x: 0, y: 10 }\n\nSensors:\n{ sensor_id: 1, cp_id: 20, type: 'Lidar', reading: 12.5 }\n{ sensor_id: 2, cp_id: 30, type: 'Camera', reading: 8.0 }\n{ sensor_id: 3, cp_id: 50, type: 'Bumper', reading: 0.1 }\n{ sensor_id: 4, cp_id: 10, type: 'Gyro', reading: 90.5 }\n{ sensor_id: 5, cp_id: 60, type: 'Bumper', reading: 0.0 }",
+   "expected_stdout": "CP 10 [Start] (0,0) | Sensors: Gyro:90.5\nCP 20 [Mid] (5,5) | Sensors: Lidar:12.5\nCP 30 [End] (10,10) | Sensors: Camera:8.0\nCP 40 [Depot] (0,10) | Sensors: None\nCP 50 [Unknown] (0,0) | Sensors: Bumper:0.1\nCP 60 [Unknown] (0,0) | Sensors: Bumper:0.0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small tables of records, written out in the statement, joined on an integer id (orders by customer number, readings by sensor number): each output line combines one id's fields from both tables, and ids missing from either table are reported explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12_20261212_0008",
+   "title": "Library Book Returns",
+   "prompt": "A library system checks 'checked_out' book IDs against 'returned' book IDs.\n\nchecked_out = [101, 102, 103, 104]\nreturned = [101, 103, 105]\n\nWrite a program to generate a late fee report structure.\n\nOutput exactly five lines in this order:\n1. 'OVERDUE:' followed by a space, then checked_out IDs not in returned, sorted ascending, separated by single spaces. If none, print 'OVERDUE: NONE'.\n2. 'UNRECORDED:' followed by a space, then returned IDs not in checked_out, sorted ascending, separated by single spaces. If none, print 'UNRECORDED: NONE'.\n3. 'CLEARED:' followed by a space, then IDs in both lists, sorted ascending, separated by single spaces. If none, print 'CLEARED: NONE'.\n4. 'ERROR_RATE:' followed by a space and the percentage of checked_out books that are overdue, rounded to 1 decimal place. If no books were checked out, print 0.0.\n5. 'AUDIT:' followed by a space and 'PASS' if both Overdue and Unrecorded lists are empty, otherwise 'FAIL'.",
+   "expected_stdout": "OVERDUE: 102 104\nUNRECORDED: 105\nCLEARED: 101 103\nERROR_RATE: 50.0\nAUDIT: FAIL\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ],
+   "source_batch": "fl12-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "rc"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0193",
+   "title": "Chess Club Tournament Data",
+   "prompt": "A chess club records tournament results in a JSON object. Keys are player names. Values are either a score (Int), a list of opponents faced (Text), a rating (Real), or a win/loss boolean (Bool). Missing keys are treated as empty lists.\n\nThe JSON object is:\n{\n  \"Alice\": 5,\n  \"Bob\": [\"Charlie\", \"David\"],\n  \"Charlie\": 1500.5,\n  \"David\": true,\n  \"Eve\": 3\n}\n\nFor each key in document order, print a line:\n<key>: <summary>\nWhere <summary> is:\n- Int: 'score: <value>'\n- list: 'opponents: <length>'\n- Real: 'rating: <value with 1 decimal>'\n- Bool: 'win: <value>'\n\nOutput exactly 5 lines.",
+   "expected_stdout": "Alice: score: 5\nBob: opponents: 2\nCharlie: rating: 1500.5\nDavid: win: True\nEve: score: 3\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0360",
+   "title": "Ferry Cabin Occupancy Report",
+   "prompt": "A ferry operator tracks cabin occupancy using a JSON object where keys are cabin IDs (e.g., \"A101\") and values are integers representing the number of passengers booked. The data is provided as an inline string. Write a program that parses this JSON string into a map of Text keys to Int values. If the input string is \"{}\" or empty, treat it as an empty map. Print the total number of cabins listed. Then, for each cabin ID in lexicographical order, print the ID followed by a colon, a space, and the passenger count. If the map is empty, print only \"Total Cabins: 0\". Ensure no trailing spaces.\n\nInput String: \"{\\\"B204\\\":4, \\\"A101\\\":2, \\\"C305\\\":6, \\\"A102\\\":0}\"\n\nOutput Format:\nTotal Cabins: <count>\n<cabin_id>: <passenger_count>\n...",
+   "expected_stdout": "Total Cabins: 4\nA101: 2\nA102: 0\nB204: 4\nC305: 6\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0362",
+   "title": "Vending Machine Stock Countdown",
+   "prompt": "A vending machine sells items from a shelf. The shelf starts with a given stock count for each item. Customers buy items one at a time in the given order; each purchase takes 1 unit from the stock. If an item is out of stock (stock 0), the purchase fails and stock stays 0. Print after each purchase: the item name, the purchase number (1-based), and the stock remaining. Then print the number of successful purchases and the number of failed purchases.\n\nInitial stock:\n- chips: 3\n- candy: 2\n- nuts: 1\n\nPurchase order (item names):\nchips, candy, chips, nuts, chips, candy, chips, candy\n\nOutput format (exact, 10 lines, no trailing spaces):\npurchase 1 chips stock 2\npurchase 2 candy stock 1\npurchase 3 chips stock 1\npurchase 4 nuts stock 0\npurchase 5 chips stock 0\npurchase 6 candy stock 0\npurchase 7 chips stock 0\npurchase 8 candy stock 0\nsuccessful 4 failed 4",
+   "expected_stdout": "purchase 1 chips stock 2\npurchase 2 candy stock 1\npurchase 3 chips stock 1\npurchase 4 nuts stock 0\npurchase 5 chips stock 0\npurchase 6 candy stock 0\npurchase 7 chips stock 0\npurchase 8 candy stock 0\nsuccessful 6 failed 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "date-free calendar and time arithmetic in minutes and seconds (no real dates, no leap years)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0274",
+   "title": "Library Book Call Number Digits",
+   "prompt": "A library records book call numbers of the form \"DD.DDD CCC\" where DD and DDD are digits, and CCC is a three-letter classification code. For each call number, extract the digits before the decimal point, the digits after the decimal point, and the three-letter code. Compute the sum of all digits in the call number (both before and after the decimal point).\n\nThe call numbers are:\n14.205 SCI\n07.112 ART\n99.034 HIS\n42.670 MUS\n55.881 LIT\n\nOutput format:\n- Print one line per call number, in the order given.\n- Each line has the format: CODE|DD|DDD|DIGITSUM|CLASS where CODE is the full original call number, DD is the two digits before the decimal point, DDD is the three digits after the decimal point, DIGITSUM is the sum of all five digits (printed as an integer with no padding), and CLASS is the three-letter classification code.\n- After all call number lines, print one final line: TOTAL_SUM=<n> where <n> is the sum of all DIGITSUM values across all call numbers.\n\nThere must be no trailing spaces on any line.",
+   "expected_stdout": "14.205 SCI|14|205|12|SCI\n07.112 ART|07|112|11|ART\n99.034 HIS|99|034|25|HIS\n42.670 MUS|42|670|19|MUS\n55.881 LIT|55|881|27|LIT\nTOTAL_SUM=94\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "text processing on short fixed strings (counting, transforming, validating, formatting)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0119",
+   "title": "Gym Session Stats",
+   "prompt": "A gym logs exercise sessions. The data is an array of records with fields: user (Text), exercise (Text), reps (Int), weight (Real).\nInput:\n[\n  {user: \"u1\", exercise: \"bench\", reps: 10, weight: 60.0},\n  {user: \"u1\", exercise: \"squat\", reps: 5, weight: 100.0},\n  {user: \"u2\", exercise: \"bench\", reps: 8, weight: 50.0}\n]\n\nTask:\nOutput a JSON array of compact objects for each session. Each object has keys \"u\" (user), \"e\" (exercise), \"r\" (reps), \"w\" (weight). Sort the array first by user alphabetically, then by exercise alphabetically. No spaces. One line.",
+   "expected_stdout": "[{\"u\":\"u1\",\"e\":\"bench\",\"r\":10,\"w\":60.0},{\"u\":\"u1\",\"e\":\"squat\",\"r\":5,\"w\":100.0},{\"u\":\"u2\",\"e\":\"bench\",\"r\":8,\"w\":50.0}]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0364",
+   "title": "Vending Machine Stock Report",
+   "prompt": "A vending machine reports remaining stock for each item slot using a JSON object. Keys are slot identifiers (Text) and values are the number of items remaining (Int). The input is an inline string. Parse the JSON into a map. Handle empty objects. Print the total number of slots reporting stock. Then, list each slot ID in lexicographical order, followed by a dash, a space, and the stock count. If the map is empty, print only \"Slots Reporting: 0\".\n\nInput String: \"{\\\"S4\\\":10, \\\"S1\\\":5, \\\"S2\\\":8, \\\"S3\\\":12}\"\n\nOutput Format:\nSlots Reporting: <count>\n<slot_id> - <stock_count>\n...",
+   "expected_stdout": "Slots Reporting: 4\nS1 - 5\nS2 - 8\nS3 - 12\nS4 - 10\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f2_20261103_0120",
+   "title": "Classroom Book Return Bin",
+   "prompt": "A school library records how many books are returned to a classroom bin each day. Each record gives the bin label (Bin 1 or Bin 2) and the number of books returned:\n\nBin, Books\nBin 1, 7\nBin 2, 5\nBin 1, 9\nBin 1, 4\nBin 2, 8\nBin 1, 6\nBin 2, 3\nBin 1, 10\nBin 2, 7\nBin 1, 5\n\nWrite a program that groups the records by bin and prints, for each bin, the total books returned across all days and the highest single-day count. Print the bins in this order: Bin 1, Bin 2.\n\nOutput format (exactly 3 lines, no trailing spaces):\nBin 1: total=41 max=10\nBin 2: total=23 max=8",
+   "expected_stdout": "Bin 1: total=41 max=10\nBin 2: total=23 max=8\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "grouping fixed records by a text key and reporting per-group totals, minimums, maximums or averages; the task states the output order of the groups",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f2-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0053",
+   "title": "Robot Grid Shortest Paths",
+   "prompt": "A robot starts at the top-left corner of a 4x4 grid (rows 0..3, columns 0..3). It can only move right or down, one step at a time. It must reach the bottom-right corner (row 3, column 3).\n\nCount how many distinct shortest paths exist from start to finish. Then, list all such paths in lexicographic order of their move sequences (using 'R' for right and 'D' for down; 'R' < 'D'), and report information about specific paths.\n\nWrite a program that prints:\n- Line 1: \"Path count: N\" where N is the number of distinct shortest paths.\n- Line 2: \"3rd path: <moves>\" showing the 3rd path in lexicographic order as a string of R and D characters with no spaces.\n- Line 3: \"Last path: <moves>\" showing the last path in lexicographic order.\n- Line 4: \"Path length: L\" where L is the number of moves in every shortest path.\n- Line 5: \"Down count: D\" where D is the number of 'D' moves in the 3rd path.\n\nOutput exactly 5 lines with no trailing spaces.",
+   "expected_stdout": "Path count: 42\n3rd path: DDRRDR\nLast path: RRRRRR\nPath length: 6\nDown count: 3\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "small combinatorics and recursion (generating or counting arrangements of a few items)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0505",
+   "title": "Library Study Room Booking Paths",
+   "prompt": "A library has 4 study rooms: R1, R2, R3, R4. A student books a sequence of exactly 4 consecutive hourly slots, choosing one room per slot, subject to these rules:\n\n- The first slot can be any room.\n- No room can be used in two consecutive slots.\n- R1 and R2 cannot both appear anywhere in the 4-slot sequence.\n- R4 must appear at least once.\n\nCount the number of valid 4-slot booking sequences. Also count how many valid sequences use R3 in every slot except exactly one.\n\nPrint exactly two lines (no trailing spaces):\nValidBookings=<integer>\nThreeR3=<integer>",
+   "expected_stdout": "ValidBookings=42\nThreeR3=0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "table-based dynamic programming (counting ways, best totals, reachability) with small fixed inputs",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1209",
+   "title": "Parking Garage Vehicle Length Tally",
+   "prompt": "A parking garage records the length category of each car that enters during one hour. The data is given as a fixed list of Text values, in order of entry:\n\n[\"Compact\", \"SUV\", \"Compact\", \"SUV\", \"Van\", \"Compact\", \"SUV\", \"Van\", \"Compact\", \"SUV\"]\n\nWrite a program that counts how many times each length category appears, then prints the tally. Output rules:\n- Print one line per distinct category that appears at least once.\n- Order the lines by count, highest first. If two categories have the same count, order them alphabetically by category name (A before Z).\n- Each line has the exact format: CATEGORY: COUNT\n  (no spaces before or after the colon, no trailing spaces).\n\nExample format (for illustration only — do not use this data):\nIf the input were [\"A\",\"B\",\"A\"], the lines would be:\nA: 2\nB: 1\n\nYour program must work for the given input data above.",
+   "expected_stdout": "Compact: 4\nSUV: 4\nVan: 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting and tallying by a text key over a fixed list (word frequencies, votes, item counts); the task states the output order: first appearance or sorted by key or by count with a tie rule",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0045",
+   "title": "Bakery Order Details",
+   "prompt": "A bakery receives orders as JSON objects where the fields vary. Write a program to print each field and its value.\n\nInput Data (inline JSON):\n{\n  \"order_id\": 101,\n  \"item\": \"croissant\",\n  \"quantity\": 2,\n  \"price\": 3.50,\n  \"special\": \"none\"\n}\n\nRequirements:\n1. Process the inline JSON object. Keys are not known in advance.\n2. Iterate through keys in the order they appear in the document.\n3. For each key, print the key and the value.\n4. If the value is a Real, format with exactly 2 decimal places. If Int, format as integer. If Text, print the text.\n5. Treat any missing list as empty.\n6. Output format: \"Key=Value\"\n7. No spaces around the equals sign. No trailing spaces. One line per key.\n\nExample Output Line: order_id=101",
+   "expected_stdout": "order_id=101\nitem=croissant\nquantity=2\nprice=3.50\nspecial=none\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0040",
+   "title": "School Timetable Command Parser",
+   "prompt": "A school timetable is stored as command lines. Each line has one of these forms:\n`ADD subject=Music room=B12 start=0900 dur=45`\n`MOVE subject=Art to=C05`\n`DROP subject=Drama`\n\nThe following 7 lines are the day's schedule commands:\n\nADD subject=Math room=A01 start=0800 dur=60\nADD subject=Science room=B07 start=0900 dur=90\nADD subject=Music room=B12 start=1030 dur=45\nMOVE subject=Science to=B03\nADD subject=Art room=C11 start=1115 dur=60\nDROP subject=Music\nADD subject=English room=A04 start=1215 dur=50\n\nAfter processing all commands in order, report:\n- The number of subjects currently scheduled.\n- The room for Science.\n- The number of subjects scheduled in rooms starting with the letter B.\n- The start time (as text) of the last subject still scheduled.\n\nOutput exactly 4 lines in this format (no trailing spaces):\n\nScheduled: 4\nScience room: B03\nB-rooms: 1\nLast start: 1215",
+   "expected_stdout": "Scheduled: 4\nScience room: B03\nB-rooms: 1\nLast start: 1215\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "parsing simple line-based text formats given inline (key=value lines, commands, fixed-width fields)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f2_20261103_0092",
+   "title": "Print Shop Job Sheet Lookup",
+   "prompt": "A print shop records five jobs on a sheet. Each job is described in one line of text.\n\nHere are the jobs, in order:\n\n1. 500 flyers printed in red ink on gloss stock.\n2. 200 business cards printed in black ink on matte stock.\n3. 1000 posters printed in red ink on gloss stock.\n4. 300 envelopes printed in black ink on gloss stock.\n5. 150 banners printed in red ink on matte stock.\n\nBuild an inverted index: for each of the words \"red\", \"gloss\" and \"matte\", list the job numbers (1-based) in which the word appears, in ascending order.\n\nOutput format: exactly 3 lines, one per word above in the order given. Each line is the word, a colon, a space, then the job numbers separated by single spaces. If a word does not appear in any job, print the word, a colon, a space, and then \"none\".\n\nExample shape (not the real answer):\nred: 1 5\n\nDo not print any other lines.",
+   "expected_stdout": "red: 1 3 5\ngloss: 1 3 4\nmatte: 2 5\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reverse lookups and simple inverted indexes over a few short fixed texts (which lines contain each word), in a stated order",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f2-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0710",
+   "title": "Cafe Menu Board Keyword Index",
+   "prompt": "A cafe lists daily specials on its menu board. The specials, in listed order, are:\n\nSpecial 1: \"espresso cake almond\"\nSpecial 2: \"latte cake oat\"\nSpecial 3: \"espresso latte almond\"\nSpecial 4: \"oat latte almond\"\n\nFor each query word below, list which special numbers (1-based, ascending) contain that word. Words are separated by single spaces; matching is case-sensitive.\n\nQuery words: \"espresso\", \"cake\", \"latte\", \"oat\".\n\nPrint exactly four lines, one per query word, in the order given, each formatted as:\nword: s1 s2 ...\nwhere s1 s2 ... are space-separated special numbers. If a word appears in no special, print \"word:\" with nothing after the colon.",
+   "expected_stdout": "espresso: 1 3\ncake: 1 2\nlatte: 2 3 4\noat: 2 4\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reverse lookups and simple inverted indexes over a few short fixed texts (which lines contain each word), in a stated order",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1006",
+   "title": "Print Shop Ink Cartridge Levels",
+   "prompt": "A print shop tracks ink cartridge levels for each printer. Each record has a printer name, a color, and a remaining percentage.\n\nRecords:\n- Printer-1, Cyan, 72\n- Printer-1, Magenta, 45\n- Printer-1, Yellow, 88\n- Printer-2, Cyan, 30\n- Printer-2, Magenta, 66\n- Printer-3, Cyan, 55\n- Printer-3, Yellow, 41\n\nFor each color, report the minimum remaining percentage across all printers. Print one line per color, ordered alphabetically by color name.\n\nOutput format (one line per color, no trailing spaces):\n<color> minimum <value>%\n\nwhere <value> is an integer.",
+   "expected_stdout": "Cyan minimum 30%\nMagenta minimum 45%\nYellow minimum 41%\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "grouping fixed records by a text key and reporting per-group totals, minimums, maximums or averages; the task states the output order of the groups",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0074",
+   "title": "Mountain Hut Bed Tag Runs",
+   "prompt": "A mountain hut assigns bed tags to guests for the night. Each tag is a single letter (A-Z). The tags issued tonight are:\n\"AABBBACDDEEFGGHHHI\"\n\nFor each distinct letter that appears, find the longest consecutive run of that letter in the string.\n\nPrint exactly one line per distinct letter, in alphabetical order of the letter:\n`<letter>: <longest run length>`\n\nFor example, if the letter B appeared with a longest run of 3, the line would be `B: 3`.\n\nDo not print trailing spaces on any line.",
+   "expected_stdout": "A: 3\nB: 3\nC: 1\nD: 2\nE: 2\nF: 1\nG: 2\nH: 3\nI: 1\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "searching and scanning arrays (pairs, windows of fixed size, longest runs, first/last occurrences)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0154",
+   "title": "Weather Station Data",
+   "prompt": "Two arrays: `Stations` and `Readings`.\n`Stations` (4 records): fields `sid` (Int), `name` (Text), `elevation` (Int).\n`Readings` (5 records): fields `rid` (Int), `sid` (Int), `temp` (Real), `humidity` (Int).\n\nJoin on `sid`. Output one line for every unique `sid` from the union of both tables, sorted by `sid`.\nFormat: `Station <sid> [<name>] (Elev: <elevation>m) | Temp: <temp>C | Hum: <humidity>%`.\nIf `sid` is only in `Stations`, print `Temp: 0.0C` and `Hum: 0%`.\nIf `sid` is only in `Readings`, print `Station <sid> [Unknown] (Elev: 0m) | Temp: <temp>C | Hum: <humidity>%`.\nPrint `temp` to exactly 1 decimal place.\n\nData:\nStations:\n{ sid: 10, name: 'Peak', elevation: 1000 }\n{ sid: 20, name: 'Valley', elevation: 100 }\n{ sid: 30, name: 'Coast', elevation: 5 }\n{ sid: 50, name: 'Hill', elevation: 500 }\n\nReadings:\n{ rid: 1, sid: 20, temp: 22.5, humidity: 40 }\n{ rid: 2, sid: 30, temp: 18.0, humidity: 80 }\n{ rid: 3, sid: 40, temp: 15.5, humidity: 60 }\n{ rid: 4, sid: 10, temp: 5.0, humidity: 30 }\n{ rid: 5, sid: 60, temp: 12.2, humidity: 50 }",
+   "expected_stdout": "Station 10 [Peak] (Elev: 1000m) | Temp: 5.0C | Hum: 30%\nStation 20 [Valley] (Elev: 100m) | Temp: 22.5C | Hum: 40%\nStation 30 [Coast] (Elev: 5m) | Temp: 18.0C | Hum: 80%\nStation 40 [Unknown] (Elev: 0m) | Temp: 15.5C | Hum: 60%\nStation 50 [Hill] (Elev: 500m) | Temp: 0.0C | Hum: 0%\nStation 60 [Unknown] (Elev: 0m) | Temp: 12.2C | Hum: 50%\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small tables of records, written out in the statement, joined on an integer id (orders by customer number, readings by sensor number): each output line combines one id's fields from both tables, and ids missing from either table are reported explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0006",
+   "title": "Garden Plant Care",
+   "prompt": "Write a program that combines plant species info with watering schedules. The plant table contains id, species, and water_amount. The schedule table contains ids and days_between_watering. Join on id. If an id is in the plant table but not in the schedule, output 'NO SCHEDULE'. If an id is in the schedule but not in the plant table, output 'UNKNOWN PLANT'. Output lines in ascending order of id. Format matched rows as 'ID <id>: <species> WATER <water_amount> DAYS <days>'. Use the following data: Plants: [(1, 'Rose', 0.5), (2, 'Fern', 1.2), (3, 'Cactus', 0.1)]. Schedule: [(1, 2), (3, 7), (4, 5)].",
+   "expected_stdout": "ID 1: Rose WATER 0.5 DAYS 2\nNO SCHEDULE\nID 3: Cactus WATER 0.1 DAYS 7\nUNKNOWN PLANT\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small tables of records, written out in the statement, joined on an integer id (orders by customer number, readings by sensor number): each output line combines one id's fields from both tables, and ids missing from either table are reported explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0223",
+   "title": "Aquarium Tank Parameters",
+   "prompt": "An aquarium system logs tank parameters in JSON. The input is provided inline with these keys in order:\n\"temp\": 24.5\n\"ph\": 7.2\n\"liters\": 100\n\"filter\": \"Bio\"\n\nPrint a line for each key in document order showing the key and its type. Format: [key]: [type]. Use \"Real\" for decimal numbers, \"Int\" for whole numbers, and \"Text\" for strings. Output exactly 4 lines.",
+   "expected_stdout": "temp: Real\nph: Real\nliters: Int\nfilter: Text\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12_20261212_0005",
+   "title": "Train Network Timetable",
+   "prompt": "You are analyzing a train network schedule. You have two lists of integer station IDs: 'stops' representing stations where a train physically stops, and 'scheduled' representing stations that appear in the official timetable.\n\nstops = [101, 103, 104, 107]\nscheduled = [101, 102, 104, 105, 107]\n\nWrite a program to report discrepancies. A station ID is 'missing_from_stops' if it is in 'scheduled' but not in 'stops'. A station ID is 'extra_in_stops' if it is in 'stops' but not in 'scheduled'.\n\nOutput exactly four lines in this order:\n1. 'MISSING:' followed by a space, then the missing station IDs from 'scheduled' sorted in ascending order, separated by single spaces. If none, print 'MISSING: NONE'.\n2. 'EXTRA:' followed by a space, then the extra station IDs from 'stops' sorted in ascending order, separated by single spaces. If none, print 'EXTRA: NONE'.\n3. 'TOTAL_MISMATCH:' followed by a space and the total count of IDs that are in one list but not the other.\n4. 'STATUS:' followed by a space and 'OK' if the lists contain exactly the same IDs (ignoring duplicates and order), otherwise 'ERROR'.",
+   "expected_stdout": "MISSING: 102 105\nEXTRA: 103\nTOTAL_MISMATCH: 3\nSTATUS: ERROR\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ],
+   "source_batch": "fl12-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "rc"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0885",
+   "title": "Marathon Age Group Insertion Sort",
+   "prompt": "A marathon lists 9 runners with their ages:\n\n1. Vik 34\n2. Wren 28\n3. Xander 41\n4. Yara 28\n5. Zeke 36\n6. Ada 34\n7. Ben 41\n8. Cora 30\n9. Dev 36\n\nUse insertion sort to order the runners by age, youngest first. If two runners have the same age, keep them in the original list order (stable).\n\nPrint exactly 9 lines, one per runner in the sorted order, in the format:\nName:Age\n\nExample format (not the answer): Wren:28",
+   "expected_stdout": "Wren:28\nYara:28\nCora:30\nVik:34\nAda:34\nZeke:36\nDev:36\nXander:41\nBen:41\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "sorting and selection written by hand (insertion, selection, counting sort; ranking with ties)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0265",
+   "title": "Library Book Checkout Status",
+   "prompt": "A library system has a JSON object tracking the status of specific book copies. The keys are ISBNs (strings). The values can be:\n- Integer: The number of days remaining until return.\n- Real: The current fine amount.\n- Text: The genre of the book.\n- Boolean: Whether the book is overdue (true) or on time (false).\n- Array: A list of previous borrowers (strings).\n\nWrite a program to process the following inline JSON object. For each key in document order, print a line: \"ISBN [ID]: [Status]\".\n\nStatus Rules:\n- Integer: \"Days Left: [value]\"\n- Real: \"Fine: $[value]\" (format real to 2 decimal places)\n- Text: \"Genre: [value]\"\n- Boolean: \"Overdue: [Yes/No]\" (true -> Yes, false -> No)\n- Array: \"Borrowers: [count]\" (length of the array)\n\nSkip keys with null values.\n\nInput Data (JSON object):\n{\n  \"123-456\": 7,\n  \"789-012\": 5.25,\n  \"345-678\": \"Fiction\",\n  \"901-234\": true,\n  \"567-890\": [\"Alice\", \"Bob\"],\n  \"111-222\": null\n}\n\nOutput exactly 5 lines. No trailing spaces.",
+   "expected_stdout": "ISBN 123-456: Days Left: 7\nISBN 789-012: Fine: $5.25\nISBN 345-678: Genre: Fiction\nISBN 901-234: Overdue: Yes\nISBN 567-890: Borrowers: 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1202",
+   "title": "Parking Garage Level Summary",
+   "prompt": "You work at a parking garage. The garage occupancy data is stored as a JSON document in a variable named `garage_data` with the following literal content:\n\n```json\n{\n  \"levels\": [\n    {\"level\": 1, \"spots_total\": 40, \"spots_taken\": 33, \"rate_per_hour\": 2.5},\n    {\"level\": 2, \"spots_total\": 40, \"spots_taken\": 12, \"rate_per_hour\": 2.5},\n    {\"level\": 3, \"spots_total\": 35, \"spots_taken\": 35, \"rate_per_hour\": 3.0},\n    {\"level\": 4, \"spots_total\": 35, \"spots_taken\": 21, \"rate_per_hour\": 3.0}\n  ]\n}\n```\n\nWrite a program that prints a formatted summary. The output must be exactly:\n\n```\nL1 33/40 (82.5%) rate 2.50\nL2 12/40 (30.0%) rate 2.50\nL3 35/35 (100.0%) rate 3.00\nL4 21/35 (60.0%) rate 3.00\nFull levels: 1\n```\n\nNotes:\n- The occupancy percentage is `(spots_taken / spots_total) * 100`, printed with exactly 1 decimal place.\n- The rate is printed with exactly 2 decimal places.\n- `Full levels` counts how many levels have `spots_taken` equal to `spots_total`.\n- There must be no trailing spaces on any line.",
+   "expected_stdout": "L1 33/40 (82.5%) rate 2.50\nL2 12/40 (30.0%) rate 2.50\nL3 35/35 (100.0%) rate 3.00\nL4 21/35 (60.0%) rate 3.00\nFull levels: 1\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "converting between a JSON document and formatted text output (tables, key paths, type checks of mixed values)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12_20261212_0041",
+   "title": "Cafe Order Ticket",
+   "prompt": "A cafe uses a compact digital ticket system. You have a list of drink orders. Each order is a record with three fields: 'id' (Int), 'drink' (Text), and 'price' (Real).\n\nData:\norders = [\n  {id: 101, drink: \"Latte\", price: 4.50},\n  {id: 102, drink: \"Tea\", price: 3.00},\n  {id: 103, drink: \"Coffee\", price: 3.50}\n]\n\nTask:\nPrint each order as a single JSON object on its own line. The keys must appear in this exact order: \"id\", \"drink\", \"price\". There must be no spaces after colons or commas within the JSON objects. Real numbers must be printed with exactly two decimal places.\n\nExpected Output Format (3 lines):\n{\"id\":101,\"drink\":\"Latte\",\"price\":4.50}\n{\"id\":102,\"drink\":\"Tea\",\"price\":3.00}\n{\"id\":103,\"drink\":\"Coffee\",\"price\":3.50}",
+   "expected_stdout": "{\"id\":101,\"drink\":\"Latte\",\"price\":4.50}\n{\"id\":102,\"drink\":\"Tea\",\"price\":3.00}\n{\"id\":103,\"drink\":\"Coffee\",\"price\":3.50}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning fixed records or lists into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ],
+   "source_batch": "fl12-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0337",
+   "title": "Gas Station Fuel Grade Update",
+   "prompt": "A gas station updates its fuel grade display. The current grades are: [\"Regular\", \"Plus\", \"Premium\", \"Diesel\", \"Ethanol\", \"Biodiesel\", \"E85\", \"CNG\", \"LPG\", \"Hydrogen\"]. The station replaces the grades at indices 2 through 5 with new grades: [\"Mid\", \"Super\", \"Green\", \"Blue\"]. Print the initial state of the array, then the state after each replacement. Separate items with a vertical bar \"|\".",
+   "expected_stdout": "Regular|Plus|Premium|Diesel|Ethanol|Biodiesel|E85|CNG|LPG|Hydrogen\nRegular|Plus|Mid|Diesel|Ethanol|Biodiesel|E85|CNG|LPG|Hydrogen\nRegular|Plus|Mid|Super|Ethanol|Biodiesel|E85|CNG|LPG|Hydrogen\nRegular|Plus|Mid|Super|Green|Biodiesel|E85|CNG|LPG|Hydrogen\nRegular|Plus|Mid|Super|Green|Blue|E85|CNG|LPG|Hydrogen\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0351",
+   "title": "Fitness Log Efficiency Rating",
+   "prompt": "Write a program that ranks workout sessions by 'Efficiency Rating'. The Rating is calculated as (Calories Burned / Time in Minutes) * (Reps / Sets). Sort by Efficiency Rating descending. If ratings are tied, sort by Calories Burned descending. If still tied, sort by Exercise Name ascending.\n\nDefine a record type 'Workout' with fields: exercise_name (Text), calories_burned (Int), time_minutes (Int), reps (Int), sets (Int).\n\nDefine a record type 'RankedWorkout' with fields: workout (Workout), rating (Real).\n\nCreate a helper function 'calc_efficiency' that takes a Workout and returns a Real.\n\nCreate a helper function 'rank_workouts' that takes an array of Workouts and returns an array of RankedWorkouts.\n\nInput Data (Array of 6 Workouts):\n1. Name: \"Squats\", Calories: 100, Time: 10, Reps: 20, Sets: 3\n2. Name: \"Pushups\", Calories: 50, Time: 5, Reps: 10, Sets: 2\n3. Name: \"Planks\", Calories: 30, Time: 5, Reps: 1, Sets: 3\n4. Name: \"Lunges\", Calories: 80, Time: 10, Reps: 16, Sets: 2\n5. Name: \"Crunches\", Calories: 40, Time: 5, Reps: 20, Sets: 2\n6. Name: \"Burpees\", Calories: 120, Time: 15, Reps: 10, Sets: 4\n\nOutput Format:\nPrint exactly 6 lines. Each line should follow the format:\n<Rank>. <Exercise Name>: <Efficiency Rating>\n\nRank is an integer starting from 1.\nExercise Name is the string value.\nEfficiency Rating is printed with exactly 3 decimal places.\nNo trailing spaces.",
+   "expected_stdout": "1. Crunches: 80.000\n2. Squats: 66.667\n3. Lunges: 64.000\n4. Pushups: 50.000\n5. Burpees: 20.000\n6. Planks: 2.000\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0368",
+   "title": "Museum Artifact Tag Hex Dump",
+   "prompt": "A museum curator inspects three small artifact tags with the texts: \"ART1\", \"EXP2\", and \"DOC3\".\n\nFor each tag, generate a hexadecimal dump of its bytes. Convert each character in the text to its ASCII byte value, then format that value as a two-digit uppercase hexadecimal string (padded with a leading zero if necessary). Join these hex strings with a single space between them.\n\nPrint the results for each tag in order. The output format must be exactly:\nTAG <index>: <hex_dump>\nwhere <index> starts at 1 and <hex_dump> is the space-separated string of two-digit hex values.\n\nThere should be 3 lines of output total.",
+   "expected_stdout": "TAG 1: 41 52 54 31\nTAG 2: 45 58 50 32\nTAG 3: 44 4F 43 33\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "byte-level processing of short ASCII texts given in the statement (checksums, byte sums, XOR of a text's bytes, counting byte values, decimal or hex byte dumps of each text)",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "mstream_bytes"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0617",
+   "title": "Rooftop Herb Garden Zones",
+   "prompt": "You are organizing a rooftop herb garden. The data is a JSON object with a list of zones. Each zone has a label, a sun exposure value (Real, hours of direct sun per day), and an optional herb list.\n\nGiven the following JSON document:\n\n{\n  \"zones\": [\n    {\"label\": \"North Edge\", \"sun_hours\": 3.5, \"herbs\": [\"Mint\", \"Parsley\"]},\n    {\"label\": \"Center\", \"sun_hours\": 7.2, \"herbs\": [\"Rosemary\", \"Thyme\", \"Oregano\"]},\n    {\"label\": \"South Wall\", \"sun_hours\": 9.1, \"herbs\": [\"Basil\"]},\n    {\"label\": \"East Corner\", \"sun_hours\": 5.8},\n    {\"label\": \"West Corner\", \"sun_hours\": 6.4, \"herbs\": [\"Dill\", \"Cilantro\"]}\n  ]\n}\n\nWrite a program that prints one line per zone in document order, in the format:\n\nlabel: S.S hrs, H herbs\n\nwhere S.S is the sun_hours value printed with exactly 1 decimal place, and H is the number of herbs in that zone (0 if the herbs field is missing). After all zone lines, print a blank line, then print:\n\nAverage sun: A.A hrs\nSunniest zone: label\nZones with herbs: N\n\nwhere Average sun is the mean sun_hours across all zones printed with exactly 1 decimal place (no value falls exactly on a .x5 boundary), \"Sunniest zone\" is the label of the zone with the highest sun_hours (ties broken by first appearance), and \"Zones with herbs\" counts zones with at least one herb. No trailing spaces.",
+   "expected_stdout": "North Edge: 3.5 hrs, 2 herbs\nCenter: 7.2 hrs, 3 herbs\nSouth Wall: 9.1 hrs, 1 herbs\nEast Corner: 5.8 hrs, 0 herbs\nWest Corner: 6.4 hrs, 2 herbs\n\nAverage sun: 6.4 hrs\nSunniest zone: South Wall\nZones with herbs: 4\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON document given inline (nested objects and arrays; totals, lookups with defaults, filtering, missing keys)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "rc"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0352",
+   "title": "Bakery Daily Special Value",
+   "prompt": "Write a program that ranks bakery items by 'Value Score'. The Score is calculated as (Popularity Rating * 10) - (Price * 5) + (Calories / 100). Sort by Value Score descending. If scores are tied, sort by Price ascending. If still tied, sort by Item Name ascending.\n\nDefine a record type 'Item' with fields: name (Text), price (Real), popularity (Int), calories (Int).\n\nDefine a record type 'RankedItem' with fields: item (Item), score (Real).\n\nCreate a helper function 'calc_value' that takes an Item and returns a Real.\n\nCreate a helper function 'rank_items' that takes an array of Items and returns an array of RankedItems.\n\nInput Data (Array of 6 Items):\n1. Name: \"Croissant\", Price: 2.50, Popularity: 8, Calories: 300\n2. Name: \"Bagel\", Price: 1.50, Popularity: 7, Calories: 250\n3. Name: \"Muffin\", Price: 2.00, Popularity: 6, Calories: 400\n4. Name: \"Donut\", Price: 1.00, Popularity: 9, Calories: 350\n5. Name: \"Scone\", Price: 2.50, Popularity: 5, Calories: 200\n6. Name: \"Cookie\", Price: 1.00, Popularity: 8, Calories: 150\n\nOutput Format:\nPrint exactly 6 lines. Each line should follow the format:\n<Rank>. <Item Name>: <Value Score>\n\nRank is an integer starting from 1.\nItem Name is the string value.\nValue Score is printed with exactly 2 decimal places.\nNo trailing spaces.",
+   "expected_stdout": "1. Donut: 88.50\n2. Cookie: 76.50\n3. Croissant: 70.50\n4. Bagel: 65.00\n5. Muffin: 54.00\n6. Scone: 39.50\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0790",
+   "title": "Chess Club Clock Pairing Balance",
+   "prompt": "A chess club runs a simultaneous exhibition with 4 players seated in a row, numbered 1 to 4. Each player starts with a time credit of 10 minutes. A move record is given as \"player seconds\", meaning that player spends that many seconds. Apply all moves in order, then for each player output their remaining time in whole seconds.\n\nPlayers: 1, 2, 3, 4\nMoves: 1 120, 3 45, 2 300, 4 60, 1 90, 3 240, 2 75, 4 180\n\nOutput exactly 4 lines, one per player, in seat order, in the format:\nPlayer N: X\nwhere N is the player number and X is the remaining seconds (an integer). No trailing spaces.",
+   "expected_stdout": "Player 1: 390\nPlayer 2: 225\nPlayer 3: 315\nPlayer 4: 360\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "grid simulations on a small fixed 2-D grid (cellular rules, paths, regions, scoring)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0263",
+   "title": "Parking Garage Occupancy Tracker",
+   "prompt": "A parking garage has a JSON object tracking the status of different zones. The keys are zone IDs (strings). The values can be:\n- Integer: The number of occupied spots.\n- Real: The current hourly rate.\n- Text: The zone's color code.\n- Boolean: Whether the zone is full (true) or has space (false).\n- Array: A list of VIP cars parked (strings).\n\nWrite a program to process the following inline JSON object. For each key in document order, print a line: \"Zone [ID]: [Info]\".\n\nInfo Rules:\n- Integer: \"Occupied: [value]\"\n- Real: \"Rate: $[value]\" (format real to 2 decimal places)\n- Text: \"Color: [value]\"\n- Boolean: \"Full: [Yes/No]\" (true -> Yes, false -> No)\n- Array: \"VIPs: [count]\" (length of the array)\n\nSkip keys with null values.\n\nInput Data (JSON object):\n{\n  \"A1\": 45,\n  \"B2\": 12.50,\n  \"C3\": \"Blue\",\n  \"D4\": true,\n  \"E5\": [\"Car1\", \"Car2\", \"Car3\"],\n  \"F6\": null\n}\n\nOutput exactly 5 lines. No trailing spaces.",
+   "expected_stdout": "Zone A1: Occupied: 45\nZone B2: Rate: $12.50\nZone C3: Color: Blue\nZone D4: Full: Yes\nZone E5: VIPs: 3\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0858",
+   "title": "Beekeeper Apiary Honey Yield Grid",
+   "prompt": "A beekeeper records honey yield (in kilograms) for six hives arranged in a 2x3 grid:\n\nRow 1: 5.5, 7.2, 6.1\nRow 2: 4.8, 8.0, 3.9\n\nEach hive has a season target: row 1 hives target 6.0 kg, row 2 hives target 5.0 kg.\n\nWrite a program that:\n1. For each hive, computes actual minus target, printed with 1 decimal place.\n2. For each row, computes the total actual yield, printed with 1 decimal place.\n3. Counts how many hives beat their target (difference > 0).\n4. Prints the 1-based position number (1 through 6 in reading order) of hives that beat their target, in ascending order.\n\nOutput format (exactly 10 lines, no trailing spaces):\nLine 1: \"H1 D\" where D is the difference for hive 1.\nLine 2: \"H2 D\"\nLine 3: \"H3 D\"\nLine 4: \"H4 D\"\nLine 5: \"H5 D\"\nLine 6: \"H6 D\"\nLine 7: \"ROW1 T\" where T is the row 1 total with 1 decimal place.\nLine 8: \"ROW2 T\" where T is the row 2 total with 1 decimal place.\nLine 9: \"BEAT C\" where C is the count of hives beating target.\nLine 10: \"ABOVE \" followed by the ascending list of hive positions that beat their target, separated by single spaces. If none beat target, print just \"ABOVE\" with nothing after it (no trailing space).",
+   "expected_stdout": "H1 -0.5\nH2 1.2\nH3 0.1\nH4 -0.2\nH5 3.0\nH6 -1.1\nROW1 18.8\nROW2 16.7\nBEAT 3\nABOVE 2 3 5\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "matrix operations on small fixed matrices",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0544",
+   "title": "Aquarium Visitor Ticket Line",
+   "prompt": "An aquarium ticket counter processes a fixed list of visitor groups waiting in line. Each operation is given as a pair: the action ('IN' or 'OUT') and the number of people in the group.\n\nOperations list:\nIN 3\nIN 5\nOUT 3\nIN 2\nOUT 5\nIN 4\nOUT 2\nOUT 4\n\nSimulate a single queue where 'IN' appends a group to the back and 'OUT' removes a group from the front. The aquarium has a hard capacity of 6 people in the queue at any time; if an 'IN' would exceed this, the group is turned away and does not enter.\n\nProduce the following output:\n\nLine 1: label 'Final queue size: ' followed by the number of people remaining in the queue at the end.\nLine 2: label 'Groups turned away: ' followed by the count of 'IN' operations that were rejected.\nLine 3: label 'People served: ' followed by the total number of people removed by 'OUT' operations.",
+   "expected_stdout": "Final queue size: 0\nGroups turned away: 1\nPeople served: 9\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "stack, queue and ring-buffer simulations driven by a fixed list of operations",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12_20261212_0049",
+   "title": "Chess Move History",
+   "prompt": "Write a program that outputs a JSON object representing a chess player's move history. The object has one key 'moves' which maps to an array of two objects. Each move object has keys 'piece' (Text) and 'notation' (Text).\n\nData:\n1. Piece: \"King\", Notation: \"e1-g1\"\n2. Piece: \"Rook\", Notation: \"a1-a8\"\n\nThe second notation contains a hyphen, but to test escaping, assume the notation for the second move is actually stored as \"a1-a8\\n\" (including a literal newline character at the end). In JSON, newlines must be escaped as \\n.\n\nOutput the JSON exactly as follows (note the escaped newline in the second string):\n{\n  \"moves\": [\n    {\n      \"piece\": \"King\",\n      \"notation\": \"e1-g1\"\n    },\n    {\n      \"piece\": \"Rook\",\n      \"notation\": \"a1-a8\\n\"\n    }\n  ]\n}",
+   "expected_stdout": "{\n  \"moves\": [\n    {\n      \"piece\": \"King\",\n      \"notation\": \"e1-g1\"\n    },\n    {\n      \"piece\": \"Rook\",\n      \"notation\": \"a1-a8\\n\"\n    }\n  ]\n}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing JSON text by hand for fixed strings that contain double quotes, backslashes or line breaks, escaping them correctly in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "json_escape"
+   ],
+   "source_batch": "fl12-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1316",
+   "title": "Community Garden Plot Stroll",
+   "prompt": "A gardener strolls past 7 plots in a row, numbered 1 to 7. At each stop the gardener may move to the next plot (1 step) or skip one plot (2 steps). Each plot has a beauty rating listed below. The stroll starts at plot 1 and must end at plot 7. Find the maximum total beauty of the plots actually visited (including plot 1 and plot 7).\n\nPlot beauty ratings:\nPlot 1: 3\nPlot 2: 8\nPlot 3: 5\nPlot 4: 6\nPlot 5: 4\nPlot 6: 9\nPlot 7: 2\n\nPrint exactly the following two lines (no trailing spaces):\nMaxBeauty: <total>\nStrollOrder: <plot numbers in order, separated by hyphens, e.g. 1-2-4-6-7>",
+   "expected_stdout": "MaxBeauty: 37\nStrollOrder: 1-2-3-4-5-6-7\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "table-based dynamic programming (counting ways, best totals, reachability) with small fixed inputs",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0029",
+   "title": "Ferry Manifest",
+   "prompt": "Create a program that outputs the passenger manifest for a single ferry voyage as a single line of JSON.\n\nDefine a record type 'Passenger' with fields 'id' (Text), 'type' (Text), and 'fare' (Real).\nDefine a record type 'Voyage' with fields 'boat' (Text), 'capacity' (Int), and 'passengers' (Array of Passenger).\n\nDefine a function 'to_json' that takes a 'Voyage' and returns a Text string.\nThe JSON object must contain exactly three keys in this order: \"boat\", \"capacity\", \"passengers\".\nThe value for \"boat\" is a string.\nThe value for \"capacity\" is an integer.\nThe value for \"passengers\" is a JSON array of objects. Each object in the array must contain exactly three keys in this order: \"id\", \"type\", \"fare\".\nRules for formatting:\n- No spaces after commas or colons.\n- Strings are enclosed in double quotes.\n- Integers are printed as integers.\n- Reals are printed with exactly 2 decimal places (e.g., 10.00, 5.50).\n- If the passengers array is empty, it prints as [].\n\nIn the main program:\n1. Create a Voyage with boat \"MV Star\", capacity 100.\n2. Add three passengers to the voyage's passengers array in this order:\n   - Passenger with id \"P01\", type \"Adult\", fare 15.00\n   - Passenger with id \"P02\", type \"Child\", fare 7.50\n   - Passenger with id \"P03\", type \"Adult\", fare 15.00\n3. Print the result of to_json(voyage).",
+   "expected_stdout": "{\"boat\":\"MV Star\",\"capacity\":100,\"passengers\":[{\"id\":\"P01\",\"type\":\"Adult\",\"fare\":15.00},{\"id\":\"P02\",\"type\":\"Child\",\"fare\":7.50},{\"id\":\"P03\",\"type\":\"Adult\",\"fare\":15.00}]}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0030",
+   "title": "Class Schedule",
+   "prompt": "Create a program that outputs the weekly schedule for a specific class as a single line of JSON.\n\nDefine a record type 'Session' with fields 'day' (Text), 'start' (Text), 'end' (Text), and 'room' (Text).\nDefine a record type 'Class' with fields 'code' (Text), 'teacher' (Text), and 'sessions' (Array of Session).\n\nDefine a function 'to_json' that takes a 'Class' and returns a Text string.\nThe JSON object must contain exactly three keys in this order: \"code\", \"teacher\", \"sessions\".\nThe value for \"code\" is a string.\nThe value for \"teacher\" is a string.\nThe value for \"sessions\" is a JSON array of objects. Each object in the array must contain exactly four keys in this order: \"day\", \"start\", \"end\", \"room\".\nRules for formatting:\n- No spaces after commas or colons.\n- Strings are enclosed in double quotes.\n- If the sessions array is empty, it prints as [].\n\nIn the main program:\n1. Create a Class with code \"MATH101\", teacher \"Dr. Smith\".\n2. Add two sessions to the class's sessions array in this order:\n   - Session with day \"Mon\", start \"09:00\", end \"10:00\", room \"A1\"\n   - Session with day \"Wed\", start \"09:00\", end \"10:00\", room \"B2\"\n3. Print the result of to_json(class).",
+   "expected_stdout": "{\"code\":\"MATH101\",\"teacher\":\"Dr. Smith\",\"sessions\":[{\"day\":\"Mon\",\"start\":\"09:00\",\"end\":\"10:00\",\"room\":\"A1\"},{\"day\":\"Wed\",\"start\":\"09:00\",\"end\":\"10:00\",\"room\":\"B2\"}]}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1068",
+   "title": "Music Playlist Mood Filter",
+   "prompt": "A music playlist contains song titles and their mood tags. The data is:\n\ntitles = [\"Sunny Day\", \"Blue Night\", \"Rainy Morning\", \"Golden Hour\", \"Stormy Sea\"]\nmoods = [\"Happy\", \"Sad\", \"Calm\", \"Happy\", \"Angry\"]\n\nFor each song, count how many vowels (a, e, i, o, u, case-insensitive) appear in its title. Then apply these rules:\n- If the mood is \"Happy\", print the title in UPPERCASE.\n- If the mood is \"Sad\", print the title in lowercase.\n- If the mood is \"Calm\", print the title as-is.\n- If the mood is \"Angry\", print the title reversed character-by-character.\n\nOutput exactly 6 lines. The first 5 lines have the format:\nNN | TRANSFORMED_TITLE | vowels=N\n\nwhere NN is the song number (01 to 05, zero-padded), TRANSFORMED_TITLE is the title after applying the mood rule, and N is the vowel count. The 6th line is:\nTotal vowels: N\n\nwhere N is the sum of all vowel counts across all 5 titles.",
+   "expected_stdout": "01 | SUNNY DAY | vowels=2\n02 | blue night | vowels=3\n03 | Rainy Morning | vowels=4\n04 | GOLDEN HOUR | vowels=4\n05 | aeS ymrotS | vowels=3\nTotal vowels: 16\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "text processing on short fixed strings (counting, transforming, validating, formatting)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0033",
+   "title": "Music Playlist Undo Stack",
+   "prompt": "A music app maintains a playlist as an array of song titles. The initial playlist (indices 0 through 3) is: [\"Sunrise\", \"Moonlight\", \"Rainfall\", \"Thunder\"].\n\nThe app records user edits on an undo stack. Each edit is either an \"ADD\" (append a new song to the end of the playlist and push the added title onto the undo stack) or a \"REMOVE\" (remove the last song from the playlist and push the removed title onto the undo stack).\n\nThe fixed sequence of edits is:\n1. ADD \"Ember\"\n2. REMOVE\n3. ADD \"Frost\"\n4. ADD \"Glow\"\n5. REMOVE\n6. REMOVE\n7. ADD \"Harbor\"\n\nAfter all edits, the user presses Undo exactly 2 times. Each undo pops the top of the undo stack; if the top was an ADD, remove that song from the playlist; if it was a REMOVE, re-append that song.\n\nOutput exactly 2 lines (no trailing spaces):\nLine 1: Playlist: song1, song2, song3, ...\nLine 2: Undo stack depth: N\n\nwhere songs are separated by a comma and a single space, and N is the number of entries left on the undo stack.",
+   "expected_stdout": "Playlist: Sunrise, Moonlight, Rainfall, Thunder, Frost\nUndo stack depth: 5\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "stack, queue and ring-buffer simulations driven by a fixed list of operations",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0361",
+   "title": "Aquarium Fish Count Report",
+   "prompt": "An aquarium maintains a log of fish counts per tank ID in a JSON object. Keys are tank IDs (Text) and values are the number of fish (Int). The input is provided as an inline string. Parse the JSON into a map. Handle the case where the object is empty. Print the total number of tanks monitored. Then, for each tank ID sorted lexicographically, print the ID, a colon, a space, and the fish count. If there are no tanks, print only \"Tanks Monitored: 0\".\n\nInput String: \"{\\\"T3\\\":12, \\\"T1\\\":5, \\\"T2\\\":8, \\\"T4\\\":15}\"\n\nOutput Format:\nTanks Monitored: <count>\n<tank_id>: <fish_count>\n...",
+   "expected_stdout": "Tanks Monitored: 4\nT1: 5\nT2: 8\nT3: 12\nT4: 15\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0083",
+   "title": "Parking Garage Lane Adjustment",
+   "prompt": "You manage a single parking lane represented by an array of 5 integers, where each integer is the number of cars currently parked in that specific slot. The initial state is [2, 5, 1, 4, 3].\n\nYou must apply three operations in sequence to this array. After each operation, print the current state of the lane.\n\n1. **Reverse Segment**: Reverse the sub-array from index 1 to index 3 (inclusive).\n2. **Rotate Left**: Rotate the entire array to the left by 1 position (the first element moves to the end).\n3. **Swap Neighbors**: For every pair of adjacent elements (indices 0-1, 2-3), swap them. Index 4 remains unchanged.\n\nOutput format:\nLine 1: `Initial: [2, 5, 1, 4, 3]`\nLine 2: `After Reverse: [state]`\nLine 3: `After Rotate: [state]`\nLine 4: `After Swap: [state]`\n\nReplace `[state]` with the array values separated by `, ` (comma space) inside square brackets. Ensure exact spacing.",
+   "expected_stdout": "Initial: [2, 5, 1, 4, 3]\nAfter Reverse: [2, 4, 1, 5, 3]\nAfter Rotate: [4, 1, 5, 3, 2]\nAfter Swap: [1, 4, 3, 5, 2]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1304",
+   "title": "Parking Garage Zone Earnings",
+   "prompt": "A parking garage has two zones: Zone A and Zone B. It charges by vehicle type: Car and Motorcycle.\n\nThe day's records are:\n- Zone A: 18 Cars at 5.00, 7 Motorcycles at 2.50\n- Zone B: 22 Cars at 4.50, 5 Motorcycles at 2.00\n\nWrite a program that prints a zone earnings summary in the following exact format:\n\nLine 1: `ZONE EARNINGS`\nLine 2: `Zone A`\nLine 3: `Car        90.00`\nLine 4: `Motorcycle 17.50`\nLine 5: `Zone B`\nLine 6: `Car        99.00`\nLine 7: `Motorcycle 10.00`\nLine 8: `Grand Total 216.50`\n\nAll monetary values are printed with exactly two decimal places. There are no trailing spaces on any line.",
+   "expected_stdout": "ZONE EARNINGS\nZone A\nCar        90.00\nMotorcycle 17.50\nZone B\nCar        99.00\nMotorcycle 10.00\nGrand Total 216.50\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two-level grouping (totals per region per product, scores per student per subject), printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0013",
+   "title": "Parking Garage Level Codes",
+   "prompt": "A parking garage issues level codes: a positive integer N. A code is 'clean' if, when written in base 10, every digit is strictly less than every digit to its left (i.e., the digits are strictly decreasing from left to right).\nThe level codes issued today, in order, are: 9321, 441, 8642, 555, 7531, 210, 9753, 123, 640, 81.\nFor each code, write one line in this exact format (no leading or trailing spaces):\nCODE <n> | DIGITS <d> | CLEAN <c>\nwhere:\n- <n> is the code,\n- <d> is the number of digits in <n>,\n- <c> is YES if the code is clean, otherwise NO.\nAfter all codes, write one final line in this exact format:\nCLEAN TOTAL LENGTH <t>\nwhere <t> is the sum of the digit counts <d> over all codes that were clean.",
+   "expected_stdout": "CODE 9321 | DIGITS 4 | CLEAN YES\nCODE 441 | DIGITS 3 | CLEAN NO\nCODE 8642 | DIGITS 4 | CLEAN YES\nCODE 555 | DIGITS 3 | CLEAN NO\nCODE 7531 | DIGITS 4 | CLEAN YES\nCODE 210 | DIGITS 3 | CLEAN YES\nCODE 9753 | DIGITS 4 | CLEAN YES\nCODE 123 | DIGITS 3 | CLEAN NO\nCODE 640 | DIGITS 3 | CLEAN YES\nCODE 81 | DIGITS 2 | CLEAN YES\nCLEAN TOTAL LENGTH 24\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "number theory and integer arithmetic (divisors, digits, bases, modular patterns)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0232",
+   "title": "Vending Machine Snack Popularity",
+   "prompt": "Define a record type `Snack` with fields: `id` (Text), `price` (Real), `stock` (Int), `sales_count` (Int), and `rating` (Real).\n\nCreate an array of `Snack` records with the following data:\n1. {id: \"A1\", price: 1.5, stock: 10, sales_count: 45, rating: 4.2}\n2. {id: \"A2\", price: 2.0, stock: 5, sales_count: 30, rating: 4.8}\n3. {id: \"B1\", price: 1.2, stock: 20, sales_count: 60, rating: 3.9}\n4. {id: \"B2\", price: 1.8, stock: 15, sales_count: 50, rating: 4.5}\n5. {id: \"C1\", price: 2.5, stock: 8, sales_count: 20, rating: 4.9}\n6. {id: \"C2\", price: 1.0, stock: 30, sales_count: 80, rating: 3.5}\n\nFor each snack, compute a `popularity_score` defined as `sales_count * rating`.\n\nRank the snacks in descending order by `popularity_score`. If two snacks have the same `popularity_score`, break the tie by sorting them in ascending order by `id` (lexicographical).\n\nPrint the ranked list. Each line should follow the format: `[Rank]. [ID] - Score: [PopularityScore]`, where `[PopularityScore]` is printed with exactly 2 decimal places.\n\nExample output format (do not use these values):\n1. C1 - Score: 98.00\n2. B1 - Score: 234.00\n...",
+   "expected_stdout": "1. C2 - Score: 280.00\n2. B1 - Score: 234.00\n3. B2 - Score: 225.00\n4. A1 - Score: 189.00\n5. A2 - Score: 144.00\n6. C1 - Score: 98.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1156",
+   "title": "Recipe Book Missing Ingredients",
+   "prompt": "A recipe book stores recipes and a pantry inventory in a JSON document. The document has two top-level keys: `pantry` (an object mapping ingredient names to quantities as Ints) and `recipes` (an array of objects, each with `name` (Text) and `needs` (an object mapping ingredient names to required quantities as Ints).\n\nThe document is:\n\n```json\n{\"pantry\":{\"flour\":500,\"sugar\":300,\"butter\":200,\"eggs\":12,\"milk\":400},\"recipes\":[{\"name\":\"Sugar Cookies\",\"needs\":{\"flour\":250,\"sugar\":150,\"butter\":100,\"eggs\":3}},{\"name\":\"Pancakes\",\"needs\":{\"flour\":300,\"sugar\":50,\"eggs\":4,\"milk\":250}},{\"name\":\"Brownies\",\"needs\":{\"flour\":200,\"sugar\":250,\"butter\":150,\"eggs\":4,\"cocoa\":100}},{\"name\":\"Muffins\",\"needs\":{\"flour\":150,\"sugar\":100,\"butter\":80,\"eggs\":2,\"milk\":100}}]}\n```\n\nWrite a program that reads this JSON and prints exactly these lines:\n\n1. `RECIPES: ` followed by the number of recipes.\n2. `PANTRY ITEMS: ` followed by the number of ingredients in the pantry.\n3. For each recipe in document order, print `RECIPE: ` followed by the recipe name, a space, a colon, a space, and `OK` if every ingredient in `needs` is present in `pantry` with a quantity at least as large as required; otherwise print `SHORT`.\n4. `SHORT RECIPES: ` followed by the number of recipes that are `SHORT`.\n5. `MISSING INGREDIENTS: ` followed by a comma-separated list (no spaces) of every ingredient name that appears in some recipe's `needs` but not in `pantry`, in the order first encountered while scanning recipes in document order. If none, print `NONE`.\n\nPrint no trailing spaces.",
+   "expected_stdout": "RECIPES: 4\nPANTRY ITEMS: 5\nRECIPE: Sugar Cookies : OK\nRECIPE: Pancakes : OK\nRECIPE: Brownies : SHORT\nRECIPE: Muffins : OK\nSHORT RECIPES: 1\nMISSING INGREDIENTS: cocoa\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON document given inline (nested objects and arrays; totals, lookups with defaults, filtering, missing keys)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "rc"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0811",
+   "title": "Bakery Morning Sales by Item",
+   "prompt": "A bakery tracks sales of four items in one morning. Each sale is a record with fields: item (Text) and quantity (Int). Item prices are: croissant 3.25, muffin 2.50, scone 2.75, cookie 1.50.\n\nThe sales list is:\n\n- croissant, 12\n- muffin, 8\n- croissant, 6\n- scone, 10\n- cookie, 15\n- muffin, 4\n- scone, 7\n- croissant, 9\n\nPrint a report with exactly these lines:\n\nLine 1: the header `Item Qty Revenue`\nLines 2-5: one line per item in the order croissant, muffin, scone, cookie, formatted as `<item> <totalQty> <revenue>` where revenue = totalQty * price, printed with exactly 2 decimal places.\nLine 6: the line `TotalRevenue <sum>` where sum is the sum of all revenue values, printed with exactly 2 decimal places.\n\nSeparate fields with a single space. Do not print trailing spaces.",
+   "expected_stdout": "Item Qty Revenue\ncroissant 27 87.75\nmuffin 12 30.00\nscone 17 46.75\ncookie 15 22.50\nTotalRevenue 187.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "records and aggregation over a fixed list of items (totals, ranking, grouping by a key, filtering)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1065",
+   "title": "Bike Share Trip Fare Codes",
+   "prompt": "A bike-share system computes a trip fare in whole cents and encodes it as a three-digit fare code. A fare code is discounted if:\n- The fare code read as a number is divisible by the sum of its digits.\n- The middle digit is greater than the outer two digits.\n- The number of digits equal to 5 in the code is exactly one.\n\nCheck these fare codes:\n\n151\n242\n363\n515\n454\n737\n856\n949\n\nPrint one line per fare code in the order listed: the code, a space, and either DISCOUNT or FULL.\nAfter all eight lines, print one final line: the count of discounted fares followed by a space and the word discount.\n\nOutput format (example of one line): 151 DISCOUNT\nFinal line format: 4 discount\nNo trailing spaces.",
+   "expected_stdout": "151 FULL\n242 FULL\n363 FULL\n515 FULL\n454 FULL\n737 FULL\n856 FULL\n949 FULL\n0 discount\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "number theory and integer arithmetic (divisors, digits, bases, modular patterns)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f2_20261103_0049",
+   "title": "Bike Rental Station Return Check",
+   "prompt": "A bike rental company logs each return in `bike_returns.txt`. Each line has four fields separated by single spaces: trip ID (one word), start station (one word), end station (one word), and duration in minutes (integer).\n\nWrite a program that reads the file and prints exactly:\n\n```\nTrips: <count>\nRound Trips: <count>\nLongest Trip: <id> <minutes>\nTotal Minutes: <sum>\nAverage Duration: <value>\nOver 30 min: <count>\n```\n\n- `Trips` is the number of lines.\n- `Round Trips` counts trips where start station equals end station.\n- `Longest Trip` is the trip ID and duration of the trip with the greatest duration. If two trips tie, print the one appearing first in the file.\n- `Total Minutes` is the sum of all durations.\n- `Average Duration` is the mean duration per trip, printed with exactly 1 decimal place.\n- `Over 30 min` counts trips strictly longer than 30 minutes.\n\nPrint no other lines and no trailing spaces.",
+   "expected_stdout": "Trips: 11\nRound Trips: 3\nLongest Trip: T07 52\nTotal Minutes: 300\nAverage Duration: 27.3\nOver 30 min: 4\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading a small text data file provided with the exercise, one record per line (parse fields, validate, summarise)",
+   "achievability": "python-agreed-candidate",
+   "files": {
+    "bike_returns.txt": "T01 Central Park Riverside 25\nT02 StationA StationA 12\nT03 StationB Central 45\nT04 Riverside StationA 30\nT05 StationA StationB 18\nT06 Central Central 8\nT07 StationB Riverside 52\nT08 Park StationA 27\nT09 StationA Central 35\nT10 Riverside Park 22\nT11 StationB StationB 10\nT12 Park Central 41\n"
+   },
+   "source_batch": "f2-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1089",
+   "title": "Weather Station Sensor Calibration Stack",
+   "prompt": "A weather station calibrates a sensor using a stack of offset values. Each offset is an integer. A fixed list of operations is applied in order.\n\nEach operation is one of:\n- `ADD <value>` — push an offset onto the stack.\n- `SUB <value>` — pop the top offset, subtract `<value>` from it, and push the result back.\n- `CLEAR` — remove all offsets from the stack.\n- `SUM` — compute the sum of all offsets on the stack (without modifying it).\n\nThe operations, in order:\n\nADD 5\nADD -3\nSUB 2\nADD 7\nSUM\nSUB -4\nCLEAR\nADD 10\nADD -6\nSUM\nSUB 1\nSUM\n\nAfter each operation, print exactly one line:\n- For `ADD`: `ADD <value> -> <new_top>` where `<new_top>` is the value now on top of the stack.\n- For `SUB`: `SUB <value> -> <new_top>` where `<new_top>` is the result pushed back. If the stack was empty, treat the popped value as 0.\n- For `CLEAR`: `CLEAR -> -` (if the stack was already empty, still print `CLEAR -> -`).\n- For `SUM`: `SUM = <total>` where `<total>` is the sum of all offsets on the stack (0 if empty).\n\nAfter all operations, print one final line:\n`DEPTH <n>`\nwhere `<n>` is the final number of offsets on the stack.\n\nNo trailing spaces on any line.",
+   "expected_stdout": "ADD 5 -> 5\nADD -3 -> -3\nSUB 2 -> -5\nADD 7 -> 7\nSUM = 7\nSUB -4 -> 11\nCLEAR -> -\nADD 10 -> 10\nADD -6 -> -6\nSUM = 4\nSUB 1 -> -7\nSUM = 3\nDEPTH 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "stack, queue and ring-buffer simulations driven by a fixed list of operations",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f2_20261103_0014",
+   "title": "Music Playlist Validation",
+   "prompt": "You are cleaning up a music playlist. The file `playlist.txt` contains one track per line, with three fields separated by single spaces:\n\n- `artist` (a single word)\n- `title` (a single word)\n- `duration` (an integer number of seconds, between 1 and 7200)\n\nWrite a program that reads the file, validates each line, and prints a report.\n\n**Validation rules:**\n- A line is `VALID` if `duration` is between 1 and 7200 inclusive.\n- A line is `TOO SHORT` if `duration` is 0 or negative.\n- A line is `TOO LONG` if `duration` is greater than 7200.\n\n**Output format:**\n\nFor each line in file order, print:\n```\n<artist> - <title>: <status>\n```\nwhere `<status>` is one of `VALID`, `TOO SHORT`, or `TOO LONG`.\n\nAfter all lines, print exactly these two summary lines:\n```\nValid: <count>\nTotal valid seconds: <sum>\n```\nwhere `Valid` counts only `VALID` lines, and `Total valid seconds` sums the `duration` of only `VALID` lines.",
+   "expected_stdout": "Aurora - Nightfall: VALID\nKite - Driftwood: VALID\nSable - Riverbed: VALID\nVerdant - Hollow: VALID\nWren - Cascade: TOO SHORT\nValid: 4\nTotal valid seconds: 1031\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading a small text data file provided with the exercise, one record per line (parse fields, validate, summarise)",
+   "achievability": "python-agreed-candidate",
+   "files": {
+    "playlist.txt": "Aurora Nightfall 245\nKite Driftwood 198\nMarrow Iron Lung 0\nSable Riverbed 312\nTin Kettle Song 8401\nVerdant Hollow 276\nWren Cascade 0\nZephyr Long Road 340\n"
+   },
+   "source_batch": "f2-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1085",
+   "title": "Beekeeper Smoke Fuel Cycles",
+   "prompt": "A beekeeper's smoker burns fuel pellets from a small queue. Each pellet has a burn time in minutes. The beekeeper loads pellets at the back and consumes from the front. A fixed sequence of operations is applied.\n\nEach operation is one of:\n- `LOAD <minutes>` — add a pellet with the given burn time to the back of the queue.\n- `BURN <minutes>` — burn fuel from the front pellet for the given minutes. If the front pellet has more minutes than requested, reduce it. If it has exactly enough, remove it. If it has fewer, remove it and continue burning the next pellet with the remainder (if the queue empties before the burn time is used up, the remaining burn time is simply lost).\n- `SKIP` — do nothing.\n\nThe operations, in order:\n\nLOAD 5\nLOAD 3\nBURN 4\nLOAD 7\nBURN 3\nSKIP\nBURN 6\nLOAD 2\nBURN 5\nBURN 4\n\nAfter EACH operation, print one line:\n`<op_number> : <remaining1>,<remaining2>,...`\nwhere `<op_number>` is the operation index (1-based), and the numbers are the remaining burn minutes of each pellet in the queue from front to back, separated by commas with no spaces. If the queue is empty, print just `<op_number> : -`.\n\nAfter all operations, print one final line:\n`PELLETS <n>`\nwhere `<n>` is the number of pellets left in the queue.\n\nNo trailing spaces on any line.",
+   "expected_stdout": "1 : 5\n2 : 5,3\n3 : 1,3\n4 : 1,3,7\n5 : 1,7\n6 : 1,7\n7 : 2\n8 : 2,2\n9 : -\n10 : -\nPELLETS 0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "stack, queue and ring-buffer simulations driven by a fixed list of operations",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "rc"
+   }
+  },
+  {
+   "id": "dst_f1_20261103_0026",
+   "title": "Locker Room Badge Check",
+   "prompt": "A gym issues badges with a code: two uppercase letters, a dash, then two digits (e.g., \"AB-12\"). You must check if the badge belongs to a member class.\n\nMember classes are determined by the two digits:\n- 01-39: \"BASIC\"\n- 40-79: \"PLUS\"\n- 80-99: \"ELITE\"\n\nGiven 9 badge codes as Text values:\n\n[\"AB-12\", \"CD-45\", \"EF-89\", \"GH-00\", \"IJ-39\", \"KL-40\", \"MN-79\", \"OP-99\", \"QR-50\"]\n\nA code is VALID if it is exactly 5 characters, first two are uppercase letters, third is a dash, last two are digits. Otherwise it is INVALID.\n\nPrint one line per code in order:\n\n<code> => <class or INVALID>\n\nwhere <class> is BASIC, PLUS, or ELITE as defined above.\n\nAfter all 9 lines, print one final line:\n\nELITE MEMBERS: <count of ELITE badges>",
+   "expected_stdout": "AB-12 => BASIC\nCD-45 => PLUS\nEF-89 => ELITE\nGH-00 => INVALID\nIJ-39 => BASIC\nKL-40 => PLUS\nMN-79 => PLUS\nOP-99 => ELITE\nQR-50 => PLUS\nELITE MEMBERS: 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "text processing on short fixed strings (counting, transforming, validating, formatting)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f1-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0046",
+   "title": "Gym Equipment Check",
+   "prompt": "A gym checks equipment status using a JSON object. Write a program to output the status of each equipment item.\n\nInput Data (inline JSON):\n{\n  \"treadmill\": \"working\",\n  \"dumbbell_weight\": 10,\n  \"yoga_mat\": \"clean\",\n  \"bench\": \"broken\",\n  \"barbell_weight\": 20.5\n}\n\nRequirements:\n1. The input is an inline JSON object with unknown keys.\n2. Process each key in document order.\n3. For each key, print the key and the value.\n4. If the value is a Number, determine if it is Int or Real. Print Ints as integers, Reals with 1 decimal place.\n5. If the value is Text, print the text.\n6. Output format: \"[Key]: [Value]\"\n7. No trailing spaces. One line per key in the input order.\n\nExample Output Line: [treadmill]: [working]",
+   "expected_stdout": "[treadmill]: [working]\n[dumbbell_weight]: [10]\n[yoga_mat]: [clean]\n[bench]: [broken]\n[barbell_weight]: [20.5]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f1_20261103_0064",
+   "title": "Print Shop Ink Coverage Matrix",
+   "prompt": "A small print shop estimates ink usage per page for four different paper types based on two print modes. The shop has recorded the ink units used per page (in milliliters) in a 2x4 matrix, where each row is a print mode and each column is a paper type.\n\nInk matrix (rows = modes, columns = paper types):\nMode 0, Paper A: 0.12\nMode 0, Paper B: 0.18\nMode 0, Paper C: 0.09\nMode 0, Paper D: 0.15\nMode 1, Paper A: 0.25\nMode 1, Paper B: 0.31\nMode 1, Paper C: 0.20\nMode 1, Paper D: 0.27\n\nThe shop also has an order quantity matrix of the same shape, giving how many pages of each paper type will be printed in each mode:\nOrder matrix:\nMode 0: 120, 80, 200, 50\nMode 1: 60, 40, 100, 30\n\nWrite a program that computes:\n1. Total ink used in Mode 0 (sum over all paper types of ink*pages).\n2. Total ink used in Mode 1.\n3. Total ink across both modes.\n4. The paper type (column index 0-3) that consumed the most ink across both modes combined.\n\nOutput exactly these 4 lines:\nMode0: <total ink, 2 decimal places>\nMode1: <total ink, 2 decimal places>\nTotal: <total ink, 2 decimal places>\nTopPaper: <column index 0-3>",
+   "expected_stdout": "Mode0: 54.30\nMode1: 55.50\nTotal: 109.80\nTopPaper: 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "matrix operations on small fixed matrices",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f1-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0283",
+   "title": "Recipe Ingredient Match",
+   "prompt": "A recipe book lists 'Ingredients' with (id, name, grams) and 'Stock' with (id, count). Merge on 'id'.\n\nIngredients Data:\n1, \"Flour\", 200.0\n2, \"Sugar\", 150.5\n3, \"Butter\", 100.0\n4, \"Eggs\", 3.0\n\nStock Data:\n1, 5\n2, 2\n5, 10\n\nOutput one line per id found in either table, sorted by id ascending. If missing from Stock: \"id: name, out of stock\". If missing from Ingredients: \"id: orphan item\". If in both: \"id: name, grams, count\". Format 'grams' with exactly one decimal place. No trailing spaces.",
+   "expected_stdout": "1: Flour, 200.0, 5\n2: Sugar, 150.5, 2\n3: Butter, out of stock\n4: Eggs, out of stock\n5: orphan item\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small tables of records, written out in the statement, joined on an integer id (orders by customer number, readings by sensor number): each output line combines one id's fields from both tables, and ids missing from either table are reported explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0843",
+   "title": "Parking Garage Level Spot Permutations",
+   "prompt": "A small parking garage has three levels. Each level has a fixed number of open spots. You need to print a report showing how many ways the spots on each level could be filled if only one of two car sizes (Compact or Standard) parks in each spot, and then how many total arrangements are possible across all levels combined.\n\nThe open spots per level are: Level 1 has 3 spots, Level 2 has 4 spots, Level 3 has 2 spots.\n\nFor each level, the number of arrangements is 2 raised to the power of the number of open spots on that level. The total is the sum of the arrangements of all three levels.\n\nPrint the output in exactly this format, one line per level, then the total:\nLevel 1: 8\nLevel 2: 16\nLevel 3: 4\nTotal arrangements: 28\n\n(That sample above shows the format only; your program must compute and print the actual values based on the spot counts given above. Replace the sample numbers with the correct computed values for levels of 3, 4, and 2 spots.)\n\nEach line has no trailing spaces. The word \"arrangements\" appears only on the final line.",
+   "expected_stdout": "Level 1: 8\nLevel 2: 16\nLevel 3: 4\nTotal arrangements: 28\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "small combinatorics and recursion (generating or counting arrangements of a few items)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0192",
+   "title": "Bike Share Dock Status",
+   "prompt": "A bike-share station has 5 docks. The status report is a JSON object where keys are dock IDs (Text) and values are either the number of bikes docked (Int), a list of bike IDs (Text), or a maintenance flag (Bool). Treat missing keys as empty lists.\n\nThe JSON object is:\n{\n  \"dock-1\": 3,\n  \"dock-2\": [\"B101\", \"B102\"],\n  \"dock-3\": true,\n  \"dock-4\": 0,\n  \"dock-5\": \"locked\"\n}\n\nFor each key in document order, print a line:\n<key>: <status>\nWhere <status> is:\n- Int: 'bikes: <value>'\n- list: 'docked: <length>'\n- Bool: 'maintenance: <value>'\n- Text: 'status: <value>'\n\nOutput exactly 5 lines.",
+   "expected_stdout": "dock-1: bikes: 3\ndock-2: docked: 2\ndock-3: maintenance: True\ndock-4: bikes: 0\ndock-5: status: locked\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0044",
+   "title": "Cinema Ticket Stub Parser",
+   "prompt": "A cinema ticket stub has three fixed-width fields separated by a single dash character:\n`SCREENROOM-TITLE-PRICE`\nwhere SCREENROOM is 3 characters (letter + two digits), TITLE is up to 10 characters padded with underscores on the right, and PRICE is 4 characters (e.g. 1250 means 12.50).\n\nThe following 6 ticket stubs are recorded (each exactly 3 + 1 + 10 + 1 + 4 = 19 characters):\n\nA01-MOONRISE__-1250\nB03-THEBRIDGE_-1500\nA01-MOONRISE__-1250\nC07-WILLOW____-0975\nB03-THEBRIDGE_-1500\nD12-PAPERMOON_-1125\n\nWrite a program that parses each stub, converts PRICE from cents to a Real value, then reports:\n- Total revenue across all stubs.\n- Number of distinct titles shown (count each title once).\n- The screen-room with the most tickets sold.\n- The average ticket price.\n\nOutput exactly 4 lines in this format (no trailing spaces):\n\nRevenue: 76.00\nDistinct titles: 4\nBusiest screen: A01\nAverage price: 12.67\n\nAll Real values must be printed with exactly 2 decimal places.",
+   "expected_stdout": "Revenue: 76.00\nDistinct titles: 4\nBusiest screen: A01\nAverage price: 12.67\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "parsing simple line-based text formats given inline (key=value lines, commands, fixed-width fields)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0118",
+   "title": "Library Shelf Dewey Scan",
+   "prompt": "A library stores book records as a JSON array. Each record has \"title\" (Text), \"dewey\" (Real), and \"available\" (Bool). The books are:\n\nbooks = [\n  {\"title\": \"Algebra Basics\", \"dewey\": 512.9, \"available\": true},\n  {\"title\": \"World History\", \"dewey\": 909.0, \"available\": false},\n  {\"title\": \"Python Guide\", \"dewey\": 005.13, \"available\": true},\n  {\"title\": \"Gardening 101\", \"dewey\": 635.9, \"available\": true}\n]\n\nClassify by dewey range:\n- dewey < 100 → SCI\n- 100 <= dewey < 600 → ART\n- dewey >= 600 → PRAC\n\nPrint one line per book in order:\n\n<category> | <title> | <dewey with 1 decimal place> | <YES or NO>\n\nwhere YES means available=true, NO means available=false.\n\nAfter the book lines, print one line:\n\nAVAILABLE: <count> of <total>\n\nNo trailing spaces.",
+   "expected_stdout": "ART | Algebra Basics | 512.9 | YES\nPRAC | World History | 909.0 | NO\nSCI | Python Guide | 5.1 | YES\nPRAC | Gardening 101 | 635.9 | YES\nAVAILABLE: 3 of 4\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "converting between a JSON document and formatted text output (tables, key paths, type checks of mixed values)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "rc"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0041",
+   "title": "Aquarium Tank Analysis",
+   "prompt": "An aquarium hobbyist has a JSON object representing water parameters for a single tank. The keys are not known in advance. Write a program to process this inline JSON object.\n\nInput Data (inline JSON):\n{\n  \"temperature\": 24.5,\n  \"ph_level\": 7.2,\n  \"nitrate\": 15,\n  \"fish_count\": 4,\n  \"notes\": \"stable\"\n}\n\nRequirements:\n1. Treat the input as a map. If a key is missing, assume it is not present.\n2. Iterate through every key in the document order (as they appear in the input string).\n3. For each key, determine if the value is a Number (Int or Real) or Text.\n4. If the value is a Number, print the key and the value. For Reals, print with exactly 2 decimal places. For Ints, print as integers.\n5. If the value is Text, print the key and the text.\n6. Output format: One line per key in the original document order. Format: \"Key: Value\"\n7. No trailing spaces. No extra lines.\n\nExample Output Line: temperature: 24.50",
+   "expected_stdout": "temperature: 24.50\nph_level: 7.20\nnitrate: 15\nfish_count: 4\nnotes: stable\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0303",
+   "title": "Aquarium Tank Check",
+   "prompt": "An aquarium monitoring system records tank statuses in a JSON object. Keys are tank names, and values are either integers (water level cm) or booleans (filter_running status). Missing data implies 0 level or filter off.\n\nInput JSON:\n{\n  \"tank_a\": 45,\n  \"tank_b\": true,\n  \"tank_c\": 30,\n  \"tank_d\": false,\n  \"tank_e\": 50,\n  \"tank_f\": true,\n  \"tank_g\": 25\n}\n\nTask:\n1. List every key present in the input JSON in the exact order they appear.\n2. For each key, determine its type: 'Int' for numbers, 'Bool' for booleans.\n3. Calculate the average water level from all integer values. Round to 1 decimal place.\n4. Count the number of tanks with active filters (true booleans).\n\nOutput Format:\nPrint one line per tank in input order: <key>: <Type>\nThen print two summary lines:\nAvg Water Level: <real with 1 decimal>\nActive Filters: <int>",
+   "expected_stdout": "tank_a: Int\ntank_b: Bool\ntank_c: Int\ntank_d: Bool\ntank_e: Int\ntank_f: Bool\ntank_g: Int\nAvg Water Level: 37.5\nActive Filters: 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1084",
+   "title": "Library Return Drop Stack",
+   "prompt": "A library has a return drop that works like a stack. Books are pushed onto the drop and later pulled off from the top. A fixed list of operations is processed in order.\n\nEach operation is one of:\n- `PUSH <title>` — place a book on top of the stack.\n- `POP` — remove the top book.\n- `PEEK` — look at the top book without removing it.\n\nThe operations, in order:\n\nPUSH Atlas\nPUSH Sonnets\nPOP\nPUSH Ferns\nPEEK\nPUSH Drift\nPOP\nPUSH Kites\nPOP\nPUSH Moss\nPEEK\nPOP\nPOP\n\nAfter each operation, print exactly one line describing the result:\n- For `PUSH`: `PUSHED <title> SIZE <n>` where `<n>` is the stack size after the push.\n- For `POP`: `POPPED <title> SIZE <n>` where `<title>` is the removed book and `<n>` is the stack size after the pop. If the stack was empty, print `POPPED - SIZE 0` instead.\n- For `PEEK`: `TOP <title> SIZE <n>` where `<title>` is the current top book. If the stack was empty, print `TOP - SIZE 0` instead.\n\nAfter all operations, print one final line:\n`FINAL <n> : <title1> <title2> ...`\nwhere `<n>` is the final stack size and the titles are listed from top to bottom, separated by single spaces. If the stack is empty, print `FINAL 0 : -`.\n\nNo trailing spaces on any line.",
+   "expected_stdout": "PUSHED Atlas SIZE 1\nPUSHED Sonnets SIZE 2\nPOPPED Sonnets SIZE 1\nPUSHED Ferns SIZE 2\nTOP Ferns SIZE 2\nPUSHED Drift SIZE 3\nPOPPED Drift SIZE 2\nPUSHED Kites SIZE 3\nPOPPED Kites SIZE 2\nPUSHED Moss SIZE 3\nTOP Moss SIZE 3\nPOPPED Moss SIZE 2\nPOPPED Ferns SIZE 1\nFINAL 1 : Atlas\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "stack, queue and ring-buffer simulations driven by a fixed list of operations",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0034",
+   "title": "Robot Task Queue",
+   "prompt": "Create a program that outputs the task queue for a specific robot as a single line of JSON.\n\nDefine a record type 'Task' with fields 'id' (Int), 'type' (Text), and 'priority' (Int).\nDefine a record type 'Robot' with fields 'name' (Text), 'status' (Text), and 'tasks' (Array of Task).\n\nDefine a function 'to_json' that takes a 'Robot' and returns a Text string.\nThe JSON object must contain exactly three keys in this order: \"name\", \"status\", \"tasks\".\nThe value for \"name\" is a string.\nThe value for \"status\" is a string.\nThe value for \"tasks\" is a JSON array of objects. Each object in the array must contain exactly three keys in this order: \"id\", \"type\", \"priority\".\nRules for formatting:\n- No spaces after commas or colons.\n- Strings are enclosed in double quotes.\n- Integers are printed as integers.\n- If the tasks array is empty, it prints as [].\n\nIn the main program:\n1. Create a Robot with name \"R-01\", status \"Idle\".\n2. Add two tasks to the robot's tasks array in this order:\n   - Task with id 101, type \"Pick\", priority 1\n   - Task with id 102, type \"Place\", priority 2\n3. Print the result of to_json(robot).",
+   "expected_stdout": "{\"name\":\"R-01\",\"status\":\"Idle\",\"tasks\":[{\"id\":101,\"type\":\"Pick\",\"priority\":1},{\"id\":102,\"type\":\"Place\",\"priority\":2}]}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0354",
+   "title": "Ferry Cabin Manifest Sync",
+   "prompt": "A ferry operator needs to generate a passenger manifest. Two arrays of records are defined in the code: `passengers` (fields: `id` as Int, `name` as Text, `cabin` as Int) and `cabins` (fields: `id` as Int, `deck` as Int, `status` as Text).\n\nData:\npassengers = [\n  {id: 101, name: \"Alice\", cabin: 5},\n  {id: 102, name: \"Bob\", cabin: 8},\n  {id: 103, name: \"Charlie\", cabin: 5},\n  {id: 104, name: \"Dana\", cabin: 12}\n]\ncabins = [\n  {id: 5, deck: 2, status: \"occupied\"},\n  {id: 6, deck: 2, status: \"free\"},\n  {id: 8, deck: 3, status: \"occupied\"}\n]\n\nProcess:\n1. Join `passengers` and `cabins` on the `id` field (passenger.cabin matches cabin.id).\n2. For each passenger whose `cabin` exists in `cabins`, output a line: \"PASS <name> cabin <cabin> deck <deck>\".\n3. For each cabin in `cabins` that has NO matching passenger, output a line: \"ORPHAN cabin <cabin>\".\n4. Sort output lines alphabetically. If a passenger line and an orphan line share the same starting token (impossible here as 'O' > 'P' is false, wait 'O' < 'P'), sort by the full string.\n   Correction: Sort all output lines lexicographically. Since 'O' comes before 'P', orphans appear first if they exist.\n   Actually, let's specify order explicitly to be simple: Output all ORPHAN lines first (sorted by cabin id ascending), then all PASS lines (sorted by name ascending).\n\nOutput Format:\nORPHAN cabin <id>\n...\nPASS <name> cabin <cabin> deck <deck>\n...\n\nExpected data results:\n- Cabin 6 is in cabins but has no passenger -> ORPHAN\n- Cabin 12 is in passengers but not in cabins -> This is a missing cabin. The prompt says 'ids missing from either table are reported explicitly'.\n  Let's re-read carefully: 'each output line combines one id's fields from both tables, and ids missing from either table are reported explicitly'.\n  My previous logic missed 'missing cabin' for passengers.\n  Revised Logic:\n  1. Find all unique IDs involved (union of passenger.cabin and cabin.id).\n  2. For each ID in ascending order:\n     - If ID exists in both: Output \"MATCH <id> <passenger_name> <cabin_deck> <cabin_status>\"\n     - If ID exists only in passengers: Output \"MISSING_CABIN <id> <passenger_name>\"\n     - If ID exists only in cabins: Output \"MISSING_PASSENGER <id> <cabin_deck> <cabin_status>\"\n\n  Let's use this revised logic for the prompt.\n  Data IDs involved: 5, 8, 12 (from passengers), 5, 6, 8 (from cabins).\n  Unique IDs sorted: 5, 6, 8, 12.\n  ID 5: In both. Match.\n  ID 6: In cabins only. Missing Passenger.\n  ID 8: In both. Match.\n  ID 12: In passengers only. Missing Cabin.\n\n  Output Format:\n  MATCH <id> <name> <deck> <status>\n  MISSING_PASSENGER <id> <deck> <status>\n  MISSING_CABIN <id> <name>\n\n  Sorted by ID ascending.",
+   "expected_stdout": "MATCH 5 Alice 2 occupied\nMATCH 5 Charlie 2 occupied\nMISSING_PASSENGER 6 2 free\nMATCH 8 Bob 3 occupied\nMISSING_CABIN 12 Dana\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small tables of records, written out in the statement, joined on an integer id (orders by customer number, readings by sensor number): each output line combines one id's fields from both tables, and ids missing from either table are reported explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f2_20261103_0122",
+   "title": "Ferry Terminal Passenger Fare Lookup",
+   "prompt": "A small ferry terminal sells tickets by route code and records passenger names for boarding. You are given two small tables.\n\nFirst, a table of route fares. Each entry has a route code and a fare in dollars:\n- Route code 'N1' has fare 8.50\n- Route code 'S2' has fare 6.75\n- Route code 'E3' has fare 12.00\n- Route code 'W4' has fare 9.25\n\nSecond, a table of passengers. Each entry has a passenger ID and a name:\n- Passenger ID '101' is named 'Alice'\n- Passenger ID '102' is named 'Bob'\n- Passenger ID '103' is named 'Carla'\n- Passenger ID '104' is named 'Dmitri'\n\nA short boarding list pairs a passenger ID with the route they bought:\n- Passenger 101 bought route N1\n- Passenger 102 bought route S2\n- Passenger 103 bought route E3\n- Passenger 104 bought route N1\n- Passenger 105 bought route W4\n- Passenger 101 bought route X9\n\nWrite a program that prints one line for each boarding entry, in the order given above.\n\nIf both the passenger ID and the route code are found in their respective tables, print exactly:\n<name> - $<fare with two decimal places>\nwhere <name> is the passenger name and <fare> is the route fare printed with exactly two digits after the decimal point.\n\nIf the passenger ID is not in the passenger table, print exactly:\nUNKNOWN PASSENGER - $<fare with two decimal places>\n\nIf the route code is not in the route table, print exactly:\n<name> - FARE NOT FOUND\n\nIf both are missing, print exactly:\nUNKNOWN PASSENGER - FARE NOT FOUND\n\nPrint exactly one line per boarding entry, with no extra spaces and no blank lines.",
+   "expected_stdout": "Alice - $8.50\nBob - $6.75\nCarla - $12.00\nDmitri - $8.50\nUNKNOWN PASSENGER - $9.25\nAlice - FARE NOT FOUND\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "lookups and joins between two small fixed tables keyed by name or code (prices by product, owners by id), reporting missing keys explicitly, in a stated output order",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f2-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0248",
+   "title": "Lighthouse Window Light Paths",
+   "prompt": "A lighthouse has a triangular window grid with 6 rows. Row r (counting from 0 at the top) has r+1 panes. Light enters at the top pane and at each step moves down-left or down-right to a pane in the next row. The panes at row 3 position 1 and row 4 position 3 are cracked and light cannot pass through them (positions are counted from 0 at the left of each row).\n\nWrite a program that counts how many distinct paths carry light from the top pane to any pane in the bottom row (row 5) without passing through a cracked pane.\n\nOutput exactly one line:\nLightPaths: <count>\n\nReplace <count> with the integer number of valid paths.",
+   "expected_stdout": "LightPaths: 12\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "table-based dynamic programming (counting ways, best totals, reachability) with small fixed inputs",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f1_20261103_0061",
+   "title": "Weather Station Sensor Order",
+   "prompt": "A weather station has 4 sensor slots in a row that must be filled with these sensors: Temperature, Humidity, Wind, Temperature. Two Temperature sensors are identical.\n\nWrite a program that prints every distinct arrangement of the 4 sensors across the slots, one per line, then prints the count.\n\nOutput format:\n- Print each arrangement as its sensor names separated by a single space, e.g. \"Humidity Temperature Temperature Wind\".\n- Print arrangements in lexicographic order.\n- After all arrangement lines, print one line of the form:\n  Distinct arrangements: N\nwhere N is the count.\n\nThere should be no trailing spaces on any line.",
+   "expected_stdout": "Humidity Temperature Temperature Wind\nHumidity Temperature Wind Temperature\nHumidity Wind Temperature Temperature\nTemperature Humidity Temperature Wind\nTemperature Humidity Wind Temperature\nTemperature Temperature Humidity Wind\nTemperature Temperature Wind Humidity\nTemperature Wind Humidity Temperature\nTemperature Wind Temperature Humidity\nWind Humidity Temperature Temperature\nWind Temperature Humidity Temperature\nWind Temperature Temperature Humidity\nDistinct arrangements: 12\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "small combinatorics and recursion (generating or counting arrangements of a few items)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f1-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0504",
+   "title": "Warehouse Aisle Stacking Ways",
+   "prompt": "A warehouse stacks boxes in a single aisle. The aisle has 5 slots in a row, numbered 1 through 5. Boxes come in three sizes: Small (S), Medium (M), and Large (L). A box can be placed in a slot only if the slot is empty and the size rules are satisfied:\n\n- Small boxes can go in any empty slot.\n- Medium boxes can go in slot 2, 3, or 4 only.\n- Large boxes can go in slot 3 only.\n- At most one Large box is used in total.\n\nCount the number of ways to fill all 5 slots (each slot gets exactly one box) satisfying the rules. Two arrangements are different if any slot has a different size.\n\nAlso count how many of those full arrangements place a Large box in slot 3.\n\nPrint exactly two lines (no trailing spaces):\nFullArrangements=<integer>\nWithLarge=<integer>",
+   "expected_stdout": "FullArrangements=12\nWithLarge=4\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "table-based dynamic programming (counting ways, best totals, reachability) with small fixed inputs",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0598",
+   "title": "Music Playlist Play Count Sort",
+   "prompt": "A music playlist app is showing a list of songs ranked by how many times each song was played this month. The songs were recorded in the order they were added to the playlist.\n\nSongs and play counts:\n- Sunset Drive: 34\n- Midnight Rain: 51\n- Golden Hour: 34\n- Paper Boats: 12\n- Neon Lights: 51\n- Quiet Storm: 27\n- City Sunrise: 40\n- Glass Ocean: 19\n\nOutput one line per song in order from highest play count to lowest. Each line should have the song title, a colon, a space, the play count, a space, and the word `plays`. Example format: `City Sunrise: 40 plays`.\n\nIf two songs have the same play count, output them in the order they appear in the list above. Output exactly 8 lines. No trailing spaces.",
+   "expected_stdout": "Midnight Rain: 51 plays\nNeon Lights: 51 plays\nCity Sunrise: 40 plays\nSunset Drive: 34 plays\nGolden Hour: 34 plays\nQuiet Storm: 27 plays\nGlass Ocean: 19 plays\nPaper Boats: 12 plays\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "sorting and selection written by hand (insertion, selection, counting sort; ranking with ties)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0056",
+   "title": "Garden Fence Post Colorings",
+   "prompt": "A gardener paints fence posts in a row. There are 5 posts. She has 3 colors available: Red (R), Green (G), Blue (B). A coloring is valid if:\n- No two adjacent posts have the same color.\n- The first post (leftmost) is Red.\n- The last post (rightmost) is not Blue.\n\nWrite a program that prints:\n- Line 1: \"Valid colorings: N\" where N is the number of valid colorings.\n- Line 2: \"5th coloring: <colors>\" showing the 5th valid coloring when all valid colorings are listed in lexicographic order (by color letter: B < G < R), with each color letter separated by a single space.\n- Line 3: \"Color of post 3: C\" where C is the color letter of post 3 in the 5th coloring.\n- Line 4: \"Color of post 5: C\" where C is the color letter of post 5 in the 5th coloring.\n- Line 5: \"Green count: G\" where G is the number of posts painted Green in the 5th coloring.\n\nOutput exactly 5 lines with no trailing spaces.",
+   "expected_stdout": "Valid colorings: 11\n5th coloring: R B R B R\nColor of post 3: R\nColor of post 5: R\nGreen count: 0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "small combinatorics and recursion (generating or counting arrangements of a few items)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0305",
+   "title": "Train Network Signal Status",
+   "prompt": "A train network dispatcher monitors signals via a JSON object. Keys are signal IDs, and values are either integers (delay minutes) or booleans (green_light status). Missing keys imply 0 delay or red light (false).\n\nInput JSON:\n{\n  \"sig_01\": 15,\n  \"sig_02\": true,\n  \"sig_03\": 5,\n  \"sig_04\": false,\n  \"sig_05\": 20,\n  \"sig_06\": true,\n  \"sig_07\": 10\n}\n\nTask:\n1. List every key present in the input JSON in the exact order they appear.\n2. For each key, determine its type: 'Int' for numbers, 'Bool' for booleans.\n3. Calculate the total delay minutes from all integer values.\n4. Count the number of signals showing green (true booleans).\n\nOutput Format:\nPrint one line per signal in input order: <key>: <Type>\nThen print two summary lines:\nTotal Delay: <int>\nGreen Signals: <int>",
+   "expected_stdout": "sig_01: Int\nsig_02: Bool\nsig_03: Int\nsig_04: Bool\nsig_05: Int\nsig_06: Bool\nsig_07: Int\nTotal Delay: 50\nGreen Signals: 2\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON object given inline whose keys are not known in advance: listing every key in document order with its value's type or total, and treating a missing list as empty",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_keys"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_1459",
+   "title": "Bakery Order Delivery Zone Totals",
+   "prompt": "You are computing delivery totals for a bakery. You have the following JSON document:\n\n{\n  \"zones\": {\n    \"north\": 3.00,\n    \"south\": 2.50,\n    \"east\": 4.00,\n    \"west\": 3.50\n  },\n  \"orders\": [\n    {\"id\": 1, \"zone\": \"north\", \"items\": 2, \"value\": 18.50},\n    {\"id\": 2, \"zone\": \"south\", \"items\": 1, \"value\": 6.25},\n    {\"id\": 3, \"zone\": \"east\", \"items\": 4, \"value\": 32.00},\n    {\"id\": 4, \"zone\": \"north\", \"items\": 3, \"value\": 24.75},\n    {\"id\": 5, \"zone\": \"west\", \"items\": 2, \"value\": 15.00},\n    {\"id\": 6, \"zone\": \"central\", \"items\": 1, \"value\": 9.99}\n  ]\n}\n\nFor each order, the delivery fee comes from the zones map keyed by zone; if the zone is not in the map, the fee is 0.00. The order total is value plus fee. Print exactly the following lines (no trailing spaces, each Real printed with exactly 2 decimal places):\n\nZone fees:\nnorth: 3.00\nsouth: 2.50\neast: 4.00\nwest: 3.50\nOrder totals:\n1: 21.50\n2: 8.75\n3: 36.00\n4: 27.75\n5: 18.50\n6: 9.99\nGrand total: NN.NN\nUnknown zone orders: 1\n\nWhere the first four lines after \"Zone fees:\" list every zone in the map in the order given, the next six lines list each order id and its total, the Grand total line is the sum of all order totals, and the last line counts orders whose zone is not in the zones map.",
+   "expected_stdout": "Zone fees:\nnorth: 3.00\nsouth: 2.50\neast: 4.00\nwest: 3.50\nOrder totals:\n1: 21.50\n2: 8.75\n3: 36.00\n4: 27.75\n5: 18.50\n6: 9.99\nGrand total: 122.49\nUnknown zone orders: 1\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "processing a small JSON document given inline (nested objects and arrays; totals, lookups with defaults, filtering, missing keys)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0212",
+   "title": "Bike-Share Station Names",
+   "prompt": "A bike-share system needs to export station names to a JSON array. The station names are provided as an array of 4 strings in the code. \n\nThe strings are:\n1. \"Central Park\"\n2. \"12th St & 5th Ave\"\n3. \"St. John's\" (Contains an apostrophe, no escape needed)\n4. \"Path A\\\\B\" (Contains a literal backslash between A and B)\n\nGenerate a JSON array containing these four strings in the given order. \nThe output must be a single line formatted exactly as: [\"<string1>\",\"<string2>\",\"<string3>\",\"<string4>\"]\nRemember to escape backslashes as \\\\ and double quotes as \\\" if they appear in the source strings. In this case, only the backslash in the fourth string requires escaping in the JSON output (resulting in Path A\\\\B inside the JSON string value).",
+   "expected_stdout": "[\"Central Park\",\"12th St & 5th Ave\",\"St. John's\",\"Path A\\\\B\"]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "producing JSON text from strings given in the statement that contain double quotes, backslashes or line breaks, each one escaped as a JSON string value, in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "json_escape"
+   ],
+   "source_batch": "fl12b-20261212",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  }
+ ]
+}

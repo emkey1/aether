@@ -1,0 +1,117 @@
+{
+ "version": 1,
+ "description": "frozen tasks tuned failed unguided",
+ "tasks": [
+  {
+   "id": "dst_fl12_20261212_0063_fix",
+   "title": "Lighthouse Keeper Shifts",
+   "prompt": "You are auditing the lighthouse keeper shifts. The data is a fixed array of records, each containing a keeper's name (Text), the number of night shifts worked (Int), and the number of safety checks performed (Int).\n\nThe 10 records, one per line:\n\n{name: \"Alice\", nightShifts: 10, safetyChecks: 25}\n{name: \"Bob\", nightShifts: 5, safetyChecks: 10}\n{name: \"Charlie\", nightShifts: 0, safetyChecks: 0}\n{name: \"Diana\", nightShifts: 8, safetyChecks: 20}\n{name: \"Eve\", nightShifts: 12, safetyChecks: 30}\n{name: \"Frank\", nightShifts: 7, safetyChecks: 14}\n{name: \"Grace\", nightShifts: 9, safetyChecks: 27}\n{name: \"Henry\", nightShifts: 6, safetyChecks: 12}\n{name: \"Ivy\", nightShifts: 11, safetyChecks: 33}\n{name: \"Jack\", nightShifts: 4, safetyChecks: 8}\n\nDefine a helper function that computes a derived 'reliability score' for each keeper: the number of safety checks divided by the number of night shifts, formatted as a Real with 2 decimal places. If a keeper has 0 night shifts, the score is 0.00.\n\nRank the keepers by their reliability score in descending order. If two keepers have the same score, break the tie by sorting their names in ascending alphabetical order.\n\nPrint the ranked list. Each line should contain the keeper's name, a colon, a space, and then the formatted reliability score. Ensure there are no trailing spaces.",
+   "expected_stdout": "Grace: 3.00\nIvy: 3.00\nAlice: 2.50\nDiana: 2.50\nEve: 2.50\nBob: 2.00\nFrank: 2.00\nHenry: 2.00\nJack: 2.00\nCharlie: 0.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking fixed records that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "fixed_from": "dst_fl12_20261212_0063",
+   "fix": "statement: the records it describes were not listed (data taken from the program that froze the output)",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12_20261212_0065_fix",
+   "title": "Fitness Log Effort",
+   "prompt": "An athlete's fitness log contains a fixed array of workout records. Each record includes the workout type (Text), calories burned (Int), and minutes spent (Int).\n\nThe 10 records, one per line:\n\n{workoutType: \"Running\", calories: 300, minutes: 30}\n{workoutType: \"Cycling\", calories: 400, minutes: 40}\n{workoutType: \"Swimming\", calories: 250, minutes: 25}\n{workoutType: \"Yoga\", calories: 100, minutes: 60}\n{workoutType: \"Weightlifting\", calories: 200, minutes: 40}\n{workoutType: \"HIIT\", calories: 350, minutes: 20}\n{workoutType: \"Walking\", calories: 150, minutes: 30}\n{workoutType: \"Pilates\", calories: 120, minutes: 45}\n{workoutType: \"Boxing\", calories: 450, minutes: 30}\n{workoutType: \"Rowing\", calories: 300, minutes: 25}\n\nDefine a helper function that computes a derived 'efficiency rate' for each workout: calories burned divided by minutes spent. Format the result as a Real with 2 decimal places. If minutes spent is 0, the rate is 0.00.\n\nRank the workouts by their efficiency rate in descending order (highest first). If two workouts have the same rate, break the tie by sorting their workout types in ascending alphabetical order.\n\nPrint the ranked list. Each line should contain the workout type, a colon, a space, and then the formatted efficiency rate. Ensure there are no trailing spaces.",
+   "expected_stdout": "HIIT: 17.50\nBoxing: 15.00\nRowing: 12.00\nCycling: 10.00\nRunning: 10.00\nSwimming: 10.00\nWalking: 5.00\nWeightlifting: 5.00\nPilates: 2.67\nYoga: 1.67\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking fixed records that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "fixed_from": "dst_fl12_20261212_0065",
+   "fix": "statement: the records it describes were not listed (data taken from the program that froze the output)",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12_20261212_0066_fix",
+   "title": "Marathon Bib Analysis",
+   "prompt": "A marathon organizer has a fixed array of participant records. Each record contains the bib number (Int), the name (Text), and the total finish time in minutes (Int).\n\nThe 5 records, one per line:\n\n{bib: 101, name: \"Alice\", minutes: 300}\n{bib: 102, name: \"Bob\", minutes: 306}\n{bib: 103, name: \"Charlie\", minutes: 309}\n{bib: 0, name: \"Zoe\", minutes: 100}\n{bib: 101, name: \"Anna\", minutes: 300}\n\nDefine a helper function that computes a derived 'pace score' for each participant: the total finish time divided by the bib number. Format the result as a Real with 2 decimal places. If the bib number is 0, the score is 0.00.\n\nRank the participants by their pace score in ascending order (lowest first). If two participants have the same score, break the tie by sorting their names in ascending alphabetical order.\n\nPrint the ranked list. Each line should contain the participant's name, a colon, a space, and then the formatted pace score. Ensure there are no trailing spaces.",
+   "expected_stdout": "Zoe: 0.00\nAlice: 2.97\nAnna: 2.97\nBob: 3.00\nCharlie: 3.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking fixed records that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "fixed_from": "dst_fl12_20261212_0066",
+   "fix": "statement: the records it describes were not listed (data taken from the program that froze the output)",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_fl12b_20261212_0206_fix",
+   "title": "Mountain Hut Supply Load",
+   "prompt": "A mountain hut receives 8 supply crates. Each crate record contains: crate_code (Text), supply_type (Text), weight_kg (Int), and volume_liters (Int).\n\nThe 8 records, one per line:\n\n{crate_code: \"C001\", supply_type: \"Food\", weight_kg: 100, volume_liters: 50}\n{crate_code: \"C002\", supply_type: \"Fuel\", weight_kg: 80, volume_liters: 40}\n{crate_code: \"C003\", supply_type: \"Equipment\", weight_kg: 120, volume_liters: 60}\n{crate_code: \"C004\", supply_type: \"Food\", weight_kg: 90, volume_liters: 45}\n{crate_code: \"C005\", supply_type: \"Fuel\", weight_kg: 70, volume_liters: 35}\n{crate_code: \"C006\", supply_type: \"Equipment\", weight_kg: 110, volume_liters: 55}\n{crate_code: \"C007\", supply_type: \"Food\", weight_kg: 85, volume_liters: 42}\n{crate_code: \"C008\", supply_type: \"Fuel\", weight_kg: 75, volume_liters: 37}\n\nThe density score is calculated as (weight_kg / volume_liters), rounded to 2 decimal places and printed with exactly 2 decimal places. Rank the crates by density score in descending order. If two crates have the same density score, rank them by crate_code in ascending alphabetical order. Print exactly 8 lines. Each line must follow the format: \"crate_code:supply_type:density\". No trailing spaces.",
+   "expected_stdout": "C008:Fuel:2.03\nC007:Food:2.02\nC001:Food:2.00\nC002:Fuel:2.00\nC003:Equipment:2.00\nC004:Food:2.00\nC005:Fuel:2.00\nC006:Equipment:2.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ],
+   "source_batch": "fl12b-20261212",
+   "fixed_from": "dst_fl12b_20261212_0206",
+   "fix": "statement: the 8 crates were not listed (data taken from the program that froze the output); densities printed with exactly 2 decimals",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "coded"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0039_fix",
+   "title": "Warehouse Pallet Tag Parser",
+   "prompt": "A warehouse uses pallet tags of the form: `ZONE=Aisle=3|Bay=12|Level=2|Weight=450.5`. Each tag is one line of text. The following 6 tags are recorded:\n\nZONE=Aisle=3|Bay=12|Level=2|Weight=450.5\nZONE=Aisle=1|Bay=7|Level=1|Weight=210.0\nZONE=Aisle=3|Bay=4|Level=3|Weight=380.75\nZONE=Aisle=2|Bay=12|Level=2|Weight=150.25\nZONE=Aisle=3|Bay=12|Level=1|Weight=500.0\nZONE=Aisle=1|Bay=7|Level=3|Weight=95.5\n\nWrite a program that, for each tag, extracts the Aisle, Bay, Level and Weight values. Then compute the total weight of all pallets in Aisle 3, the total weight of all pallets in Bay 12, and the number of pallets on Level 3.\n\nOutput exactly 6 lines in this format (no trailing spaces):\n\nAisle 3 total: 1331.25\nBay 12 total: 1100.75\nLevel 3 count: 2\nHeaviest pallet: 500.00\nLightest pallet: 95.50\nAverage weight: 297.83\n\nAll Real values must be printed with exactly 2 decimal places.",
+   "expected_stdout": "Aisle 3 total: 1331.25\nBay 12 total: 1100.75\nLevel 3 count: 2\nHeaviest pallet: 500.00\nLightest pallet: 95.50\nAverage weight: 297.83\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "parsing simple line-based text formats given inline (key=value lines, commands, fixed-width fields)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "fixed_from": "dst_f3_20261103_0039",
+   "fix": "statement: its format block showed \"Level 3 count: 3\"; the data gives 2",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  },
+  {
+   "id": "dst_f3_20261103_0542_fix",
+   "title": "Chess Club Membership Dues Report",
+   "prompt": "A chess club tracks its members. Each record has: name (Text), years as member (Int), and annual dues paid this year (Real, in dollars):\n\n- \"Alice\", 5, 60.00\n- \"Bob\", 2, 45.00\n- \"Carla\", 8, 60.00\n- \"Dev\", 1, 30.00\n- \"Elena\", 3, 45.00\n- \"Frank\", 6, 60.00\n\nDues rules: members with 5 or more years should pay 60.00; fewer than 5 years should pay 45.00; 1 year or fewer should pay 30.00. When more than one rule matches, the last one listed applies.\n\nWrite a program that:\n1. Prints each member who has paid less than the expected amount, one line each, in list order: <name> underpaid <expected - paid> (difference with 2 decimal places).\n2. Prints the total dues collected: Total collected: <sum> (2 decimal places).\n3. Prints the number of underpaid members: Underpaid count: <n>\n\nNo trailing spaces.",
+   "expected_stdout": "Total collected: 300.00\nUnderpaid count: 0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "records and aggregation over a fixed list of items (totals, ranking, grouping by a key, filtering)",
+   "achievability": "python-agreed-candidate",
+   "source_batch": "f3-20261103",
+   "fixed_from": "dst_f3_20261103_0542",
+   "fix": "statement: the dues rules now say which applies when two match, as the frozen output does",
+   "filter": {
+    "model": "tuned",
+    "first_attempt": "wrong"
+   }
+  }
+ ]
+}
