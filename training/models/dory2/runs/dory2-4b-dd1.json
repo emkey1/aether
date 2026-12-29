@@ -728,7 +728,7 @@
   },
   "release": {
    "date": "2026-12-29",
-   "visibility": "private",
+   "visibility": "public since 2026-12-29 (uploaded and verified private first)",
    "merged": {
     "repo": "emkey1/Dory2.0-4B-Aether",
     "commit": "fd0eb6d4",
