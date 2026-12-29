@@ -722,9 +722,27 @@
     }
    },
    "dd1_first_answers_in_aether": 116,
-   "cause": "already in dory2-4b-v1: 14 of 14 first answers of its core suite so far (vLLM, loops 4) were Aether too, so depth distillation did not bring it",
+   "cause": "already in dory2-4b-v1: 78 of its first 89 answers (six suites, the sixth partly run; vLLM, loops 4) were Aether too, so depth distillation did not bring it",
    "plain_requests": "six requests in ordinary words (three Python, one JavaScript, two general) were answered normally by dd1 and v1; a spot check, not a score",
    "reading": "the fine-tune has largely lost Python in the benchmark's prompt format; the 220 Python training records did not prevent it. Disclosed on both cards."
+  },
+  "release": {
+   "date": "2026-12-29",
+   "visibility": "private",
+   "merged": {
+    "repo": "emkey1/Dory2.0-4B-Aether",
+    "commit": "fd0eb6d4",
+    "files": 10,
+    "model.safetensors_sha256": "31f3b601db47b33bd005c8a574ac2dddf57221ae6a3cb38c030c16dcb5a55091"
+   },
+   "gguf": {
+    "repo": "emkey1/Dory2.0-4B-Aether-GGUF",
+    "commit": "9f6e7ec9",
+    "files": 4,
+    "q4_k_m_sha256": "de33fe3e7fcac3273a4c26d15f6d535b5434323ca1c7344ab408588f42ad7c4c"
+   },
+   "checks": "hf_release.py verify passed for both; a fresh download of each matched every hash, was served with its card's settings at loops 4, solved 3 of 3 smoke tasks and answered one plain Aether request correctly",
+   "cards": "training/config/hf_release/README.dory2.merged.md, README.dory2.gguf.md"
   }
  },
  "reading_deeper_loops": {
