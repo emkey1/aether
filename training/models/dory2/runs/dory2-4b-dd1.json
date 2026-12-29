@@ -641,6 +641,90 @@
     }
    },
    "reading": "4-bit and 16-bit are level at loops 4 (88 first each; 104 and 100 after repair), inside the board's noise of about 7 tasks"
+  },
+  "python_check": {
+   "date": "2026-12-29",
+   "what": "the 126 tasks asked for in Python 3 (the harness's Python baseline prompt, laid out like the Aether one), up to two repairs, bf16 GGUF, loops 4, llama.cpp, one machine",
+   "base": {
+    "first": 67,
+    "final": 84,
+    "per_suite_first_final": {
+     "v2_pos": [
+      21,
+      26
+     ],
+     "hard_v2": [
+      0,
+      0
+     ],
+     "hard_nontoon": [
+      2,
+      3
+     ],
+     "cs": [
+      14,
+      17
+     ],
+     "frontier": [
+      12,
+      13
+     ],
+     "frontier_algo": [
+      7,
+      12
+     ],
+     "frontier_spec": [
+      4,
+      5
+     ],
+     "sealed_toon": [
+      7,
+      8
+     ]
+    }
+   },
+   "dd1": {
+    "first": 10,
+    "final": 27,
+    "per_suite_first_final": {
+     "v2_pos": [
+      4,
+      7
+     ],
+     "hard_v2": [
+      0,
+      0
+     ],
+     "hard_nontoon": [
+      0,
+      1
+     ],
+     "cs": [
+      6,
+      14
+     ],
+     "frontier": [
+      0,
+      1
+     ],
+     "frontier_algo": [
+      0,
+      3
+     ],
+     "frontier_spec": [
+      0,
+      1
+     ],
+     "sealed_toon": [
+      0,
+      0
+     ]
+    }
+   },
+   "dd1_first_answers_in_aether": 116,
+   "cause": "already in dory2-4b-v1: 14 of 14 first answers of its core suite so far (vLLM, loops 4) were Aether too, so depth distillation did not bring it",
+   "plain_requests": "six requests in ordinary words (three Python, one JavaScript, two general) were answered normally by dd1 and v1; a spot check, not a score",
+   "reading": "the fine-tune has largely lost Python in the benchmark's prompt format; the 220 Python training records did not prevent it. Disclosed on both cards."
   }
  },
  "reading_deeper_loops": {
