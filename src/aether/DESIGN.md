@@ -679,7 +679,7 @@ The expected tooling story includes:
 - AST dump support,
 - bytecode dump support,
 - reuse of existing build/test conventions,
-- eventual standard library support under `lib/aether/`,
+- eventually a standard library written in Aether (there is none yet),
 - future editor support once syntax is stable.
 
 Aether should feel like a first-class PSCAL front end operationally, not like a

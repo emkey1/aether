@@ -285,7 +285,8 @@ not a scoreboard entry.
 
 When a model fails a task (any variant; `none` and `card` failures are the most
 informative about priors), triage the failing generation
-(`tools/none_fail_detail.py <eval>.json none`) into one of two buckets:
+(`tools/aether_failure_histogram.py <eval>.json --doc none --by-construct --examples 2`) into one of two
+buckets:
 
 1. **Wrong prior** — the model wrote something reasonable from another language
    that Aether rejects (`return`, `elif`, `xs.push(v)`, a bracket-indexed tuple
@@ -621,7 +622,7 @@ A builtin is recognized and executed through *separate* mechanisms. **All five
 sites in the table below live in the `pscal-core` dependency**, not this repo; the
 Aether-side surface alias and type/effect inference live in
 `src/aether/ast_prepasses.c` / `ast_parser.c` and `src/aether/semantic.c`, so adding a model-facing
-builtin usually spans two repos:
+builtin usually spans two repos. These are pscal-core's files:
 
 | Site | File | Purpose | Symptom if you forget it |
 |------|------|---------|--------------------------|
@@ -642,7 +643,7 @@ registered in `populateBuiltinRegistry` (where `max`/`min` live as `"Max"`/`"Min
 matches a `"clamp"` or `"Clamp"` registration equally).
 
 A builtin added from an `ext_builtins` category with `registerVmBuiltin(name,
-handler, kind, display, effect_mask)` (the modern helpers in
+handler, kind, display, effect_mask)` (the modern helpers in pscal-core's
 `src/ext_builtins/strings/stdlib.c`) gets sites 3 and 4 and its `--deny`/FX-001
 effect class from that one call, and needs no header declaration; it still
 needs site 5 when a front end indexes or slices its result (`upper(t)[0]`
@@ -673,7 +674,7 @@ Paths are tagged by repo: unmarked = **this repo** (`emkey1/aether`);
 | Understand the *vision* / phases | `src/aether/DESIGN.md` |
 | *Write* Aether (reference) | `docs/aether_for_llms_and_others.md` (and the medium and small guides); what is accepted: `docs/aether_spec.md` |
 | Run the KPI benchmark | `tools/aether_doc_bench.py` (variants `full`/`medium`/`small`/`card`/`none`, `--python-baseline`; KPIs in §3.1) |
-| Triage a `none` failure | *(umbrella)* `tools/none_fail_detail.py <eval>.json none` |
+| Triage a `none` failure | `tools/aether_failure_histogram.py <eval>.json --doc none --by-construct` |
 | See the surface↔backend alias lowering | `src/aether/ast_prepasses.c` (pre-passes) + `src/aether/ast_parser.c` |
 | Find Aether-only behavior forks | grep `FRONTEND_KIND_AETHER` |
 | Add/modify a builtin | *(pscal-core)* `src/backend_ast/builtin.{c,h}`, `src/ast/ast.c` (+ Aether surface in `src/aether/`) — see [§8](#8-anatomy-of-a-builtin-worked-example-clamp) |

@@ -39,6 +39,7 @@ Usage:
   --update    rewrite .out, .rc and .codes from this build and print each
               change as a diff for review (.err stays hand-written)
 Exit status: 0 all passed, 1 a fixture failed, 2 setup error.
+TEST_TIMEOUT: the seconds a program may take (default 60).
 """
 import argparse
 import difflib
@@ -53,7 +54,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 FX = os.path.join(REPO, "tests", "fx")
-TIMEOUT = 60
+TIMEOUT = float(os.environ.get("TEST_TIMEOUT") or 60)
 TAG = re.compile(r"\[([A-Z]{2,10}-\d{3})\]")
 RUNTIME_TAG = re.compile(r"\b(AETH-RUNTIME-[A-Z0-9-]+)\b")
 
@@ -163,7 +164,7 @@ def check(name, aether, work, update):
     rc, out, err = run([aether, "--no-cache"] + flags + [local], stdin, cwd, env)
     problems, diffs = [], []
     if rc == "timeout":
-        return "FAIL", [f"no exit within {TIMEOUT} s"], []
+        return "FAIL", [f"no exit within {TIMEOUT:g} s"], []
     if rc != want_rc:
         problems.append(f"exit {rc}, want {want_rc}")
     if want_out is not None:

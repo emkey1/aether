@@ -1,0 +1,5 @@
+// `List[List[Int]]`: the hint wrote `List[]`, which is no type either.
+fn main() -> Void {
+    let grid: List[List[Int]] = [[1], [2, 3]];
+    fx { println(grid[1][0]); }
+}

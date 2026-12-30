@@ -1,0 +1,5 @@
+// Swift's `[[Int]]` was "fixed-size array types are not supported", with `Int[]` as the way out.
+fn total(rows: [[Int]]) -> Int { ret rows[0][0]; }
+fn main() -> Void {
+    fx { println(total([[1]])); }
+}

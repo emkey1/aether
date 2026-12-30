@@ -237,7 +237,7 @@ model's suites.
 ## cs-aug4-matched guided board (local cohort)
 
 **Corpus/suite:** No corpus (in-context, untrained) — same 8-model cohort as
-[the `cs-aug4` fine-tuned board](aether_specialization_findings.md#cs-aug4-current-primary-board):
+[the `cs-aug4` fine-tuned board](aether_specialization_findings.md#cs-aug4-superseded-by-cs-aug20):
 `deepseek6.7b`, `qwen3-8b-nothink`, `qwen35-9b`, `qwen25-14b`, `mistral24b`,
 `qwen36-27b`, `qwen3-coder30b-a3b`, `qwen36-35b-a3b`, plus two cloud reference models
 (`gemini-2.5-flash`, `gemini-2.5-flash-lite`). Task suite `tasks_v2_pos.json` /
@@ -345,7 +345,7 @@ on host-b.
 | `deepseek6.7b`† | 8/5/14/0 | — |
 
 *Cells are Compiled/Correct/Retried/Fixed (overlapping tallies, not a
-partition), same convention as [the fine-tuned board](aether_specialization_findings.md#cs-aug4-current-primary-board):
+partition), same convention as [the fine-tuned board](aether_specialization_findings.md#cs-aug4-superseded-by-cs-aug20):
 Compiled = ran rc 0; Correct = exact stdout (bold = perfect score); Retried =
 needed ≥2 attempts; Fixed = a repair turned a failure into a pass.
 †`deepseek6.7b-base`'s full guide is omitted (context ceiling, see above), not

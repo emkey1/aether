@@ -1,0 +1,5 @@
+// Java's `List<Map<String, Integer>>`: the hint left `Integer` as it was.
+fn main() -> Void {
+    let rows: List<Map<String, Integer>> = [];
+    fx { println(length(rows)); }
+}

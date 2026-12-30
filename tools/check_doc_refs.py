@@ -19,7 +19,9 @@ and pscal-core -- git abbreviates the umbrella's larger history to that length,
 the others to 7) is counted as skipped, not failed.
 
 Placeholders fail outside fenced code: `<sha>`, `<hash>`, `<commit>`, `<rev>`,
-`XXXXXXX` (7+ X), and `TBD` on a line about commits or pins.
+`XXXXXXX` (7+ X), and `TBD` on a line about commits or pins. A page that shows
+the form of a command or a version line has its placeholder in the allowlist,
+as `FILE:<sha>`.
 
 A shallow aether checkout cannot answer the question, so the run is skipped
 (exit 77) there. When rea or pscal-core is missing or shallow, a reference that
@@ -155,7 +157,8 @@ def main():
         print(f"SKIP: {root} is a shallow clone; fetch full history to check references")
         return 77
 
-    repos = [("aether", root),
+    own = "aether" if root == REPO else os.path.basename(root)
+    repos = [(own, root),
              ("rea", os.environ.get("AETHER_REA_DIR") or os.path.join(root, "external", "rea")),
              ("pscal-core", os.environ.get("AETHER_PSCAL_CORE_DIR")
               or os.path.join(root, "external", "pscal-core"))]
@@ -170,7 +173,7 @@ def main():
         repos.append((name, path))
     usable, incomplete, notes = [], [], []
     for name, path in repos:
-        if name == "aether" or own_checkout(path):
+        if path == root or own_checkout(path):
             usable.append((name, path))
             if is_shallow(path):
                 incomplete.append(f"{name} (shallow)")
@@ -199,7 +202,8 @@ def main():
             if in_fence:  # a usage template such as `git show <sha>` is not a placeholder
                 continue
             for m in PLACEHOLDER.finditer(line):
-                placeholders.append((rel, no, m.group(0), line))
+                if f"{rel}:{m.group(0)}" not in allowed:
+                    placeholders.append((rel, no, m.group(0), line))
             if TBD.search(line) and VOCAB.search(line):
                 placeholders.append((rel, no, "TBD", line))
         for no, tok, line in candidates(text):

@@ -1,0 +1,5 @@
+// `Vec<HashMap<String, Vec<i32>>>`: every part in Aether's words.
+fn size(rows: Vec<HashMap<String, Vec<i32>>>) -> Int { ret length(rows); }
+fn main() -> Void {
+    fx { println(size([])); }
+}

@@ -1,0 +1,5 @@
+// A list of Aether's own arrays: `List[Int[]]` is `Int[][]`.
+fn size(rows: List[Int[]]) -> Int { ret length(rows); }
+fn main() -> Void {
+    fx { println(size([])); }
+}

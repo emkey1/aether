@@ -3278,6 +3278,7 @@ static bool aetherAtMapTypeName(AetherParser *p) {
            aetherPeekTokenAt(p, 2).type != REA_TOKEN_RIGHT_BRACKET;
 }
 
+static const char *aetherBoxedTypeWord(const char *w, int len);
 static const char *aetherForeignTypeWord(const char *w, int len);
 
 /* Another language's map type (`Dict[str, int]`, `HashMap<..>`, `Map<..>`,
@@ -3501,6 +3502,7 @@ static AST *aetherParseMapType(AetherParser *p, char **outName) {
 }
 
 static const char *aetherForeignTypeWord(const char *w, int len);
+static bool aetherForeignType(const char **at, char *out, size_t size, int depth);
 static void aetherGoCallsInHint(char *buf, size_t n);
 static bool aetherGoDeclValue(const char *v, const char *nm, int nl, char *out, size_t n);
 static bool aetherGoTupleDeclHint(const char *rhs, const char *names, char *hint, size_t n);
@@ -3537,6 +3539,18 @@ static bool aetherReportBracketType(AetherParser *p) {
                  "`[%.*s]` is not an Aether type: an array is `T[]`, and an array element cannot be a tuple.",
                  (int)(c - ts), ts);
         aetherTupleRecordHint(ts, "`Pair[]` here", hint, sizeof(hint));
+        reportAetherAstErrorWithCode(p->current.line, "TYPE-002", detail, hint);
+        p->hadError = true;
+        return true;
+    }
+    if (*c == '[') { // `[[Int]]`
+        const char *end = p->current.start;
+        char type[120], detail[260], hint[300];
+        if (!aetherForeignType(&end, type, sizeof(type), 0) || end - p->current.start > 120) return false;
+        while (end[-1] == ' ' || end[-1] == '\t') end--;
+        snprintf(detail, sizeof(detail), "`%.*s` is not an Aether type: a list's type is the type of its values and then `[]`.",
+                 (int)(end - p->current.start), p->current.start);
+        snprintf(hint, sizeof(hint), "write `%s` where the type goes, for example `let xs: %s = [];`.", type, type);
         reportAetherAstErrorWithCode(p->current.line, "TYPE-002", detail, hint);
         p->hadError = true;
         return true;
@@ -12025,14 +12039,14 @@ static const char *aetherJavaType(const char *s, char *out, size_t n, int depth)
     int len = (int)(c - s);
     if (len <= 0 || len >= 40 || isdigit((unsigned char)s[0]) || depth > 3) return NULL;
     static const struct { const char *w; const char *a; } kBoxed[] = {
-        { "Integer", "Int" }, { "Long", "Int" }, { "Short", "Int" }, { "Byte", "Int" }, { "Double", "Real" },
-        { "Float", "Real" }, { "Boolean", "Bool" }, { "Character", "Text" }, { "void", "Void" }, { "Void", "Void" },
+        { "void", "Void" }, { "Void", "Void" },
         /* `StringBuilder sb = new StringBuilder();` was told `let sb: StringBuilder = ...;` */
         { "StringBuilder", "Text" }, { "StringBuffer", "Text" },
         /* C++'s `auto n = 3;`: no type to name, `let n = 3;`. */
         { "auto", "" },
     };
     const char *a = aetherForeignTypeWord(s, len);
+    if (!a) a = aetherBoxedTypeWord(s, len);
     for (size_t i = 0; !a && i < sizeof(kBoxed) / sizeof(kBoxed[0]); i++)
         if ((int)strlen(kBoxed[i].w) == len && strncmp(s, kBoxed[i].w, (size_t)len) == 0) a = kBoxed[i].a;
     char base[96];
@@ -22610,9 +22624,65 @@ static bool aetherTextIsFunctionType(const char *c) {
     return c[0] == '-' && c[1] == '>';
 }
 
+static const char *const kForeignLists[] = {"List", "Array", "Vec", "Vector", "Seq", "Slice", "list", "array", NULL};
+
+static bool aetherIsWordOf(const char *word, int length, const char *const *words) {
+    while (*words && ((int)strlen(*words) != length || strncmp(*words, word, (size_t)length) != 0)) words++;
+    return *words != NULL;
+}
+
+/* The type at `*at` in Aether's words, whatever lists and maps it is made of: `List<List<int>>` is `Int[][]`,
+ * `Vec<HashMap<String, i32>>` is `Map[Text, Int][]` and Swift's `[[Int]]` is `Int[][]`. `*at` ends behind it.
+ * False when the text is no such type. */
+static bool aetherForeignType(const char **at, char *out, size_t size, int depth) {
+    static const char *const maps[] = {"Map", "map", "Dict", "dict", "Dictionary", "HashMap", "TreeMap", NULL};
+    const char *c = *at;
+    char first[120], second[120];
+    while (*c == ' ' || *c == '\t' || *c == '&') c++;
+    int n = 0, length;
+    while (isalnum((unsigned char)c[n]) || c[n] == '_') n++;
+    bool brackets = c[0] == '[' && c[1] != ']';
+    bool map = n > 0 && aetherIsWordOf(c, n, maps);
+    bool list = c[0] == '[' || (n > 0 && aetherIsWordOf(c, n, kForeignLists));
+    bool holds = brackets || c[n] == '<' || (c[n] == '[' && c[n + 1] != ']');
+    if (depth > 6) return false;
+    if (c[0] == '[' && c[1] == ']') {
+        c += 2;
+        if (!aetherForeignType(&c, first, sizeof(first), depth + 1)) return false;
+        length = snprintf(out, size, "%s[]", first);
+    } else if (holds && (map || list)) {
+        char close = c[n] == '<' ? '>' : ']';
+        c += n + 1;
+        if (!aetherForeignType(&c, first, sizeof(first), depth + 1)) return false;
+        if (*c == (brackets ? ':' : ',') && (brackets || map)) {
+            map = true;
+            c++;
+            if (!aetherForeignType(&c, second, sizeof(second), depth + 1)) return false;
+        } else if (map) {
+            return false;
+        }
+        if (*c++ != close) return false;
+        length = map ? snprintf(out, size, "Map[%s, %s]", strcmp(first, "Int") == 0 ? "Int" : "Text", second)
+                     : snprintf(out, size, "%s[]", first);
+    } else {
+        if (holds || !isalpha((unsigned char)c[0])) return false;
+        const char *word = aetherForeignTypeWord(c, n);
+        if (!word) word = aetherBoxedTypeWord(c, n);
+        length = word ? snprintf(out, size, "%s", word) : snprintf(out, size, "%.*s", n, c);
+        c += n;
+    }
+    for (; c[0] == '[' && c[1] == ']'; c += 2, length += 2) {
+        if ((size_t)length + 3 > size) return false;
+        memcpy(out + length, "[]", 3);
+    }
+    while (*c == ' ' || *c == '\t') c++;
+    *at = c;
+    return (size_t)length < size;
+}
+
 /* `[]Int`, `List<Int>`, `Array[Int]`: another language's list type. */
 static bool aetherRejectForeignListType(AetherParser *p) {
-    static const char *const names[] = {"List", "Array", "Vec", "Vector", "Seq", "Slice", "list", "array", NULL};
+    const char *const *names = kForeignLists;
     const char *at = p->current.start;
     if (!at || p->forwardScan) return false;
     /* Rust's `Option<Player>` and `Result<i32, String>`, "missing operator or
@@ -22698,11 +22768,13 @@ static bool aetherRejectForeignListType(AetherParser *p) {
     if (!inner || !isalpha((unsigned char)*inner)) return false;
     int n = 0;
     while (isalnum((unsigned char)inner[n]) || inner[n] == '_') n++;
-    char hint[120];
+    char hint[160], type[120];
     /* `Vec<i32>` was told `i32[]`, a type Aether does not have (a model
-     * tester's Rust series, checked ahead of round 485). */
+     * tester's Rust series, checked ahead of round 485), and `List[List[Int]]` `List[]`. */
     const char *elem = aetherForeignTypeWord(inner, n);
-    if (elem)
+    if (aetherForeignType(&at, type, sizeof(type), 0))
+        snprintf(hint, sizeof(hint), "write `%s`.", type);
+    else if (elem)
         snprintf(hint, sizeof(hint), "write `%s[]`.", elem);
     else
         snprintf(hint, sizeof(hint), "write `%.*s[]`.", n > 50 ? 50 : n, inner);
@@ -23177,6 +23249,18 @@ static void aetherInstrumentCost(AetherParser *p, AST *block, const char *fnName
  * rea's parseFunctionDecl does for class methods. */
 /* A type name of another language or Aether's own, and its Aether spelling:
  * `string` -> `Text`, `int` -> `Int`. NULL when `w` is not one. */
+/* Java's classes for its simple types. */
+static const char *aetherBoxedTypeWord(const char *w, int len) {
+    static const struct { const char *word; const char *aether; } kTypes[] = {
+        { "Integer", "Int" }, { "Long", "Int" }, { "Short", "Int" }, { "Byte", "Int" }, { "Double", "Real" },
+        { "Float", "Real" }, { "Boolean", "Bool" }, { "Character", "Text" },
+    };
+    for (size_t i = 0; i < sizeof(kTypes) / sizeof(kTypes[0]); i++)
+        if ((int)strlen(kTypes[i].word) == len && strncmp(w, kTypes[i].word, (size_t)len) == 0)
+            return kTypes[i].aether;
+    return NULL;
+}
+
 static const char *aetherForeignTypeWord(const char *w, int len) {
     static const struct { const char *word; const char *aether; } kTypes[] = {
         { "string", "Text" }, { "str", "Text" }, { "String", "Text" }, { "Text", "Text" }, { "char", "Text" },

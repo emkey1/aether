@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-30-1
+
+The front end on `1.22-dev`, with the pscal-core and rea pins of the same day; not a release.
+
+- **Hints for lists of lists and of maps**: for `List[List[Int]]`, `Vec<Vec<i32>>` and `List<Map<String, Integer>>` the
+  hint wrote `List[]`, `Vec[]` and `Map[]`, which are no types either, and for Swift's `[[Int]]` it spoke of arrays of a
+  fixed size. It writes the whole type in Aether's words now, `Int[][]` and `Map[Text, Int][]`
+  (`list_of_*_type_fail`, `vec_of_vecs_param_fail` and `swift_nested_list_type_fail` in `tests/fx/diag`).
+- **A name that a module looks for in itself**, as `Counter.first()` inside `mod Counter` without such a function, ended
+  the program with exit status 1 and no message. It is SCOPE-001 with the module's file and line.
+- **A record with more than 255 fields**: an array behind the 255th was set up in another field, so `length()`
+  refused it and a write to it stopped the program.
+- **`--help` and `--version`** work as in PSCAL's other programs, also as `-h` and `-v`, and an option that `aether`
+  doesn't know gives two lines, not the whole help. A bytecode file saved by an older version (`.pbc`) must be
+  compiled again.
+- **A server on a Mac** was ended by a client that hung up before the first answer to it. `socketsend` gives -1 then,
+  as on Linux.
+- The manual says which memory a program gives back by itself, and what `dispose` is for.
+
 ## 2026-12-28-2
 
 The front end on `1.22-dev`, with the pscal-core and rea pins that hold the step limit; not a release.

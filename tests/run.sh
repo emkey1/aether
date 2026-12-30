@@ -119,6 +119,7 @@ TUPLE_ARRAY_ITEM_PASS_FIXTURE="$TESTS_DIR/tuple_array_item_pass.aether"
 TUPLE_POST_PASS_FIXTURE="$TESTS_DIR/tuple_post_pass.aether"
 ARRAY_APPEND_PASS_FIXTURE="$TESTS_DIR/dynamic_array_append_pass.aether"
 ARRAY_FIELD_INDEX_PASS_FIXTURE="$TESTS_DIR/array_field_index_pass.aether"
+WIDE_RECORD_ARRAY_FIELD_PASS_FIXTURE="$TESTS_DIR/wide_record_array_field_pass.aether"
 ARRAY_LITERAL_AFTER_LOOP_PASS_FIXTURE="$TESTS_DIR/array_literal_after_loop_pass.aether"
 CONTINUE_LOOP_VAR_REUSE_PASS_FIXTURE="$TESTS_DIR/continue_loop_var_reuse_pass.aether"
 EXTENSION_CALL_ALIAS_PASS_FIXTURE="$TESTS_DIR/extension_call_alias_pass.aether"
@@ -172,6 +173,7 @@ STRING_EQ_ALIAS_PASS_FIXTURE="$TESTS_DIR/string_eq_alias_pass.aether"
 MODULE_IMPORT_PASS_FIXTURE="$TESTS_DIR/module_import_pass.aether"
 MODULE_PURE_EXPORT_DIRECT_PASS_FIXTURE="$TESTS_DIR/module_pure_export_direct_pass.aether"
 MODULE_SUPPORT_FIXTURE="$TESTS_DIR/module_math"
+MODULE_OWN_UNKNOWN_FAIL_FIXTURE="$TESTS_DIR/module_own_unknown_fail.aether"
 MODULE_CONST_SUPPORT_FIXTURE="$TESTS_DIR/module_consts"
 MODULE_CONST_IMPORT_PASS_FIXTURE="$TESTS_DIR/module_const_import_pass.aether"
 MODULE_SHAPES_SUPPORT_FIXTURE="$TESTS_DIR/module_shapes"
@@ -793,6 +795,14 @@ printf '14\n' >$OUT/aether_array_field_index_expected.out
 if ! cmp -s $OUT/aether_array_field_index_expected.out $OUT/aether_array_field_index_pass.out; then
     echo "unexpected array field index output" >&2
     cat $OUT/aether_array_field_index_pass.out >&2
+    exit 1
+fi
+# Arrays behind a record's 255th field: their place needs two bytes (INIT_FIELD_ARRAY16).
+"$AETHER_BIN" --no-cache "$WIDE_RECORD_ARRAY_FIELD_PASS_FIXTURE" >$OUT/aether_wide_record_array_field_pass.out 2>&1 || true
+printf '0 0\n7 0 299 14 two 1.5\n' >$OUT/aether_wide_record_array_field_expected.out
+if ! cmp -s $OUT/aether_wide_record_array_field_expected.out $OUT/aether_wide_record_array_field_pass.out; then
+    echo "unexpected output of the record with 300 fields and arrays behind them" >&2
+    cat $OUT/aether_wide_record_array_field_pass.out >&2
     exit 1
 fi
 # Regression: an array literal with a variable (not constant) element, in a
@@ -2432,6 +2442,18 @@ if ! LC_ALL=C sort $OUT/aether_par_stdout_lines_pass.out | cmp -s - $OUT/aether_
     fi
 elif [ "$PAR_STDOUT_LINES_XFAIL" = 1 ]; then
     echo "[xpass] par_stdout_lines_pass: no torn line this run; if vmBuiltinWrite is line-atomic now, set PAR_STDOUT_LINES_XFAIL to 0" >&2
+fi
+
+# A name that a module looks for in itself and doesn't have: an error with its file and
+# line. It was status 1 without a message.
+if "$AETHER_BIN" --no-cache "$MODULE_OWN_UNKNOWN_FAIL_FIXTURE" >$OUT/aether_module_own_unknown_fail.out 2>&1; then
+    echo "expected SCOPE-001 for a module's own unknown name but program succeeded" >&2
+    exit 1
+fi
+if ! grep -q "Counter.aether:3: \[SCOPE-001\] identifier 'Counter.first' not in scope" $OUT/aether_module_own_unknown_fail.out; then
+    echo "missing SCOPE-001 for a name that a module doesn't have" >&2
+    cat $OUT/aether_module_own_unknown_fail.out >&2
+    exit 1
 fi
 
 # SCOPE-001: calling a method that is not defined on a record must fail at compile

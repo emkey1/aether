@@ -1,5 +1,9 @@
 # A native back end: design note
 
+**Built since, as route A.** `--native` and `--build` came with PSCAL V.1R35 (2026-12-18), for every front end: pscal-core
+translates the bytecode to C, as section A below proposes. The [manual](aether_manual.md) has the two options, and
+`Docs/c_backend_scope.md` in the PSCAL umbrella the record of the work. The rest of this page is the proposal as it was.
+
 2026-12-11. Language `2026-12-11-27`, label `1.21-dev`. **A proposal, not adopted:** no decision row covers it, and every pick below is a recommendation until one does. Nothing here changes what programs compile or how they run.
 
 ## The question
@@ -23,12 +27,12 @@ A translator in pscal-core reads a compiled chunk, the same one the cache stores
 
 - **Shape.** Each bytecode routine becomes one C function, and each jump a `goto`.
 - **Stack slots.** They become C locals. This needs the stack depth at every instruction to be fixed at compile time, as a compiler's output normally is; N1 confirms it. The C compiler then keeps the values in registers. The dispatch loop and the stack round trips disappear, the same approach wasm2c takes with WebAssembly, another stack machine.
-- **Opcode bodies are the VM's own.** The translator emits a call to the code the interpreter runs for each opcode, or an inlined copy of it. The arithmetic, type checks, copies and error messages are shared, not written twice. Today those bodies sit in the dispatch loop of `src/vm/vm.c` (16,082 lines). Factoring them out into callable functions is the largest piece of engine work in this route.
-- **Builtins** are called through the VM's own table and signature (`getVmBuiltinHandlerById`), so none is rewritten. A builtin takes a `VM*`, so a native program still creates a VM struct to hold globals, error state and the thread pool. It never runs the interpreter loop.
+- **Opcode bodies are the VM's own.** The translator emits a call to the code the VM runs for each opcode, or an inlined copy of it. The arithmetic, type checks, copies and error messages are shared, not written twice. Today those bodies sit in the dispatch loop of pscal-core's `src/vm/vm.c` (16,082 lines). Factoring them out into callable functions is the largest piece of engine work in this route.
+- **Builtins** are called through the VM's own table and signature (`getVmBuiltinHandlerById`), so none is rewritten. A builtin takes a `VM*`, so a native program still creates a VM struct to hold globals, error state and the thread pool. It never runs the VM's dispatch loop.
 - **Threads and `par`.** `THREAD_CREATE` takes a bytecode entry address. The translator emits a table from entry addresses to native functions, and the thread pool starts native work through `vmTaskCreateNative`, which HTTP async jobs already use.
 - **Run-time errors** keep their text and line numbers: each translated instruction passes its source line to the shared error path.
-- **Mixed mode.** A routine that uses an opcode the translator does not handle yet can stay on the interpreter, which is in the same library. Coverage then grows opcode by opcode, in the order `--dump-bytecode` counts over the corpus give.
-- **What it does not remove.** Values stay 16-byte tagged `Value`s (`src/core/types.h`), and every operation still checks types at run time. The gain is the share of run time spent on dispatch and stack traffic, which nobody has measured (N0).
+- **Mixed mode.** A routine that uses an opcode the translator does not handle yet can stay on the VM, which is in the same library. Coverage then grows opcode by opcode, in the order `--dump-bytecode` counts over the corpus give.
+- **What it does not remove.** Values stay 16-byte tagged `Value`s (pscal-core's `src/core/types.h`), and every operation still checks types at run time. The gain is the share of run time spent on dispatch and stack traffic, which nobody has measured (N0).
 
 ### B. Typed code (later, for speed)
 
@@ -67,7 +71,7 @@ Most of the equivalence test exists already.
   - the 218 replay programs in `tests/replay/`;
   - the examples and the manual's programs.
 - **The lap.** A CTest lap (label `native`) runs it on every commit that touches the translator, and a pin gate includes it.
-- **Interpreter-only features** need a stated answer before the first lap:
+- **Features of the VM only** need a stated answer before the first lap:
   - `--vm-trace-head` and `{trace on}` (VM only);
   - `--check-cost` (needs a native implementation or a stated exclusion);
   - the bytecode cache (native binaries are built on request, not cached by default).

@@ -1,0 +1,5 @@
+// `Vec<Vec<f64>>` as a parameter.
+fn total(rows: Vec<Vec<f64>>) -> Real { ret rows[0][0]; }
+fn main() -> Void {
+    fx { println(total([[1.5]])); }
+}

@@ -1,0 +1,5 @@
+// A list of maps: the hint wrote `Map[]`, an array of a type of that name.
+fn size(rows: List[Map[Text, Int]]) -> Int { ret length(rows); }
+fn main() -> Void {
+    fx { println(size([])); }
+}

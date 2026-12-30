@@ -209,6 +209,7 @@ program, where `args()` returns it (§17). Programs conventionally end in
 
 | Option | Effect |
 |---|---|
+| `-h`, `--help` | print every option |
 | `-v`, `--version` | print the version: `Aether Compiler Version: <date version> (<release label>)` |
 | `--no-run` | compile and check only |
 | `--no-cache` | compile fresh; neither read nor write the bytecode cache |
@@ -226,7 +227,11 @@ program, where `args()` returns it (§17). Programs conventionally end in
 | `--deny LIST` | refuse classes of effects at run time (§21) |
 | `--max-steps N` | stop a program that has not finished after N steps (§21) |
 | `--prune-cache` | delete cache entries whose source file is gone, then exit |
+| `--ext FILE` | load more builtins from a shared library |
 | `--dump-ext-builtins` | list the extended builtins this build registers |
+| `--dump-ast-json` | print the syntax tree as JSON and exit |
+| `--dump-bytecode`, `--dump-bytecode-only` | print the bytecode on standard error, and with the first run the program |
+| `--vm-trace-head=N` | print the first N instructions that run, on standard error |
 
 A `#!` line at the very top of a file is ignored. So with `aether` on your
 `PATH`, a program whose first line is `#!/usr/bin/env aether` runs like any
@@ -1094,6 +1099,52 @@ fn main() -> Void {
 To copy a record, construct a new one from its fields. A record type that
 contains itself (`next: Node`) cannot be compared with `==` (`REC-001`); use
 `same`.
+
+### Records stay until you free them
+
+Texts, arrays and maps are given back when no variable holds them any more. A
+record is not: it stays in memory until the program ends or calls `dispose`.
+Most programs never need to. One that makes records in a long loop, or runs for
+days, disposes of those it is done with:
+
+```aether
+type Point {
+    x: Int = 0;
+    y: Int = 0;
+}
+
+type Leg {
+    from: Point = nil;
+    to: Point = nil;
+}
+
+fn blocks(leg: Leg) -> Int {
+    ret abs(leg.to.x - leg.from.x) + abs(leg.to.y - leg.from.y);
+}
+
+fn main() -> Void {
+    let mut longest: Int = 0;
+    loop i in 0..1000 {
+        let a: Point = new Point { x: i, y: 0 };
+        let b: Point = new Point { x: 0, y: i };
+        let leg: Leg = new Leg { from: a, to: b };
+        longest = max(longest, blocks(leg));
+        dispose(leg);
+        dispose(a);
+        dispose(b);
+    }
+    fx { println("longest: ", longest); }
+}
+```
+
+```text
+longest: 1998
+```
+
+`dispose(r)` frees that record only, not the ones its fields refer to. Every
+variable that referred to it is `nil` afterwards. A field or an array element
+that did is not changed, and using it stops the program ("its target was
+disposed").
 
 ### Arrays of records
 
@@ -2012,6 +2063,8 @@ builtins given bad input, such as unparsable JSON ([§19](#19-toon-and-json)),
 or a missing map key (`AETH-RUNTIME-MAP-KEY`); a `Text` index out of range is
 `ARR-003`, as an array's is. Either way the program stops with exit status 1,
 and the message names the source line (for a contract, the function).
+`PSCAL_VM_DUMP=1` in the environment adds the VM's state at that moment: the
+instructions before the error, and the stack.
 
 What the compiler cannot catch is a program that runs and prints the wrong
 answer. Contracts ([§14](#14-contracts)) are the tool for that: state what a

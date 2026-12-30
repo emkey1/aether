@@ -1,0 +1,8 @@
+// The module calls a function of its own that it doesn't have, by its own name. That ended
+// with status 1 and without a word (2026-12-29).
+use "module_own_unknown_mod/Counter.aether";
+
+fn main() -> Void {
+    fx { println(Counter.start()); }
+    ret;
+}

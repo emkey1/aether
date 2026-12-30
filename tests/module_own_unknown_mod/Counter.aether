@@ -1,0 +1,5 @@
+mod Counter {
+    export fn start() -> Int {
+        ret Counter.first();
+    }
+}
