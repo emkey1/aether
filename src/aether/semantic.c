@@ -28,6 +28,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include "common/name_index.h"
 #include "core/globals.h"
 #include "core/type_registry.h"
 #include "backend_ast/builtin.h"
@@ -2324,12 +2325,14 @@ typedef struct {
     AetherFnHandleSig *items;
     size_t count;
     size_t cap;
+    NameIndex names;
 } AetherFnHandleSigTable;
 
 static void freeFnHandleSigTable(AetherFnHandleSigTable *table) {
     if (!table) return;
     for (size_t i = 0; i < table->count; i++) free(table->items[i].name);
     free(table->items);
+    nameIndexFree(&table->names);
     table->items = NULL;
     table->count = table->cap = 0;
 }
@@ -2337,7 +2340,7 @@ static void freeFnHandleSigTable(AetherFnHandleSigTable *table) {
 static AetherFnHandleSig *findFnHandleSig(const AetherFnHandleSigTable *table, const char *name,
                                           size_t len) {
     if (!table) return NULL;
-    for (size_t i = 0; i < table->count; i++) {
+    for (int i = nameIndexNewest(&table->names, name, len); i >= 0; i = nameIndexOlder(&table->names, i)) {
         if (strlen(table->items[i].name) == len && strncmp(table->items[i].name, name, len) == 0)
             return &table->items[i];
     }
@@ -2438,7 +2441,10 @@ static void collectFnHandleSig(const char *body, const char *end, AetherFnHandle
         table->cap = cap;
     }
     sig.name = dupRange(nameStart, nameEnd);
-    if (!sig.name) return;
+    if (!sig.name || !nameIndexAdd(&table->names, sig.name, strlen(sig.name))) {
+        free(sig.name);
+        return;
+    }
     table->items[table->count++] = sig;
 }
 
@@ -6986,11 +6992,20 @@ static void parWalk(const ParIndex *ix, ParAliases *al, const AST *n) {
 typedef struct {
     const char **names;
     int count, cap;
+    NameIndex index;
 } CaseNameSet;
+
+static void caseSetFree(CaseNameSet *s) {
+    free(s->names);
+    nameIndexFree(&s->index);
+    s->names = NULL;
+    s->count = s->cap = 0;
+}
 
 static void caseSetAdd(CaseNameSet *s, const char *name) {
     if (!name || !*name) return;
-    for (int i = 0; i < s->count; i++)
+    size_t len = strlen(name);
+    for (int i = nameIndexNewest(&s->index, name, len); i >= 0; i = nameIndexOlder(&s->index, i))
         if (strcmp(s->names[i], name) == 0) return;
     if (s->count == s->cap) {
         int ncap = s->cap ? s->cap * 2 : 64;
@@ -6999,19 +7014,19 @@ static void caseSetAdd(CaseNameSet *s, const char *name) {
         s->names = n;
         s->cap = ncap;
     }
-    s->names[s->count++] = name;
+    if (nameIndexAdd(&s->index, name, len)) s->names[s->count++] = name;
 }
 
 /* 1: declared exactly; 0: declared only in another case (*declared set);
  * -1: not declared here at all. */
 static int caseLookup(const CaseNameSet *s, const char *name, size_t len, const char **declared) {
     int found = -1;
-    for (int i = 0; i < s->count; i++) {
+    for (int i = nameIndexNewest(&s->index, name, len); i >= 0; i = nameIndexOlder(&s->index, i)) {
         const char *d = s->names[i];
         if (strlen(d) != len || strncasecmp(d, name, len) != 0) continue;
         if (strncmp(d, name, len) == 0) return 1;
+        if (found < 0) *declared = d; /* The last one declared */
         found = 0;
-        *declared = d;
     }
     return found;
 }
@@ -7168,7 +7183,7 @@ static PSCAL_THREAD_LOCAL CaseNameSet g_declaredValues;
 
 static void aetherForgetDeclaredValues(void) {
     for (int i = 0; i < g_declaredValues.count; i++) free((char *)g_declaredValues.names[i]);
-    free(g_declaredValues.names);
+    caseSetFree(&g_declaredValues);
     memset(&g_declaredValues, 0, sizeof(g_declaredValues));
 }
 
@@ -7192,9 +7207,10 @@ static void aetherValidateNameCase(const AST *root) {
         if (copy) d.values.names[copied++] = copy;
     }
     d.values.count = copied;
+    nameIndexFree(&d.values.index); /* Read as a list from here on */
     g_declaredValues = d.values;
-    free(d.types.names);
-    free(d.funcs.names);
+    caseSetFree(&d.types);
+    caseSetFree(&d.funcs);
 }
 
 /* --------------------------------------------------------------------------
@@ -7459,8 +7475,8 @@ static void bareFieldCheckMethods(const BareFieldIndex *ix, const AST *n) {
                 bareFieldLocals(&locals, n);
                 bareFieldCheckRefs(ix, t, &locals, &reported,
                                    n->type == AST_FUNCTION_DECL ? n->extra : n->right);
-                free(locals.names);
-                free(reported.names);
+                caseSetFree(&locals);
+                caseSetFree(&reported);
                 break;
             }
         }
@@ -7727,7 +7743,7 @@ static void feWalkProgram(const AST *n, const AST **fns, int fnCount) {
             feIndexVars(site->coll, &c.indexVars, false);
             feScan(&c, n);
         }
-        free(c.indexVars.names);
+        caseSetFree(&c.indexVars);
         /* LOOP-002: an assignment to the loop variable that is never read
          * again changes nothing in the collection (see experiment.c). */
         int dead = !c.reported && site->loopVar && strncmp(site->loopVar, "__aether", 8) != 0
@@ -7926,9 +7942,9 @@ static void aetherValidateBareFieldNames(const AST *root) {
     memset(&ix, 0, sizeof(ix));
     bareFieldCollect(&ix, root, false);
     if (ix.count > 0) bareFieldCheckMethods(&ix, root);
-    for (int i = 0; i < ix.count; i++) free(ix.types[i].fields.names);
+    for (int i = 0; i < ix.count; i++) caseSetFree(&ix.types[i].fields);
     free(ix.types);
-    free(ix.globals.names);
+    caseSetFree(&ix.globals);
 }
 
 /* Two functions (or two methods of a type) with one name, or names that
@@ -8008,7 +8024,7 @@ static bool fnHeaderText(const char *src, int line, char *out, size_t n) {
     return true;
 }
 
-static void dupFnCollect(const AST *n, FnDeclSeen **seen, int *count, int *cap) {
+static void dupFnCollect(const AST *n, FnDeclSeen **seen, int *count, int *cap, NameIndex *names) {
     if (!n || astNoRoomFor(n)) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && n->token &&
         n->token->value) {
@@ -8016,8 +8032,11 @@ static void dupFnCollect(const AST *n, FnDeclSeen **seen, int *count, int *cap) 
         if (body) {
             const char *name = n->token->value;
             int line = n->token->line > 0 ? n->token->line : 1;
-            for (int i = 0; i < *count; i++) {
-                if (strcasecmp((*seen)[i].name, name) != 0) continue;
+            int first_seen = -1;
+            for (int i = nameIndexNewest(names, name, strlen(name)); i >= 0; i = nameIndexOlder(names, i))
+                if (strcasecmp((*seen)[i].name, name) == 0) first_seen = i;
+            if (first_seen >= 0) {
+                const int i = first_seen;
                 const char *dot = strrchr(name, '.');
                 const char *kind = dot ? "method" : "function";
                 const char *shown = dot ? dot + 1 : name;
@@ -8064,7 +8083,6 @@ static void dupFnCollect(const AST *n, FnDeclSeen **seen, int *count, int *cap) 
                                  s0, s1, f0, f1);
                 }
                 reportNameCollision(line, detail, hint);
-                break;
             }
             if (*count == *cap) {
                 int ncap = *cap ? *cap * 2 : 32;
@@ -8073,21 +8091,24 @@ static void dupFnCollect(const AST *n, FnDeclSeen **seen, int *count, int *cap) 
                 *seen = grown;
                 *cap = ncap;
             }
+            if (!nameIndexAdd(names, name, strlen(name))) return;
             (*seen)[*count].name = name;
             (*seen)[*count].line = line;
             (*count)++;
         }
     }
-    dupFnCollect(astOwnLeft(n), seen, count, cap);
-    dupFnCollect(n->right, seen, count, cap);
-    dupFnCollect(n->extra, seen, count, cap);
-    for (int i = 0; i < n->child_count; i++) dupFnCollect(n->children[i], seen, count, cap);
+    dupFnCollect(astOwnLeft(n), seen, count, cap, names);
+    dupFnCollect(n->right, seen, count, cap, names);
+    dupFnCollect(n->extra, seen, count, cap, names);
+    for (int i = 0; i < n->child_count; i++) dupFnCollect(n->children[i], seen, count, cap, names);
 }
 
 static void aetherValidateDuplicateFunctions(const AST *root) {
     FnDeclSeen *seen = NULL;
     int count = 0, cap = 0;
-    dupFnCollect(root, &seen, &count, &cap);
+    NameIndex names = {0};
+    dupFnCollect(root, &seen, &count, &cap, &names);
+    nameIndexFree(&names);
     free(seen);
 }
 

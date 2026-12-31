@@ -18,6 +18,7 @@
 #include <strings.h>
 #include <ctype.h>
 
+#include "common/name_index.h"
 #include "core/globals.h"
 #include "core/types.h"
 #include "core/utils.h"
@@ -374,7 +375,7 @@ const char *aetherAgreementName(AetherAgreement a) {
 /* ------------------------------------------------------------------ */
 
 typedef struct { const char *name; const AST *node; const AST *unit; } IndexEntry;
-typedef struct { IndexEntry *items; int count, cap; } Index;
+typedef struct { IndexEntry *items; int count, cap; NameIndex names; } Index;
 
 static PSCAL_THREAD_LOCAL Index g_records;   /* name -> RECORD_TYPE */
 static PSCAL_THREAD_LOCAL Index g_functions; /* name -> FUNCTION_DECL / PROCEDURE_DECL */
@@ -391,6 +392,7 @@ static void indexAdd(Index *ix, const char *name, const AST *node) {
         ix->items = g;
         ix->cap = cap;
     }
+    if (!nameIndexAdd(&ix->names, name, strlen(name))) return;
     ix->items[ix->count].name = name;
     ix->items[ix->count].node = node;
     ix->items[ix->count].unit = g_indexedUnit;
@@ -400,7 +402,7 @@ static void indexAdd(Index *ix, const char *name, const AST *node) {
 static const AST *indexGet(const Index *ix, const char *name) {
     if (!name) return NULL;
     /* Later entries win: a definition follows its forward declaration. */
-    for (int i = ix->count - 1; i >= 0; i--) {
+    for (int i = nameIndexNewest(&ix->names, name, strlen(name)); i >= 0; i = nameIndexOlder(&ix->names, i)) {
         if (strcasecmp(ix->items[i].name, name) == 0) return ix->items[i].node;
     }
     return NULL;
@@ -409,7 +411,7 @@ static const AST *indexGet(const Index *ix, const char *name) {
 /* The one that `unit` declares. Two files may each have a function of one name. */
 static const AST *indexGetIn(const Index *ix, const AST *unit, const char *name) {
     if (!name || !unit) return NULL;
-    for (int i = ix->count - 1; i >= 0; i--) {
+    for (int i = nameIndexNewest(&ix->names, name, strlen(name)); i >= 0; i = nameIndexOlder(&ix->names, i)) {
         if (ix->items[i].unit == unit && strcasecmp(ix->items[i].name, name) == 0) return ix->items[i].node;
     }
     return NULL;
@@ -417,6 +419,7 @@ static const AST *indexGetIn(const Index *ix, const AST *unit, const char *name)
 
 static void indexFree(Index *ix) {
     free(ix->items);
+    nameIndexFree(&ix->names);
     memset(ix, 0, sizeof(*ix));
 }
 

@@ -8,6 +8,7 @@
  */
 
 #include "aether/ast_internal.h"
+#include "common/name_index.h"
 #include "aether/hint_lines.h"
 #include "aether/scala_hints.h"
 #include "aether/vb_hints.h"
@@ -3615,23 +3616,47 @@ bool astBlockHasFallthroughStmt(const AST *block) {
     return false;
 }
 
-/* True if `node`'s subtree declares a function/procedure whose (mangled) name
- * matches `mangled`, case-insensitively (mirroring the compiler's lookup, which
- * lowercases). Used to decide whether a `Type.method` call resolves to a real
- * method. */
-static bool aetherProcDefined(AST *node, const char *mangled) {
-    if (!node || astNoRoomFor(node) || !mangled) return false;
-    if ((node->type == AST_FUNCTION_DECL || node->type == AST_PROCEDURE_DECL) &&
-        node->token && node->token->value &&
-        strcasecmp(node->token->value, mangled) == 0) {
-        return true;
+/* The names of the routines and of the types declared anywhere in a program, with no regard to case. */
+typedef struct {
+    const AST *decls;
+    NameIndex index[2]; /* Routines, types */
+    const char **names[2];
+    int capacity[2];
+} AetherDeclaredNames;
+
+static void noteDeclaredName(AetherDeclaredNames *all, int which, const char *name) {
+    if (all->index[which].count == all->capacity[which]) {
+        int capacity = all->capacity[which] ? all->capacity[which] * 2 : 32;
+        const char **grown = (const char **)realloc(all->names[which], (size_t)capacity * sizeof(*grown));
+        if (!grown) {
+            EXIT_FAILURE_HANDLER();
+            return;
+        }
+        all->names[which] = grown;
+        all->capacity[which] = capacity;
     }
-    AST *c0 = node->child_count > 0 ? node->children[0] : NULL;
-    if (node->left && node->left != c0 && aetherProcDefined(astOwnLeft(node), mangled)) return true;
-    if (node->right && aetherProcDefined(node->right, mangled)) return true;
-    if (node->extra && aetherProcDefined(node->extra, mangled)) return true;
-    for (int i = 0; i < node->child_count; i++) {
-        if (aetherProcDefined(node->children[i], mangled)) return true;
+    all->names[which][all->index[which].count] = name;
+    if (!nameIndexAdd(&all->index[which], name, strlen(name))) EXIT_FAILURE_HANDLER();
+}
+
+static void noteDeclaredNames(AetherDeclaredNames *all, const AST *node) {
+    if (!node || astNoRoomFor(node)) return;
+    if (node->token && node->token->value) {
+        if (node->type == AST_FUNCTION_DECL || node->type == AST_PROCEDURE_DECL) noteDeclaredName(all, 0, node->token->value);
+        if (node->type == AST_TYPE_DECL) noteDeclaredName(all, 1, node->token->value);
+    }
+    const AST *c0 = node->child_count > 0 ? node->children[0] : NULL;
+    if (node->left && node->left != c0) noteDeclaredNames(all, astOwnLeft(node));
+    noteDeclaredNames(all, node->right);
+    noteDeclaredNames(all, node->extra);
+    for (int i = 0; i < node->child_count; i++) noteDeclaredNames(all, node->children[i]);
+}
+
+static bool nameIsDeclared(AetherDeclaredNames *all, int which, const char *name) {
+    if (!all->names[0] && !all->names[1]) noteDeclaredNames(all, all->decls);
+    const NameIndex *index = &all->index[which];
+    for (int i = nameIndexNewest(index, name, strlen(name)); i >= 0; i = nameIndexOlder(index, i)) {
+        if (strcasecmp(all->names[which][i], name) == 0) return true;
     }
     return false;
 }
@@ -3648,25 +3673,6 @@ int aetherFuncBodyLine(const AST *node, const char *name) {
     if (!at) at = aetherFuncBodyLine(node->extra, name);
     for (int i = 0; !at && i < node->child_count; i++) at = aetherFuncBodyLine(node->children[i], name);
     return at;
-}
-
-/* True if `node`'s subtree declares the type `name`: a type that the file being
- * parsed only uses comes from a module parsed before it, and that module's
- * methods are not in this file's tree. */
-static bool aetherTypeDeclaredHere(const AST *node, const char *name) {
-    if (!node || astNoRoomFor(node) || !name) return false;
-    if (node->type == AST_TYPE_DECL && node->token && node->token->value &&
-        strcasecmp(node->token->value, name) == 0) {
-        return true;
-    }
-    const AST *c0 = node->child_count > 0 ? node->children[0] : NULL;
-    if (node->left && node->left != c0 && aetherTypeDeclaredHere(astOwnLeft(node), name)) return true;
-    if (node->right && aetherTypeDeclaredHere(node->right, name)) return true;
-    if (node->extra && aetherTypeDeclaredHere(node->extra, name)) return true;
-    for (int i = 0; i < node->child_count; i++) {
-        if (aetherTypeDeclaredHere(node->children[i], name)) return true;
-    }
-    return false;
 }
 
 /* True if a module loaded before this file has the method `Type.member`. */
@@ -3720,7 +3726,7 @@ bool aetherAccessorField(AST *rec, const char *member, char *field, size_t n, bo
  *     an ancestor under a different mangling, so skip to stay safe;
  *   - a matching field is left alone (not our concern here);
  *   - only single-dot names (the `Type.method` mangling) are considered. */
-int aetherCheckMemberCalls(AST *node, AST *decls) {
+static int checkMemberCalls(AST *node, AetherDeclaredNames *declared) {
     if (!node || astNoRoomFor(node)) return 0;
     int errs = 0;
     if (node->type == AST_PROCEDURE_CALL && node->token && node->token->value) {
@@ -3744,9 +3750,9 @@ int aetherCheckMemberCalls(AST *node, AST *decls) {
                 /* `use "shapes"; use "stock";`: stock's `r.area()` on shapes' Rect was
                  * "not defined on type 'Rect'", and ran with the two `use`s swapped. */
                 if (rec && rec->type == AST_RECORD_TYPE && rec->extra == NULL &&
-                    (aetherTypeDeclaredHere(decls, typeName) || !aetherMethodRegistered(name)) &&
-                    !aetherProcDefined(decls, name) &&
-                    !aetherProcDefined(decls, member) &&
+                    (nameIsDeclared(declared, 1, typeName) || !aetherMethodRegistered(name)) &&
+                    !nameIsDeclared(declared, 0, name) &&
+                    !nameIsDeclared(declared, 0, member) &&
                     !aetherRecordHasField(rec, member)) {
                     const char *path = aetherSemanticGetSourcePath();
                     int line = node->token->line > 0 ? node->token->line : 1;
@@ -3797,11 +3803,21 @@ int aetherCheckMemberCalls(AST *node, AST *decls) {
         }
     }
     AST *c0 = node->child_count > 0 ? node->children[0] : NULL;
-    if (node->left && node->left != c0) errs += aetherCheckMemberCalls(astOwnLeft(node), decls);
-    if (node->right) errs += aetherCheckMemberCalls(node->right, decls);
-    if (node->extra) errs += aetherCheckMemberCalls(node->extra, decls);
+    if (node->left && node->left != c0) errs += checkMemberCalls(astOwnLeft(node), declared);
+    if (node->right) errs += checkMemberCalls(node->right, declared);
+    if (node->extra) errs += checkMemberCalls(node->extra, declared);
     for (int i = 0; i < node->child_count; i++) {
-        errs += aetherCheckMemberCalls(node->children[i], decls);
+        errs += checkMemberCalls(node->children[i], declared);
+    }
+    return errs;
+}
+
+int aetherCheckMemberCalls(AST *node, AST *decls) {
+    AetherDeclaredNames declared = {.decls = decls};
+    int errs = checkMemberCalls(node, &declared);
+    for (int which = 0; which < 2; which++) {
+        nameIndexFree(&declared.index[which]);
+        free(declared.names[which]);
     }
     return errs;
 }

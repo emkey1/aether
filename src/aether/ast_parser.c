@@ -413,32 +413,54 @@ typedef struct {
 } AetherCallSurfaceEntry;
 
 static PSCAL_THREAD_LOCAL AetherNodePtrSet g_aetherFxBlocks;
-static PSCAL_THREAD_LOCAL struct { AetherFnPurityEntry *items; size_t count; size_t cap; } g_aetherFnPurity;
-typedef struct { char **items; size_t count; size_t cap; } AetherNameList;
+static PSCAL_THREAD_LOCAL NameIndex g_aetherFxBlockIndex;
+
+/* The lists below are asked about each node of a kind, so they are indexed by the node's address. The first item for
+ * `node`, or -1; an item begins with its node. */
+static int nodePlace(const NameIndex *index, const void *items, size_t size, const AST *node) {
+    int place = -1;
+    for (int i = nameIndexNewest(index, (const char *)&node, sizeof(node)); i >= 0; i = nameIndexOlder(index, i)) {
+        if (*(const AST *const *)((const char *)items + (size_t)i * size) == node) place = i;
+    }
+    return place;
+}
+#define NODE_PLACE(list, node) nodePlace(&(list).index, (list).items, sizeof((list).items[0]), node)
+#define INDEX_NODE(index, node) nameIndexAdd(&(index), (const char *)&(node), sizeof(node))
+static PSCAL_THREAD_LOCAL struct { AetherFnPurityEntry *items; size_t count; size_t cap; NameIndex index; } g_aetherFnPurity;
+
+static AetherFnPurityEntry *fnPurityEntry(const char *name) {
+    const NameIndex *index = &g_aetherFnPurity.index;
+    for (int i = nameIndexNewest(index, name, strlen(name)); i >= 0; i = nameIndexOlder(index, i)) {
+        if (strcmp(g_aetherFnPurity.items[i].name, name) == 0) return &g_aetherFnPurity.items[i];
+    }
+    return NULL;
+}
+
+typedef struct { char **items; size_t count; size_t cap; NameIndex index; } AetherNameList;
 static PSCAL_THREAD_LOCAL AetherNameList g_aetherTopLevelFns; /* of every file parsed */
 /* Those of the file being parsed, and the functions it imports (D110). Another
  * file's `fn upper` does not take the builtin away from this one. */
 static PSCAL_THREAD_LOCAL AetherNameList g_aetherFileFns;
 static PSCAL_THREAD_LOCAL AetherNameList g_aetherFileImports;
 static PSCAL_THREAD_LOCAL int g_aetherParsingFile = 0;
-static PSCAL_THREAD_LOCAL struct { AetherCallSurfaceEntry *items; size_t count; size_t cap; } g_aetherCallSurfaces;
-static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; } g_aetherSynthesized;
+static PSCAL_THREAD_LOCAL struct { AetherCallSurfaceEntry *items; size_t count; size_t cap; NameIndex index; } g_aetherCallSurfaces;
+static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; NameIndex index; } g_aetherSynthesized;
 /* AST_VAR_DECL nodes whose type the author actually wrote (`let x: Int = ...`),
  * as opposed to an inferred `let x = ...`. NARROW-001 needs the distinction and
  * cannot get it from the node: an inferred binding whose initializer mentions
  * variables still carries the wrong var_type during semantic analysis, so it
  * looks Int-declared when it will in fact resolve to Real. Only a declaration
  * the author typed can contradict its initializer. */
-static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; } g_aetherExplicitTypedDecls;
+static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; NameIndex index; } g_aetherExplicitTypedDecls;
 /* Upper-bound expressions of `loop i in a..b`. Lowering turns the bound into
  * the right operand of the loop's `i < b` test, where it reads like any other
  * comparison; the type oracle (types.c) needs to tell the two apart. */
-static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; } g_aetherRangeBounds;
+static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; NameIndex index; } g_aetherRangeBounds;
 /* The element `let` a lowered `loop x in xs` declares: its type is the
  * collection's, written nowhere on the loop's own line (see semantic.c). */
-static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; } g_aetherLoopElemDecls;
+static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; NameIndex index; } g_aetherLoopElemDecls;
 /* `loop x in COLL` walked in place (LOOP-001, D86). */
-static PSCAL_THREAD_LOCAL struct { AetherForeachSite *items; size_t count; size_t cap; } g_aetherForeachSites;
+static PSCAL_THREAD_LOCAL struct { AetherForeachSite *items; size_t count; size_t cap; NameIndex index; } g_aetherForeachSites;
 
 void aetherAstRegisterFxBlock(const AST *block, int line) {
     if (!block) return;
@@ -451,6 +473,7 @@ void aetherAstRegisterFxBlock(const AST *block, int line) {
         g_aetherFxBlocks.items = grown;
         g_aetherFxBlocks.cap = newCap;
     }
+    if (!INDEX_NODE(g_aetherFxBlockIndex, block)) return;
     g_aetherFxBlocks.items[g_aetherFxBlocks.count].node = block;
     g_aetherFxBlocks.items[g_aetherFxBlocks.count].line = line;
     g_aetherFxBlocks.count++;
@@ -458,29 +481,23 @@ void aetherAstRegisterFxBlock(const AST *block, int line) {
 
 int aetherAstNodeIsFxBlock(const AST *node) {
     if (!node) return 0;
-    for (size_t i = 0; i < g_aetherFxBlocks.count; i++) {
-        if (g_aetherFxBlocks.items[i].node == node) return 1;
-    }
-    return 0;
+    return nodePlace(&g_aetherFxBlockIndex, g_aetherFxBlocks.items, sizeof(g_aetherFxBlocks.items[0]), node) >= 0;
 }
 
 int aetherAstFxBlockLine(const AST *node) {
     if (!node) return 0;
-    for (size_t i = 0; i < g_aetherFxBlocks.count; i++) {
-        if (g_aetherFxBlocks.items[i].node == node) return g_aetherFxBlocks.items[i].line;
-    }
-    return 0;
+    int i = nodePlace(&g_aetherFxBlockIndex, g_aetherFxBlocks.items, sizeof(g_aetherFxBlocks.items[0]), node);
+    return i >= 0 ? g_aetherFxBlocks.items[i].line : 0;
 }
 
 void aetherAstRegisterFunctionPurity(const char *name, int isPure) {
     if (!name || !*name) return;
-    for (size_t i = 0; i < g_aetherFnPurity.count; i++) {
-        if (strcmp(g_aetherFnPurity.items[i].name, name) == 0) {
-            /* Re-registration (forward-scan pre-pass + real pass): keep the
-             * latest annotation state. */
-            g_aetherFnPurity.items[i].isPure = isPure;
-            return;
-        }
+    AetherFnPurityEntry *known = fnPurityEntry(name);
+    if (known) {
+        /* Re-registration (forward-scan pre-pass + real pass): keep the
+         * latest annotation state. */
+        known->isPure = isPure;
+        return;
     }
     if (g_aetherFnPurity.count == g_aetherFnPurity.cap) {
         size_t newCap = g_aetherFnPurity.cap ? g_aetherFnPurity.cap * 2 : 16;
@@ -492,7 +509,10 @@ void aetherAstRegisterFunctionPurity(const char *name, int isPure) {
     }
     {
         char *copy = strdup(name);
-        if (!copy) return;
+        if (!copy || !nameIndexAdd(&g_aetherFnPurity.index, copy, strlen(copy))) {
+            free(copy);
+            return;
+        }
         g_aetherFnPurity.items[g_aetherFnPurity.count].name = copy;
         g_aetherFnPurity.items[g_aetherFnPurity.count].isPure = isPure;
         g_aetherFnPurity.items[g_aetherFnPurity.count].returnsReal = 0;
@@ -506,67 +526,41 @@ void aetherAstRegisterFunctionPurity(const char *name, int isPure) {
  * signature; this reuses whichever entry they just created. */
 void aetherAstRegisterFunctionReturnsReal(const char *name, int returnsReal) {
     if (!name || !*name) return;
-    for (size_t i = 0; i < g_aetherFnPurity.count; i++) {
-        if (strcmp(g_aetherFnPurity.items[i].name, name) == 0) {
-            g_aetherFnPurity.items[i].returnsReal = returnsReal;
-            return;
-        }
-    }
-    aetherAstRegisterFunctionPurity(name, 0);
-    for (size_t i = 0; i < g_aetherFnPurity.count; i++) {
-        if (strcmp(g_aetherFnPurity.items[i].name, name) == 0) {
-            g_aetherFnPurity.items[i].returnsReal = returnsReal;
-            return;
-        }
-    }
+    if (!fnPurityEntry(name)) aetherAstRegisterFunctionPurity(name, 0);
+    AetherFnPurityEntry *entry = fnPurityEntry(name);
+    if (entry) entry->returnsReal = returnsReal;
 }
 
 int aetherAstLookupFunctionReturnsReal(const char *name, int *returnsReal) {
     if (!name) return 0;
-    for (size_t i = 0; i < g_aetherFnPurity.count; i++) {
-        if (strcmp(g_aetherFnPurity.items[i].name, name) == 0) {
-            if (returnsReal) *returnsReal = g_aetherFnPurity.items[i].returnsReal;
-            return 1;
-        }
-    }
-    return 0;
+    const AetherFnPurityEntry *entry = fnPurityEntry(name);
+    if (entry && returnsReal) *returnsReal = entry->returnsReal;
+    return entry != NULL;
 }
 
 void aetherAstRegisterFunctionDisplayName(const char *name, const char *displayName) {
     if (!name || !displayName) return;
-    for (size_t i = 0; i < g_aetherFnPurity.count; i++) {
-        if (strcmp(g_aetherFnPurity.items[i].name, name) == 0) {
-            free(g_aetherFnPurity.items[i].displayName);
-            g_aetherFnPurity.items[i].displayName = strdup(displayName);
-            return;
-        }
-    }
+    AetherFnPurityEntry *entry = fnPurityEntry(name);
+    if (!entry) return;
+    free(entry->displayName);
+    entry->displayName = strdup(displayName);
 }
 
 const char *aetherAstFunctionDisplayName(const char *name) {
     if (!name) return name;
-    for (size_t i = 0; i < g_aetherFnPurity.count; i++) {
-        if (strcmp(g_aetherFnPurity.items[i].name, name) == 0) {
-            return g_aetherFnPurity.items[i].displayName ? g_aetherFnPurity.items[i].displayName
-                                                         : name;
-        }
-    }
-    return name;
+    const AetherFnPurityEntry *entry = fnPurityEntry(name);
+    return entry && entry->displayName ? entry->displayName : name;
 }
 
 int aetherAstLookupFunctionPurity(const char *name, int *isPure) {
     if (!name) return 0;
-    for (size_t i = 0; i < g_aetherFnPurity.count; i++) {
-        if (strcmp(g_aetherFnPurity.items[i].name, name) == 0) {
-            if (isPure) *isPure = g_aetherFnPurity.items[i].isPure;
-            return 1;
-        }
-    }
-    return 0;
+    const AetherFnPurityEntry *entry = fnPurityEntry(name);
+    if (entry && isPure) *isPure = entry->isPure;
+    return entry != NULL;
 }
 
 static int nameListHas(const AetherNameList *list, const char *name) {
-    for (size_t i = 0; i < list->count; i++) {
+    for (int i = nameIndexNewest(&list->index, name, strlen(name)); i >= 0; i = nameIndexOlder(&list->index, i)) {
         if (strcmp(list->items[i], name) == 0) return 1;
     }
     return 0;
@@ -583,7 +577,10 @@ static void nameListAdd(AetherNameList *list, const char *name) {
     }
     {
         char *copy = strdup(name);
-        if (!copy) return;
+        if (!copy || !nameIndexAdd(&list->index, copy, strlen(copy))) {
+            free(copy);
+            return;
+        }
         list->items[list->count++] = copy;
     }
 }
@@ -591,6 +588,7 @@ static void nameListAdd(AetherNameList *list, const char *name) {
 static void nameListFree(AetherNameList *list) {
     for (size_t i = 0; i < list->count; i++) free(list->items[i]);
     free(list->items);
+    nameIndexFree(&list->index);
     list->items = NULL;
     list->count = list->cap = 0;
 }
@@ -674,7 +672,10 @@ void aetherAstRegisterCallSurfaceName(const AST *call, const char *surfaceName) 
     }
     {
         char *copy = strdup(surfaceName);
-        if (!copy) return;
+        if (!copy || !INDEX_NODE(g_aetherCallSurfaces.index, call)) {
+            free(copy);
+            return;
+        }
         g_aetherCallSurfaces.items[g_aetherCallSurfaces.count].node = call;
         g_aetherCallSurfaces.items[g_aetherCallSurfaces.count].surface = copy;
         g_aetherCallSurfaces.count++;
@@ -683,12 +684,8 @@ void aetherAstRegisterCallSurfaceName(const AST *call, const char *surfaceName) 
 
 const char *aetherAstCallSurfaceName(const AST *call) {
     if (!call) return NULL;
-    for (size_t i = 0; i < g_aetherCallSurfaces.count; i++) {
-        if (g_aetherCallSurfaces.items[i].node == call) {
-            return g_aetherCallSurfaces.items[i].surface;
-        }
-    }
-    return NULL;
+    int i = NODE_PLACE(g_aetherCallSurfaces, call);
+    return i >= 0 ? g_aetherCallSurfaces.items[i].surface : NULL;
 }
 
 typedef struct {
@@ -697,7 +694,7 @@ typedef struct {
     char *surface;
 } AetherLineAliasEntry;
 
-static PSCAL_THREAD_LOCAL struct { AetherLineAliasEntry *items; size_t count; size_t cap; } g_aetherLineAliases;
+static PSCAL_THREAD_LOCAL struct { AetherLineAliasEntry *items; size_t count; size_t cap; NameIndex index; } g_aetherLineAliases;
 
 void aetherAstRegisterAliasAtLine(int line, const char *canonical, const char *surface) {
     if (line <= 0 || !canonical || !*canonical || !surface || !*surface) return;
@@ -712,7 +709,7 @@ void aetherAstRegisterAliasAtLine(int line, const char *canonical, const char *s
     {
         char *canonCopy = strdup(canonical);
         char *surfCopy = strdup(surface);
-        if (!canonCopy || !surfCopy) {
+        if (!canonCopy || !surfCopy || !nameIndexAdd(&g_aetherLineAliases.index, canonCopy, strlen(canonCopy))) {
             free(canonCopy);
             free(surfCopy);
             return;
@@ -726,13 +723,15 @@ void aetherAstRegisterAliasAtLine(int line, const char *canonical, const char *s
 
 const char *aetherAstAliasSurfaceAtLine(int line, const char *canonical) {
     if (line <= 0 || !canonical) return NULL;
-    for (size_t i = 0; i < g_aetherLineAliases.count; i++) {
+    const NameIndex *index = &g_aetherLineAliases.index;
+    const char *surface = NULL; /* The first one of the line */
+    for (int i = nameIndexNewest(index, canonical, strlen(canonical)); i >= 0; i = nameIndexOlder(index, i)) {
         if (g_aetherLineAliases.items[i].line == line &&
             strcasecmp(g_aetherLineAliases.items[i].canonical, canonical) == 0) {
-            return g_aetherLineAliases.items[i].surface;
+            surface = g_aetherLineAliases.items[i].surface;
         }
     }
-    return NULL;
+    return surface;
 }
 
 void aetherAstRegisterSynthesizedSubtree(const AST *node) {
@@ -746,6 +745,7 @@ void aetherAstRegisterSynthesizedSubtree(const AST *node) {
         g_aetherSynthesized.items = grown;
         g_aetherSynthesized.cap = newCap;
     }
+    if (!INDEX_NODE(g_aetherSynthesized.index, node)) return;
     g_aetherSynthesized.items[g_aetherSynthesized.count++] = node;
 }
 
@@ -760,15 +760,13 @@ void aetherAstRegisterExplicitTypedDecl(const AST *node) {
         g_aetherExplicitTypedDecls.items = grown;
         g_aetherExplicitTypedDecls.cap = newCap;
     }
+    if (!INDEX_NODE(g_aetherExplicitTypedDecls.index, node)) return;
     g_aetherExplicitTypedDecls.items[g_aetherExplicitTypedDecls.count++] = node;
 }
 
 int aetherAstDeclHasExplicitType(const AST *node) {
     if (!node) return 0;
-    for (size_t i = 0; i < g_aetherExplicitTypedDecls.count; i++) {
-        if (g_aetherExplicitTypedDecls.items[i] == node) return 1;
-    }
-    return 0;
+    return NODE_PLACE(g_aetherExplicitTypedDecls, node) >= 0;
 }
 
 void aetherAstRegisterRangeBound(const AST *node) {
@@ -781,6 +779,7 @@ void aetherAstRegisterRangeBound(const AST *node) {
         g_aetherRangeBounds.items = grown;
         g_aetherRangeBounds.cap = newCap;
     }
+    if (!INDEX_NODE(g_aetherRangeBounds.index, node)) return;
     g_aetherRangeBounds.items[g_aetherRangeBounds.count++] = node;
 }
 
@@ -793,23 +792,18 @@ void aetherAstRegisterLoopElemDecl(const AST *node) {
         g_aetherLoopElemDecls.items = grown;
         g_aetherLoopElemDecls.cap = newCap;
     }
+    if (!INDEX_NODE(g_aetherLoopElemDecls.index, node)) return;
     g_aetherLoopElemDecls.items[g_aetherLoopElemDecls.count++] = node;
 }
 
 int aetherAstIsLoopElemDecl(const AST *node) {
     if (!node) return 0;
-    for (size_t i = 0; i < g_aetherLoopElemDecls.count; i++) {
-        if (g_aetherLoopElemDecls.items[i] == node) return 1;
-    }
-    return 0;
+    return NODE_PLACE(g_aetherLoopElemDecls, node) >= 0;
 }
 
 int aetherAstIsRangeBound(const AST *node) {
     if (!node) return 0;
-    for (size_t i = 0; i < g_aetherRangeBounds.count; i++) {
-        if (g_aetherRangeBounds.items[i] == node) return 1;
-    }
-    return 0;
+    return NODE_PLACE(g_aetherRangeBounds, node) >= 0;
 }
 
 void aetherAstRegisterForeach(const AST *body, const AST *coll, const char *loopVar,
@@ -823,6 +817,7 @@ void aetherAstRegisterForeach(const AST *body, const AST *coll, const char *loop
         g_aetherForeachSites.items = grown;
         g_aetherForeachSites.cap = newCap;
     }
+    if (!INDEX_NODE(g_aetherForeachSites.index, body)) return;
     AetherForeachSite *s = &g_aetherForeachSites.items[g_aetherForeachSites.count++];
     s->body = body;
     s->coll = copyAST((AST *)coll);
@@ -834,18 +829,13 @@ void aetherAstRegisterForeach(const AST *body, const AST *coll, const char *loop
 
 const AetherForeachSite *aetherAstForeachSiteFor(const AST *body) {
     if (!body) return NULL;
-    for (size_t i = 0; i < g_aetherForeachSites.count; i++) {
-        if (g_aetherForeachSites.items[i].body == body) return &g_aetherForeachSites.items[i];
-    }
-    return NULL;
+    int i = NODE_PLACE(g_aetherForeachSites, body);
+    return i >= 0 ? &g_aetherForeachSites.items[i] : NULL;
 }
 
 int aetherAstNodeIsSynthesizedSubtree(const AST *node) {
     if (!node) return 0;
-    for (size_t i = 0; i < g_aetherSynthesized.count; i++) {
-        if (g_aetherSynthesized.items[i] == node) return 1;
-    }
-    return 0;
+    return NODE_PLACE(g_aetherSynthesized, node) >= 0;
 }
 
 void aetherAstClearSemanticRegistries(void) {
@@ -854,12 +844,14 @@ void aetherAstClearSemanticRegistries(void) {
     g_aetherFxBlocks.items = NULL;
     g_aetherFxBlocks.count = 0;
     g_aetherFxBlocks.cap = 0;
+    nameIndexFree(&g_aetherFxBlockIndex);
 
     for (size_t i = 0; i < g_aetherFnPurity.count; i++) {
         free(g_aetherFnPurity.items[i].name);
         free(g_aetherFnPurity.items[i].displayName);
     }
     free(g_aetherFnPurity.items);
+    nameIndexFree(&g_aetherFnPurity.index);
     g_aetherFnPurity.items = NULL;
     g_aetherFnPurity.count = 0;
     g_aetherFnPurity.cap = 0;
@@ -876,16 +868,19 @@ void aetherAstClearSemanticRegistries(void) {
     g_aetherCallSurfaces.items = NULL;
     g_aetherCallSurfaces.count = 0;
     g_aetherCallSurfaces.cap = 0;
+    nameIndexFree(&g_aetherCallSurfaces.index);
 
     free((void *)g_aetherSynthesized.items);
     free((void *)g_aetherRangeBounds.items);
     g_aetherRangeBounds.items = NULL;
     g_aetherRangeBounds.count = 0;
     g_aetherRangeBounds.cap = 0;
+    nameIndexFree(&g_aetherRangeBounds.index);
     free((void *)g_aetherLoopElemDecls.items);
     g_aetherLoopElemDecls.items = NULL;
     g_aetherLoopElemDecls.count = 0;
     g_aetherLoopElemDecls.cap = 0;
+    nameIndexFree(&g_aetherLoopElemDecls.index);
     for (size_t i = 0; i < g_aetherForeachSites.count; i++) {
         AetherForeachSite *s = &g_aetherForeachSites.items[i];
         if (s->coll) freeAST(s->coll);
@@ -897,13 +892,16 @@ void aetherAstClearSemanticRegistries(void) {
     g_aetherForeachSites.items = NULL;
     g_aetherForeachSites.count = 0;
     g_aetherForeachSites.cap = 0;
+    nameIndexFree(&g_aetherForeachSites.index);
     free((void *)g_aetherExplicitTypedDecls.items);
     g_aetherExplicitTypedDecls.items = NULL;
     g_aetherExplicitTypedDecls.count = 0;
     g_aetherExplicitTypedDecls.cap = 0;
+    nameIndexFree(&g_aetherExplicitTypedDecls.index);
     g_aetherSynthesized.items = NULL;
     g_aetherSynthesized.count = 0;
     g_aetherSynthesized.cap = 0;
+    nameIndexFree(&g_aetherSynthesized.index);
 
     for (size_t i = 0; i < g_aetherLineAliases.count; i++) {
         free(g_aetherLineAliases.items[i].canonical);
@@ -913,6 +911,7 @@ void aetherAstClearSemanticRegistries(void) {
     g_aetherLineAliases.items = NULL;
     g_aetherLineAliases.count = 0;
     g_aetherLineAliases.cap = 0;
+    nameIndexFree(&g_aetherLineAliases.index);
 }
 
 /* Emit a diagnostic for an AST-parser-detected error. Reuses the shared
@@ -1057,6 +1056,7 @@ static void aetherUnmuteStderr(int saved) {
 
 static void bindingTableInit(AetherBindingTable *t) {
     t->items = NULL; t->count = 0; t->cap = 0;
+    memset(&t->index, 0, sizeof(t->index));
     t->scopeDepth = 0; t->scopeMark = 0;
     t->shadowed = NULL; t->shadowedCount = 0; t->shadowedCap = 0;
 }
@@ -1067,6 +1067,7 @@ static void bindingTableFree(AetherBindingTable *t) {
         free(t->items[i].typeName);
     }
     free(t->items);
+    nameIndexFree(&t->index);
     t->items = NULL;
     t->count = 0;
     t->cap = 0;
@@ -1103,13 +1104,22 @@ static void bindingTableSaveShadowed(AetherBindingTable *t, const char *name,
     t->shadowedCount++;
 }
 
+/* Where `name` stands among the items, or -1. */
+static int bindingPlace(const AetherBindingTable *t, const char *name, size_t len) {
+    for (int i = nameIndexNewest(&t->index, name, len); i >= 0; i = nameIndexOlder(&t->index, i)) {
+        if (strncmp(t->items[i].name, name, len) == 0 && !t->items[i].name[len]) return i;
+    }
+    return -1;
+}
+
 void bindingTableSet(AetherBindingTable *t, const char *name, const char *typeName) {
     if (!name || !typeName) return;
-    for (size_t i = 0; i < t->count; i++) {
-        if (strcmp(t->items[i].name, name) == 0) {
+    {
+        int i = bindingPlace(t, name, strlen(name));
+        if (i >= 0) {
             char *dup = strdup(typeName);
             if (dup) {
-                if (t->scopeDepth > 0 && i < t->scopeMark) {
+                if (t->scopeDepth > 0 && (size_t)i < t->scopeMark) {
                     /* Shadowing a global (pre-scope) entry: keep its original
                      * type for restoration when the function scope closes. */
                     bindingTableSaveShadowed(t, name, t->items[i].typeName);
@@ -1130,18 +1140,14 @@ void bindingTableSet(AetherBindingTable *t, const char *name, const char *typeNa
     }
     t->items[t->count].name = strdup(name);
     t->items[t->count].typeName = strdup(typeName);
-    if (t->items[t->count].name && t->items[t->count].typeName) t->count++;
+    if (t->items[t->count].name && t->items[t->count].typeName && nameIndexAdd(&t->index, name, strlen(name))) t->count++;
     else { free(t->items[t->count].name); free(t->items[t->count].typeName); }
 }
 
 const char *bindingTableGet(const AetherBindingTable *t, const char *name, size_t len) {
     if (!t || !name) return NULL;
-    for (size_t i = 0; i < t->count; i++) {
-        if (strlen(t->items[i].name) == len && strncmp(t->items[i].name, name, len) == 0) {
-            return t->items[i].typeName;
-        }
-    }
-    return NULL;
+    int i = bindingPlace(t, name, len);
+    return i >= 0 ? t->items[i].typeName : NULL;
 }
 
 /* Open a function scope: everything set from here until the matching
@@ -1165,15 +1171,14 @@ static void bindingScopeLeave(AetherBindingTable *t) {
         free(t->items[i].typeName);
     }
     t->count = t->scopeMark;
+    nameIndexCut(&t->index, (int)t->count);
     while (t->shadowedCount > 0) {
         AetherBinding *s = &t->shadowed[--t->shadowedCount];
-        for (size_t i = 0; i < t->count; i++) {
-            if (strcmp(t->items[i].name, s->name) == 0) {
-                free(t->items[i].typeName);
-                t->items[i].typeName = s->typeName;
-                s->typeName = NULL;
-                break;
-            }
+        int i = bindingPlace(t, s->name, strlen(s->name));
+        if (i >= 0) {
+            free(t->items[i].typeName);
+            t->items[i].typeName = s->typeName;
+            s->typeName = NULL;
         }
         free(s->name);
         free(s->typeName); /* NULL when restored; frees only if entry vanished */
@@ -5098,6 +5103,8 @@ static AST *parseArgList(AetherParser *p) {
 
 /* Is a type declared with exactly this name? lookupType ignores case. */
 static bool aetherTypeNameIsExact(const char *name) {
+    const TypeEntry *known = findTypeEntry(name);
+    if (!known || strcmp(known->name, name) == 0) return known != NULL;
     for (const TypeEntry *e = type_table; e && name; e = e->next)
         if (e->name && strcmp(e->name, name) == 0) return true;
     return false;
@@ -18121,12 +18128,17 @@ static bool aetherReportProseLine(AetherParser *p) {
         return false;
     const char *src = aetherGetLastSource();
     if (!src) src = p->lexer.source;
-    const char *ls = src;
-    for (int l = 1; ls && l < p->current.line; l++) {
+    /* This is asked at the end of almost every statement, so it goes on from the line it found last. */
+    int from = p->proseSource == src && p->proseLine <= p->current.line ? p->proseLine : 0;
+    const char *ls = from ? p->proseStart : src;
+    for (int l = from ? from : 1; ls && l < p->current.line; l++) {
         ls = strchr(ls, '\n');
         if (ls) ls++;
     }
     if (!ls) return false;
+    p->proseSource = src;
+    p->proseLine = p->current.line;
+    p->proseStart = ls;
     const char *le = strchr(ls, '\n');
     if (!le) le = ls + strlen(ls);
     while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
@@ -26875,6 +26887,7 @@ static AST *aetherParseNestedFn(AetherParser *p) {
             free(bt->items[i].typeName);
         }
         if (bt->count > savedCount) bt->count = savedCount;
+        nameIndexCut(&bt->index, (int)bt->count);
         for (size_t i = 0; savedTypes && i < savedCount && i < bt->count; i++) {
             if (!savedTypes[i]) continue;
             free(bt->items[i].typeName);

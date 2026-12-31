@@ -20,6 +20,7 @@
 #define AETHER_AST_INTERNAL_H
 
 #include "aether/parser.h"
+#include "common/name_index.h"
 
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
@@ -73,6 +74,7 @@ typedef struct {
     AetherBinding *items;
     size_t count;
     size_t cap;
+    NameIndex index; /* Where each name stands in items */
     /* Function-scope support (mark/restore). While a function body is being
      * parsed (scopeDepth > 0), entries appended past scopeMark are that
      * function's locals/parameters and are discarded on scope exit. A local
@@ -198,6 +200,8 @@ typedef struct {
     /* When true, bare identifiers that name a current-class field lower to
      * `myself.<field>` (contract expressions inside a method). */
     bool inMethodContract;
+    const char *proseSource, *proseStart; /* aetherReportProseLine: a line of the source and where it starts */
+    int proseLine;
     /* When true, this is the forward-declaration pre-pass: top-level function and
      * type signatures are registered (so forward references resolve) but the
      * produced nodes are discarded and compile-time-constant registration is

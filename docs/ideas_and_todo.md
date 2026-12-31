@@ -5889,6 +5889,7 @@ function's own block takes two: `compileDefinedFunction` adds it, and `registerV
 Past the limit, "L258: Compiler error: Too many local variables in one function." prints several times for each further local (4,489 lines
 for 1,000), with no code, file or hint. `1.01` too. No attempt in the archives or in the runs of 2026-12-02 ever met it.
 Since `2026-12-03-10` the message comes once, with a hint and without the duplicate and not found lines after it. The limit and the missing code stay.
+**Closed** in `2026-12-31-1`: a function can have 32,768 variables, and each takes one place.
 
 ## The same tester's ninety-third round — 2026-12-02
 

@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-31-1
+
+The front end on `1.22-dev`, with the pscal-core and rea pins of the same day; not a release.
+
+- **A function with more than about 128 variables** was refused with "Too many local variables in one function". It can
+  have 32,768 (`many_variables_pass` in `tests/fx/diag`).
+- **Large programs compile in a time that grows with their size.** Looking up a name went through all names, so a program
+  twice as long took four times as long.
+
 ## 2026-12-30-1
 
 The front end on `1.22-dev`, with the pscal-core and rea pins of the same day; not a release.

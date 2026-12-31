@@ -1021,6 +1021,7 @@ typedef struct {
 typedef struct {
     PcFn *fns;
     int count, cap;
+    NameIndex names;
 } PcIndex;
 
 static int pcIsScalarType(VarType t) {
@@ -1203,6 +1204,7 @@ static void pcIndexFns(PcIndex *x, const AST *n, const char *path, const char *m
             x->fns = g;
             x->cap = cap;
         }
+        if (!nameIndexAdd(&x->names, n->token->value, strlen(n->token->value))) return;
         PcFn *f = &x->fns[x->count++];
         memset(f, 0, sizeof(*f));
         f->name = n->token->value;
@@ -1243,11 +1245,12 @@ static void pcIndexFns(PcIndex *x, const AST *n, const char *path, const char *m
 static PcFn *pcLookup(const PcIndex *x, const AST *call) {
     const char *name = call->token ? call->token->value : NULL;
     if (!name) return NULL;
-    for (int i = x->count - 1; i >= 0; i--)
+    for (int i = nameIndexNewest(&x->names, name, strlen(name)); i >= 0; i = nameIndexOlder(&x->names, i))
         if (!x->fns[i].module && sameName(x->fns[i].name, name)) return &x->fns[i];
     /* `Module.fn` names an imported module's export. */
     const char *dot = strrchr(name, '.');
-    for (int i = x->count - 1; dot && i >= 0; i--) {
+    if (!dot) return NULL;
+    for (int i = nameIndexNewest(&x->names, dot + 1, strlen(dot + 1)); i >= 0; i = nameIndexOlder(&x->names, i)) {
         const PcFn *f = &x->fns[i];
         if (f->module && strlen(f->module) == (size_t)(dot - name) &&
             strncasecmp(f->module, name, (size_t)(dot - name)) == 0 && sameName(f->name, dot + 1))
@@ -1501,6 +1504,7 @@ void aetherValidateParamCursor(AST *root) {
         pcWalk(&w, x.fns[i].body, NULL);
     }
     free(x.fns);
+    nameIndexFree(&x.names);
 }
 
 /* arrays=ref: an rvalue cannot bind to a by-reference parameter, so each one
